@@ -1,0 +1,204 @@
+name: A23-35 cold owner transaction and pre-reopen gate
+on:
+  push:
+    branches: [qa/a23-recovery-lifecycle-20261128]
+    paths: ['.github/workflows/sokna-a23-35-owner-cold-transaction.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  owner-route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [routine, emergency]
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-a2329-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-a2329-ci-only
+      QA_ROUTE: ${{ matrix.route }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46159414575
+          name: SOKNA-A23-29-FROZEN-PACKAGES-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/sokna-a23-29/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46122453416
+          name: SOKNA-A21-EXACT-CANDIDATES-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/sokna-a23-29/prior-a21
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46063873053
+          name: SOKNA-PUBLIC-35JB-CONTROLLED-OPERATOR-DELIVERY
+          path: ${{ runner.temp }}/sokna-a23-29/prior35jb
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, zip, mbstring, sodium
+          coverage: none
+      - name: Exact archived inputs and isolated genuine paired A21 baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/sokna-a23-29"
+          mkdir -p "$L/old-web" "$L/private" "$L/home"
+          export HOME="$L/home"
+          python3 - "$L" <<'PY'
+          import pathlib,sys,json,hashlib,zipfile,io
+          l=pathlib.Path(sys.argv[1]);H=lambda b:hashlib.sha256(b).hexdigest()
+          c=l/'candidate';q=json.loads((c/'A23-29-FACTORY-INTAKE-RECEIPT.json').read_text())
+          assert not q['production_authorized'] and not q['delivery_authorized'] and json.loads((c/'independent-build-receipt.json').read_text())['exact_bytes_match']
+          for n,v in q['files'].items():assert H((c/n).read_bytes())==v['sha256']
+          p=l/'prior35jb/SOKNA-PUBLIC-35JB-CONTROLLED-CLEAN.zip'
+          assert H(p.read_bytes())=='09fd9b7f7b968fa8721a5944c82970f702180c82b77e2b66c37104c87d1b725f'
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              assert all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist())
+              z.extractall(l/'old-web')
+          with zipfile.ZipFile(c/'PUBLIC-35JD-PROTECTED-OWNER-QA-NOT-INSTALL.zip') as z:
+              n=q['owner_contract']['approved_scope'];owner=z.read('candidate/'+n)
+          assert H(owner)==q['owner_contract']['new_sha256']
+          # Negative package is deliberately invalid and used only against the existing stable-path rejection.
+          with zipfile.ZipFile(c/'PUBLIC-35JD-UPDATE-QA-NOT-INSTALL.zip') as z:
+              files={p:z.read(p) for p in z.namelist()}
+          m=json.loads(files.pop('manifest.json'));m['files'].append({'path':n,'sha256':H(owner),'size':len(owner)})
+          files['manifest.json']=json.dumps(m).encode();files['payload/'+n]=owner
+          with zipfile.ZipFile(l/'negative-protected.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
+              for p,b in files.items():z.writestr(p,b)
+          PY
+          for phase in setup prior-stage prior-commit; do
+            php qa/a23-29/public-route.php "$phase" "$L/old-web" "$L" | tee "$L/$phase-log.txt"
+          done
+      - name: Real independent database and original file backup before owner transition
+        env:
+          QA_CONTAINER: ${{ job.services.mariadb.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/sokna-a23-29"
+          test -n "$QA_CONTAINER"
+          umask 077
+          docker exec "$QA_CONTAINER" mariadb-dump --user=root --password="$QA_DB_PASSWORD" --single-transaction --skip-comments --hex-blob sokna_a2329_public > "$L/before.sql"
+          test -s "$L/before.sql"
+          docker exec "$QA_CONTAINER" mariadb --user=root --password="$QA_DB_PASSWORD" -e 'CREATE DATABASE sokna_a2329_public_backup CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+          docker exec -i "$QA_CONTAINER" mariadb --user=root --password="$QA_DB_PASSWORD" sokna_a2329_public_backup < "$L/before.sql"
+          php qa/a23-29/public-route.php verify-backup "$L/old-web" "$L" | tee "$L/verify-backup-log.txt"
+          cp "$L/old-web/src/Emergency/PublicTakeoverService.php" "$L/owner-original.php"
+          echo '100b9cd37384eea6828ed64ddfba9dac968e5912d6b62dafec2a66c55849e986  '"$L/owner-original.php" | sha256sum -c -
+      - name: Genuine external HTTP quiet window and independent owner transaction
+        shell: bash
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/sokna-a23-29"
+          php qa/a23-29/public-route.php stage "$L/old-web" "$L" | tee "$L/stage-log.txt"
+          sudo apt-get update -qq
+          sudo apt-get install -y apache2 libapache2-mod-php8.3 php8.3-mysql
+          sudo a2enmod rewrite php8.3
+          sudo install -d -m 0755 /var/www/a2335-quiet
+          printf 'Listen 127.0.0.1:18835\n<VirtualHost 127.0.0.1:18835>\nDocumentRoot /var/www/a2335-quiet\n<Directory /var/www/a2335-quiet>\nRequire all denied\n</Directory>\n</VirtualHost>\n' | sudo tee /etc/apache2/conf-enabled/a2335-quiet.conf >/dev/null
+          sudo apache2ctl configtest
+          sudo service apache2 restart
+          # The exact app remains outside Apache's exposed tree during the cold transaction.
+          # No application writer or HTTP PHP worker is started against the app.
+          python3 - "$L" <<'PY'
+          import urllib.request,urllib.error,json,pathlib,sys
+          l=pathlib.Path(sys.argv[1]);rows={}
+          for p in ['/','/menu','/emergency.php','/recovery.php','/api/v1/local/update/commit','/setup/api.php','/assets/scds/scds.js']:
+              try: urllib.request.urlopen('http://127.0.0.1:18835'+p,timeout=10);raise AssertionError(p)
+              except urllib.error.HTTPError as e:assert e.code==403,(p,e.code);rows[p]=e.code
+          (l/'external-quiet-verified.json').write_text(json.dumps({'all_paths_denied':True,'actual_apache':True,'paths':rows,'app_not_exposed':True}))
+          print('PASS external HTTP quiet boundary, seven actual denied requests')
+          PY
+          function deny() {
+            local expected="$1"; shift
+            set +e
+            "$@" > "$L/negative.txt" 2>&1
+            local rc=$?
+            set -e
+            cat "$L/negative.txt"
+            test "$rc" -eq 3
+            grep -Fx "$expected" "$L/negative.txt"
+            printf 'PASS expected rejection %s\n' "$expected"
+          }
+          helper=qa/a23-35/owner-transition.php
+          state="$L/private/routine-update-v2/state.json"
+          file="$L/old-web/src/Emergency/PublicTakeoverService.php"
+          original=$(sha256sum "$file" | cut -d' ' -f1)
+          initial=$(sha256sum "$state" | cut -d' ' -f1)
+          deny OWNER_TARGET_NOT_INSTALLED php "$helper" verify "$L"
+          mv "$L/external-quiet-verified.json" "$L/quiet-hold.json"
+          deny QUIET_WINDOW_EVIDENCE_MISSING php "$helper" apply "$L"
+          mv "$L/quiet-hold.json" "$L/external-quiet-verified.json"
+          cp "$L/backup-receipt.json" "$L/backup-hold.json"
+          python3 - "$L/backup-receipt.json" <<'PY'
+          import json,pathlib,sys
+          p=pathlib.Path(sys.argv[1]);d=json.loads(p.read_text());d['backup_sha256']='0'*64;p.write_text(json.dumps(d))
+          PY
+          deny BACKUP_PROOF_INVALID php "$helper" apply "$L"
+          mv "$L/backup-hold.json" "$L/backup-receipt.json"
+          flock -x "$L/private/public-update-lifecycle.lock" bash -c 'touch "$1"; sleep 5' _ "$L/held" &
+          lockpid=$!
+          for i in {1..30};do test -f "$L/held" && break; sleep .1;done
+          test -f "$L/held"
+          deny LIFECYCLE_BUSY php "$helper" apply "$L"
+          wait "$lockpid"
+          test "$(sha256sum "$file"|cut -d' ' -f1)" = "$original"
+          test "$(sha256sum "$state"|cut -d' ' -f1)" = "$initial"
+          # Tamper only the disposable fixture, then restore before the real transition.
+          other="$L/old-web/src/Emergency/EmergencyAccessService.php"
+          cp "$other" "$L/other-original.php"
+          printf '\n// QA synthetic mismatch\n' >> "$other"
+          deny OTHER_PROTECTED_PIN_MISMATCH php "$helper" apply "$L"
+          cp "$L/other-original.php" "$other"
+          set +e
+          php "$helper" apply-cut "$L"
+          rc=$?
+          set -e
+          test "$rc" -eq 97
+          test ! -e "$L/owner-transaction-receipt.json"
+          test "$(sha256sum "$file"|cut -d' ' -f1)" = 948ac3beb554f5309950164eca5390342ad21681f9aa68631d7b31f0debcab45
+          test "$(sha256sum "$state"|cut -d' ' -f1)" = "$initial"
+          php "$helper" apply "$L"
+          python3 - "$L/owner-transaction-receipt.json" <<'PY'
+          import json,sys
+          x=json.load(open(sys.argv[1]));assert x['already_applied'] and x['database_unchanged'] and x['all_six_pins']
+          print('PASS interrupted owner rename resumed without a second mutation')
+          PY
+          deny MANAGED_COMMIT_NOT_TERMINAL php "$helper" verify "$L"
+          php qa/a23-29/public-route.php owner-readback "$L/old-web" "$L"
+          php qa/a23-29/public-route.php commit "$L/old-web" "$L" | tee "$L/commit-log.txt"
+          # The existing managed route may now be committed, but outer quiet boundary is unchanged.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18835/emergency.php)" = 403
+          php "$helper" verify "$L"
+          deny NOT_PRE_DDL_PENDING php "$helper" apply "$L"
+          # No actual host reopen is claimed: keep isolated Apache deny in place until runner disposal.
+          echo 'PASS cold transaction, restart and pre-reopen checks; no product engine changes'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-35-PUBLIC-${{ matrix.route }}-OWNER-TRANSACTION-EVIDENCE
+          path: |
+            ${{ runner.temp }}/sokna-a23-29/*-receipt.json
+            ${{ runner.temp }}/sokna-a23-29/*-log.txt
+            ${{ runner.temp }}/sokna-a23-29/external-quiet-verified.json
+          retention-days: 30
