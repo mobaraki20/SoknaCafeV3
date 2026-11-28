@@ -1,0 +1,61 @@
+name: A23-38 exact Windows clean web on pinned prerequisites
+on:
+  push:
+    branches: [qa/a23-recovery-lifecycle-20261128]
+    paths: ['.github/workflows/sokna-a23-38-standard-windows-clean.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  windows-clean:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 45707538026
+          name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 45707401488
+          name: SOKNA-APACHE-2471-CANDIDATE-QA-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apache
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46159414575
+          name: SOKNA-A23-29-FROZEN-PACKAGES-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/frozen
+      - name: Standard fresh browser setup of exact frozen payload on real Windows Apache MariaDB
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $p="$env:RUNNER_TEMP/frozen/LOCAL-231GM-CLEAN-WEB-QA-NOT-INSTALL.zip"
+          $h='b136b53e1e99d3dde0cbcc6139008b831bea73bdc2e51dd32e027a091c03c81c'
+          if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant() -cne $h){throw 'FROZEN_SHA_DRIFT'}
+          $original=Get-Content 'qa/factory/checkpoint78-standard-clean-web.ps1' -Raw
+          $test=$original.Replace('cp76/out/LOCAL-231GG-CLEAN-WEB-QA-DO-NOT-INSTALL.zip','frozen/LOCAL-231GM-CLEAN-WEB-QA-NOT-INSTALL.zip').Replace('2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6',$h).Replace('3.0.0-g6.2-workspace.231gg-checkpoint76-qa','3.0.0-g6.2-workspace.231gm-a23-qa-20261128')
+          if($test -ceq $original -or $test.Contains('231gg-checkpoint76-qa')){throw 'HARNESS_ANCHOR_DRIFT'}
+          $script="$env:RUNNER_TEMP/a2338-clean.ps1"
+          Set-Content $script $test -Encoding utf8NoBOM
+          & $script
+          if($LASTEXITCODE-ne0){throw 'CLEAN_QA_FAILED'}
+          $r=Get-Content "$env:RUNNER_TEMP/checkpoint78-standard-clean-web-receipt.json" -Raw|ConvertFrom-Json
+          if($r.status-ne'PASS' -or $r.package_sha256-cne$h -or !$r.actual_windows -or !$r.actual_http_setup -or $r.db_migrations-ne93 -or !$r.duplicate_rejected -or !$r.exact_candidate_runtime -or $r.distribution_authorized){throw 'CLEAN_RECEIPT_INVALID'}
+          if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant() -cne $h){throw 'PAYLOAD_MUTATED'}
+          Write-Host 'PASS exact A23-29 clean payload, Windows browser setup and cleanup; not official EXE installer'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-38-EXACT-WINDOWS-CLEAN-EVIDENCE
+          path: ${{ runner.temp }}/checkpoint78-standard-clean-web-receipt.json
+          retention-days: 30
