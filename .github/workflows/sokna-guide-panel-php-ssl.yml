@@ -1,0 +1,68 @@
+name: SOKNA documentation PHP and SSL panel references
+on:
+  push:
+    branches: [docs/guide-native-capture-20261128]
+    paths: ['.github/workflows/sokna-guide-panel-php-ssl.yml']
+permissions:
+  contents: read
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Retrieve relevant public documentation images
+        run: |
+          mkdir -p evidence
+          python3 - <<'PY'
+          import urllib.request, urllib.parse, hashlib, json
+          from html.parser import HTMLParser
+          from pathlib import Path
+          class Images(HTMLParser):
+              def __init__(self): super().__init__(); self.images=[]
+              def handle_starttag(self,tag,attrs):
+                  if tag=='img': self.images.append(dict(attrs))
+          pages=[
+              ('cp-php','https://support.capconnect.com/en/knowledgebase/php-version-extensions-cpanel',['changing the php version','multiphp manager','php extensions']),
+              ('cp-ssl','https://support.capconnect.com/en/knowledgebase/how-to-set-up-my-ssl-certificate-on-cpanel',['ssl/tls status','run autossl']),
+              ('da-php','https://affiliate.weboke.nl/en/directadmin-guide/selecting-the-php-version-select-php-version',['php selector screen','opened list of php versions']),
+              ('cp-php-alt','https://fallstech.group/hc/how-to-change-your-website-php-version-in-cpanel/',['screenshot of the multiphp manager'])
+          ]
+          def get(url,max_bytes):
+              with urllib.request.urlopen(urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0 documentation reference'}),timeout=12) as r:
+                  data=r.read(max_bytes+1)
+              if len(data)>max_bytes: raise ValueError('Size limit')
+              return data
+          records=[]
+          for key,page,terms in pages:
+              try:
+                  parser=Images();parser.feed(get(page,2000000).decode('utf-8','replace'))
+                  selected=0
+                  for attrs in parser.images:
+                      alt=attrs.get('alt','')
+                      if not any(term in alt.lower() for term in terms):continue
+                      src=attrs.get('data-src') or attrs.get('src')
+                      if not src:continue
+                      url=urllib.parse.urljoin(page,src)
+                      if not url.startswith('https://'):continue
+                      try:
+                          data=get(url,5000000)
+                          if data.startswith(b'\x89PNG\r\n\x1a\n'):ext='png'
+                          elif data.startswith(b'\xff\xd8\xff'):ext='jpg'
+                          elif data[:4]==b'RIFF' and data[8:12]==b'WEBP':ext='webp'
+                          else:raise ValueError('Not a supported raster image')
+                          name=f'{key}-{selected+1}.{ext}'
+                          Path('evidence',name).write_bytes(data)
+                          records.append(dict(name=name,page=page,url=url,alt=alt,sha256=hashlib.sha256(data).hexdigest()))
+                          selected+=1
+                          if selected>=3:break
+                      except Exception as e:records.append(dict(page=page,url=url,error=str(e)))
+                  if not selected: records.append(dict(page=page,error='No matching images retrieved'))
+              except Exception as e:records.append(dict(page=page,error=str(e)))
+          Path('evidence/receipt.json').write_text(json.dumps(records,indent=2,ensure_ascii=False))
+          print(json.dumps(records,indent=2,ensure_ascii=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sokna-panel-php-ssl-references
+          path: evidence
+          retention-days: 7
