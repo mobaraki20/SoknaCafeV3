@@ -155,6 +155,7 @@ jobs:
           PY
           php qa/a23-29/public-route.php stage "$L/old-web" "$L" | tee "$L/stage-log.txt"
           helper=qa/a23-41/public-owner-readback.php
+          php -l "$helper"
           clean="$L/candidate/PUBLIC-35JD-CLEAN-QA-NOT-INSTALL.zip"
           owner="$L/candidate/PUBLIC-35JD-PROTECTED-OWNER-QA-NOT-INSTALL.zip"
           php "$helper" pending "$L/old-web" "$clean" "$owner" > "$L/owner-readback-before.json"
@@ -215,4 +216,5 @@ jobs:
             ${{ runner.temp }}/sokna-a23-29/external-quiet-verified.json
             ${{ runner.temp }}/sokna-a23-29/actual-host-before.json
             ${{ runner.temp }}/sokna-a23-29/owner-readback-*.json
+            qa/a23-41/public-owner-readback.php
           retention-days: 30
