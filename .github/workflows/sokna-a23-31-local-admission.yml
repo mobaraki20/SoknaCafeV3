@@ -1,0 +1,115 @@
+name: A23-31 exact frozen Local admission on Windows
+on:
+  push:
+    branches: [qa/a23-recovery-lifecycle-20261128]
+    paths: ['.github/workflows/sokna-a23-31-local-admission.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  admission:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f38c20083068e540d593876a2c527c51e0157f92
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46159414575
+          name: SOKNA-A23-29-FROZEN-PACKAGES-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 44730988488
+          name: SOKNA-R307-LOCAL-231FW-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/fw
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46067310389
+          name: SOKNA-LOCAL-231GK-CAFE-CONTROLLED-OPERATOR-DELIVERY
+          path: ${{ runner.temp }}/gk
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46122453416
+          name: SOKNA-A21-EXACT-CANDIDATES-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/gl
+      - name: Actual pinned core verifies archive and rejects non-qualified Stage
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:GITHUB_ACTIONS-ne'true' -or $env:RUNNER_OS-ne'Windows'){throw 'DISPOSABLE_WINDOWS_ONLY'}
+          $lab=Join-Path $env:RUNNER_TEMP 'a23-31'
+          New-Item -ItemType Directory $lab -Force|Out-Null
+          dotnet new console -o "$lab/probe" --framework net8.0 --no-restore
+          if($LASTEXITCODE-ne0){throw 'DOTNET_NEW_FAILED'}
+          $proj="$lab/probe/probe.csproj"
+          (Get-Content $proj -Raw).Replace('net8.0</TargetFramework>','net8.0-windows</TargetFramework>')|Set-Content $proj -Encoding utf8NoBOM
+          dotnet add $proj reference "$env:GITHUB_WORKSPACE/windows/maintenance/src/Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj"
+          if($LASTEXITCODE-ne0){throw 'REFERENCE_FAILED'}
+          @'
+          using System.IO.Compression;
+          using System.Security.Cryptography;
+          using System.Text;
+          using System.Text.Json;
+          using Sokna.Maintenance.Core;
+          static void Check(bool b,string n){if(!b)throw new Exception(n);Console.WriteLine("PASS "+n);}
+          static string Hash(byte[] b)=>Convert.ToHexString(SHA256.HashData(b)).ToLowerInvariant();
+          static string FileHash(string p)=>Hash(File.ReadAllBytes(p));
+          static byte[] Read(ZipArchive z,string n){using var s=z.GetEntry(n)!.Open();using var m=new MemoryStream();s.CopyTo(m);return m.ToArray();}
+          static string Tree(byte[] web){using var z=new ZipArchive(new MemoryStream(web));var entries=z.Entries.Where(e=>!e.FullName.EndsWith("/")).OrderBy(e=>e.FullName,StringComparer.Ordinal);return Hash(Encoding.UTF8.GetBytes(string.Concat(entries.Select(e=>e.FullName+"\0"+Hash(Read(z,e.FullName))+"\n"))));}
+          var root=Environment.GetEnvironmentVariable("RUNNER_TEMP")!;
+          var lab=Path.Combine(root,"a23-31");
+          Check(OperatingSystem.IsWindows()&&Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true","actual disposable Windows");
+          const string h="51947545b835e12d4dc7e91f47b2eeac9ff8624d9e87206da89ecc01b9fd9976";
+          var pkg=Path.Combine(root,"candidate","LOCAL-231GM-UPDATE-QA-NOT-INSTALL.zip");
+          Check(FileHash(pkg)==h,"exact frozen outer SHA");
+          using(var z=ZipFile.OpenRead(pkg)){
+            using var m=JsonDocument.Parse(Read(z,"release-set.json"));
+            Check(!m.RootElement.GetProperty("for_install").GetBoolean()&&!m.RootElement.GetProperty("production_pass").GetBoolean(),"original quarantine flags intact");
+            Check(Tree(Read(z,"artifacts/local/web.zip"))=="eafca029104766a9db40c3ad0e3bc2c05b73974521aa3f634d1f7dba9541b513","exact inner managed tree");
+          }
+          var origins=new[]{
+            ("fw","SOKNA-R307-LOCAL-231FW-FROM-231FV-CONTROLLED-PREFLIGHT.zip","069a267f920b2d0614ca61443851b4f385994dca379d2bbbb3e1c42aba8047fa","5455c9d2ea4762a050d826f59c1896f7e22827b1cdad9f6106bca356ba94b186"),
+            ("gk","SOKNA-LOCAL-231GK-CAFE-CONTROLLED-UPDATE.zip","79ea97f6be0577c9c724865f0fe271cff8dbb3bf078f12825fa91c6b091a5b45","b8019526c9fcbbe65bc5cf564769e62ca9175b956dfaee8cade6097f60309b52"),
+            ("gl","LOCAL-A21-UPDATE-CANDIDATE-QA-ONLY.zip","a0763360131c6e948bd3bff2acdac41afa657a8a1eef336b3ed9de9537092202","12e65bc60680963c874c8a9b1322c0fc932bd2acad47d7f61cf1af5963f4bc6d")};
+          var results=new List<object>();
+          foreach(var (name,file,sha,tree) in origins){
+            var p=Path.Combine(root,name,file);
+            Check(FileHash(p)==sha,name+" exact historical outer");
+            using var z=ZipFile.OpenRead(p);using var m=JsonDocument.Parse(Read(z,"release-set.json"));
+            var identity=m.RootElement.GetProperty("targets").GetProperty("local").Deserialize<ReleaseComponentIdentity>()!;
+            Check(identity.ManagedTreeSha256==tree&&Tree(Read(z,"artifacts/local/web.zip"))==tree,name+" exact archived baseline identity and actual web bytes");
+            var paths=new MaintenancePaths(Path.Combine(lab,name));Directory.CreateDirectory(paths.InboxRoot);
+            var inbox=Path.Combine(paths.InboxRoot,h+".zip");File.Copy(pkg,inbox);
+            var installed=new InstalledReleaseIdentity(identity,null,"0.3.26","0.3.26",null,null);
+            var stager=new ReleaseSetVerifierStager(paths);
+            var verify=stager.VerifyOnly(inbox,installed);
+            Check(verify.ArtifactIntegrityVerified&&verify.ExactBaselineVerified==true&&verify.OperatorAuthorized&&!verify.StagePerformed&&!verify.ActivationPerformed&&!verify.SignedInstallIntent&&verify.PackageSha256==h,name+" actual native VerifyOnly");
+            Check(!File.Exists(paths.ReleaseSequenceStatePath)&&!Directory.Exists(paths.StagingRoot),name+" VerifyOnly no durable stage or sequence");
+            string code;
+            try{stager.VerifyAndStage(inbox,installed);throw new Exception("UNEXPECTED_STAGE");}
+            catch(InvalidDataException e){code=e.Message;}
+            Check(code=="RELEASE_SET_NOT_INSTALLABLE_STAGE_FORBIDDEN",name+" genuine Stage refuses quarantine");
+            Check(!File.Exists(paths.ReleaseSequenceStatePath)&&!Directory.Exists(paths.StagingRoot)&&!Directory.Exists(paths.OperationsRoot)&&FileHash(inbox)==h,name+" no stage, sequence or operation; archive unchanged");
+            results.Add(new{origin=name,version=identity.Version,tree,verify_only=true,stage_rejection=code,sequence_created=false,stage_created=false,physical_activation=false});
+          }
+          Check(FileHash(pkg)==h,"exact frozen original unchanged");
+          File.WriteAllText(Path.Combine(lab,"receipt.json"),JsonSerializer.Serialize(new{status="PASS_NEGATIVE_ADMISSION_ONLY",core_commit="f38c20083068e540d593876a2c527c51e0157f92",candidate_sha256=h,origins=results,actual_windows=true,actual_installed_host=false,operator_install_authorized=false,production_authorized=false},new JsonSerializerOptions{WriteIndented=true}));
+          '@ | Set-Content "$lab/probe/Program.cs" -Encoding utf8NoBOM
+          dotnet run --project $proj -c Release
+          if($LASTEXITCODE-ne0){throw 'NATIVE_ADMISSION_TEST_FAILED'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-31-LOCAL-ADMISSION-EVIDENCE
+          path: ${{ runner.temp }}/a23-31/receipt.json
+          retention-days: 30
