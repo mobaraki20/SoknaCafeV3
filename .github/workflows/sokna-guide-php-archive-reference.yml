@@ -1,0 +1,37 @@
+name: SOKNA documentation verify archived PHP prerequisite
+on:
+  push:
+    branches: [docs/guide-native-capture-20261128]
+    paths: ['.github/workflows/sokna-guide-php-archive-reference.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Verify official archived prerequisite for supported offline selection
+        shell: bash
+        run: |
+          mkdir -p evidence
+          python3 - <<'PY'
+          import hashlib, json, urllib.request
+          from pathlib import Path
+          url='https://downloads.php.net/~windows/releases/archives/php-8.2.34-Win32-vs16-x64.zip'
+          expected='6df2a5f59f10f08022bede47a26d61c3c16756c54d86aad58503dc8a9d3c25ad'
+          receipt={'url':url,'expected_bytes':33585038,'expected_sha256':expected,'scope':'download and hash only; no product mutation or install'}
+          try:
+              with urllib.request.urlopen(url,timeout=30) as response:
+                  data=response.read(40000001)
+              receipt.update(bytes=len(data),sha256=hashlib.sha256(data).hexdigest())
+              receipt['exact_match']=len(data)==33585038 and receipt['sha256']==expected
+          except Exception as e:
+              receipt.update(exact_match=False,error=str(e))
+          Path('evidence/receipt.json').write_text(json.dumps(receipt,indent=2))
+          print(json.dumps(receipt,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sokna-guide-php-archive-receipt
+          path: evidence/
+          retention-days: 7
