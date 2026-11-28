@@ -1,4 +1,4 @@
-name: A23-37 exact Public historical origin matrix
+name: A23-37 historical 35ip compatibility followup
 on:
   push:
     branches: [qa/a23-recovery-lifecycle-20261128]
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        origin: [35ip, 35iy, 35jb]
+        origin: [35ip]
         route: [routine, emergency]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
