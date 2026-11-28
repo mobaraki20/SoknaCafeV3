@@ -108,7 +108,7 @@ jobs:
           proofs=T/'positive-proof'
           for origin,fault in [('R307','none'),('GK','none'),('GL','none'),('GL','APACHE_STOPPED'),('GL','POINTER_SWITCHED')]:
               d=proofs/f'SOKNA-A23-34-NATIVE-{origin}-{fault}-RECEIPT'
-              x=json.loads((d/'matrix-receipt.json').read_text(encoding='utf-8-sig'));b=json.loads((d/'a2334-factory-receipt.json').read_text(encoding='utf-8-sig'))
+              x=json.loads((d/'matrix-receipt.json').read_text(encoding='utf-8-sig'));b=json.loads((d/'delivery/a2334-factory-receipt.json').read_text(encoding='utf-8-sig'))
               assert b['local']['sha256']=='3413458d12fe45029988b3edcf374c9cdfc59585c199938b47fd13668b0398a5' and b['local']['web_sha256']==H(web) and not b['delivery_authorized']
               assert x['status']=='PASS' and x['origin']==origin and x['fault']==fault and x['candidate_sha256']==b['local']['sha256'] and x['phase']==('COMMITTED' if fault=='none' else 'RECOVERED_TO_PREVIOUS_SLOT') and x['independent_restore'] and x['package_admission_tested'] and x['migrations']==93 and not x['actual_field_host']
               assert fault!='none' or x['panel_activation_tested']
@@ -234,7 +234,7 @@ jobs:
               assert m['qa_notes']['candidate_gate']=='A23_40_EXACT_FINAL_RECEIPT_REQUIRED' and m['targets']['local']==r['local']['target'] and m['supported_baselines']==r['local']['baselines']
           cases=[]
           for origin,fault,i in [('R307','none',0),('GK','none',1),('GL','none',2),('GL','APACHE_STOPPED',2),('GL','POINTER_SWITCHED',2)]:
-              q=t/'receipts'/f'SOKNA-A23-40-NATIVE-{origin}-{fault}-RECEIPT';x=J(q/'matrix-receipt.json');b=J(q/'a2340-factory-receipt.json')
+              q=t/'receipts'/f'SOKNA-A23-40-NATIVE-{origin}-{fault}-RECEIPT';x=J(q/'matrix-receipt.json');b=J(q/'delivery/a2340-factory-receipt.json')
               assert b==r and x['candidate_sha256']==h and x['status']=='PASS' and x['origin']==origin and x['fault']==fault and x['origin_tree_sha256']==r['local']['baselines'][i]['local']['managed_tree_sha256'] and x['target_tree_sha256']==r['local']['target']['managed_tree_sha256'] and x['phase']==('COMMITTED' if fault=='none' else 'RECOVERED_TO_PREVIOUS_SLOT') and x['migrations']==93 and x['independent_restore'] and x['package_admission_tested'] and not x['actual_field_host']
               assert fault!='none' or x['panel_activation_tested']
               cases.append({'origin':origin,'fault':fault,'phase':x['phase'],'sha256':H((q/'matrix-receipt.json').read_bytes())})
