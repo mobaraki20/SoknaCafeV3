@@ -28,7 +28,9 @@ ck(H($pkg)==='0ff7eb3c2f261f1fbc8ab7f7466d6a509ee4412ba9b99195fc81f15d743d83bc'&
 $route=getenv('QA_ROUTE');$origin=getenv('QA_ORIGIN');$ledger=$origin==='35ip'?11:12;
 $originPins=['35ip'=>'0adebb8a0888017289f843be9c9e109bb6710fca114e31fde74da027edd1f584','35iy'=>'c71ab6c235f72afdb9762cc5460a63731770c17086dafa290a21398037fabbe6','35jb'=>'e4eca22d180b57ad700ea24361a20f439b5372a8ae15f2e077eb7f0e8026339e'];
 if($phase==='before'){
- ck($r->managedTreeDigest()===$originPins[$origin]&&count($m->verifiedAppliedVersions())===$ledger&&pins($web,$o['protected_before']),'exact historical qualified origin and all six protected pins');
+ $actualLedger=$db->query('SELECT version FROM schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);$catalog=array_map(fn($p)=>pathinfo($p,PATHINFO_FILENAME),glob($web.'/database/migrations/*.sql'));sort($catalog,SORT_STRING);
+ ck($actualLedger===$catalog&&count($actualLedger)===$ledger,'actual origin migration catalog and ledger exact');
+ ck($r->managedTreeDigest()===$originPins[$origin]&&pins($web,$o['protected_before']),'exact historical qualified origin and all six protected pins');
  ck($b->snapshot()['managed_tree_matches_expected']===true,'actual origin ledger reconciled');
  putj($e.'/before.json',['rows'=>fp($db),'ledger'=>$ledger,'version'=>$r->currentVersion(),'tree'=>$r->managedTreeDigest()]);
  exit;
