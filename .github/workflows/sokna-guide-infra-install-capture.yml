@@ -46,7 +46,9 @@ jobs:
             if($expected[$a.dependency] -ne $a.sha256){throw 'Embedded dependency lock drift'}
             $dest=Join-Path $cache $a.filename
             $ok=$false
-            foreach($url in @($a.source_url)+@($a.fallback_urls)){
+            $urls=@($a.source_url)+@($a.fallback_urls)
+              if($a.dependency -eq 'php'){$urls=@('https://downloads.php.net/~windows/releases/archives/php-8.2.34-Win32-vs16-x64.zip')+$urls}
+              foreach($url in $urls){
               if(!$url){continue}
               curl.exe --fail --location --silent --show-error --max-time 80 --output $dest $url
               if($LASTEXITCODE -eq 0 -and (Test-Path $dest) -and (Get-Item $dest).Length -eq $a.size -and (Get-FileHash $dest -Algorithm SHA256).Hash.ToLowerInvariant() -eq $a.sha256){$ok=$true;break}
