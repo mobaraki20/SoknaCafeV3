@@ -20,8 +20,8 @@ function same(string $actual,string $expected,string $code):void {gate(hash_equa
 const TARGET='3.0.0-g3.6-workspace.35jd-a23-qa-20261128';
 const TREE='9289104a170a8ad338b9319fea4b09a2945fa230210a5393c39574ef8fcda21d';
 const OWNER='src/Emergency/PublicTakeoverService.php';
-const OLD='100b9cd37384eea6828ed64ddfba9dac968e5912d6b62dafec2a66c55849e986';
-const NEW='948ac3beb554f5309950164eca5390342ad21681f9aa68631d7b31f0debcab45';
+const OWNER_OLD_SHA='100b9cd37384eea6828ed64ddfba9dac968e5912d6b62dafec2a66c55849e986';
+const OWNER_NEW_SHA='948ac3beb554f5309950164eca5390342ad21681f9aa68631d7b31f0debcab45';
 const CLEAN='70057da26f95809a913aceda6d7ab51fb75b8c3b948de46a9018cffcd15780af';
 const OWNERZIP='d43ec039b807d281b1e94d2b2205c35ba848e2b4596e8a15f16666e670e4c2e3';
 if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
@@ -36,16 +36,16 @@ try {
     $z=new ZipArchive();gate($z->open($ownerZip)===true,'OWNER_ARCHIVE_INVALID');
     $o=json_decode($z->getFromName('OWNER-CONTRACT.json'),true,64,JSON_THROW_ON_ERROR);
     $candidate=$z->getFromName('candidate/'.OWNER);$z->close();
-    gate($o['approved_scope']===OWNER&&$o['old_sha256']===OLD&&$o['new_sha256']===NEW&&count($o['protected_after'])===6&&count($o['protected_before'])===6&&is_string($candidate)&&hash('sha256',$candidate)===NEW,'OWNER_CONTRACT_DRIFT');
+    gate($o['approved_scope']===OWNER&&$o['old_sha256']===OWNER_OLD_SHA&&$o['new_sha256']===OWNER_NEW_SHA&&count($o['protected_after'])===6&&count($o['protected_before'])===6&&is_string($candidate)&&hash('sha256',$candidate)===OWNER_NEW_SHA,'OWNER_CONTRACT_DRIFT');
     $ownerHash=sha($root.'/'.OWNER);
-    gate(in_array($ownerHash,[OLD,NEW],true),'UNKNOWN_OWNER_BYTES');
-    if($mode==='terminal')same($ownerHash,NEW,'OWNER_TARGET_NOT_INSTALLED');
+    gate(in_array($ownerHash,[OWNER_OLD_SHA,OWNER_NEW_SHA],true),'UNKNOWN_OWNER_BYTES');
+    if($mode==='terminal')same($ownerHash,OWNER_NEW_SHA,'OWNER_TARGET_NOT_INSTALLED');
     $z=new ZipArchive();gate($z->open($clean)===true,'CLEAN_ARCHIVE_INVALID');
     $entries=[];$count=0;
     for($i=0;$i<$z->numFiles;$i++){
         $n=$z->getNameIndex($i);gate(is_string($n)&&$n!==''&&!str_starts_with($n,'/')&&!str_contains($n,'\\')&&!preg_match('~(^|/)\.\.?(/|$)~',$n)&&!isset($entries[$n]),'CLEAN_MEMBER_INVALID');
         $b=$z->getFromIndex($i);gate(is_string($b),'CLEAN_MEMBER_UNREADABLE');$h=hash('sha256',$b);$entries[$n]=$h;$count++;
-        if($n===OWNER){same($h,NEW,'CLEAN_OWNER_DRIFT');continue;}
+        if($n===OWNER){same($h,OWNER_NEW_SHA,'CLEAN_OWNER_DRIFT');continue;}
         same(sha($root.'/'.$n),$h,'PRODUCT_FILE_MISMATCH');
     }
     $z->close();gate($count===259,'CLEAN_COUNT_MISMATCH');
@@ -84,7 +84,7 @@ try {
             gate($authorityPending===0&&$reenrollPending===0,'UNRESOLVED_AUTHORITY_TRANSITION');
             same(sha($statePath),$stateHash,'STATE_CHANGED_DURING_READBACK');same(sha($configPath),$configHash,'CONFIG_CHANGED_DURING_READBACK');same(sha($installPath),$installHash,'INSTALL_LOCK_CHANGED_DURING_READBACK');
             foreach($pins as $n=>$h)same(sha($root.'/'.$n),$h,'PROTECTED_CHANGED_DURING_READBACK');
-            $out=['status'=>$mode==='terminal'?'PASS_TERMINAL_READBACK':($ownerHash===NEW?'PASS_PENDING_OWNER_APPLIED':'PASS_PENDING_OWNER_REQUIRED'),'version'=>TARGET,'managed_tree_sha256'=>TREE,'exact_product_files'=>$count,'owner_sha256'=>$ownerHash,'all_six_target_pins'=>$pins===$o['protected_after'],'protected_pins'=>$pins,'ledger_count'=>count($ledger),'pending_migrations'=>$pending,'transaction_id'=>$tx,'config_sha256'=>$configHash,'install_lock_sha256'=>$installHash,'state_sha256'=>$stateHash,'read_only'=>true,'external_writer_quiescence_verified'=>false,'independent_backup_verified'=>false,'reopen_authorized'=>false,'delivery_authorized'=>false,'production_authorized'=>false];
+            $out=['status'=>$mode==='terminal'?'PASS_TERMINAL_READBACK':($ownerHash===OWNER_NEW_SHA?'PASS_PENDING_OWNER_APPLIED':'PASS_PENDING_OWNER_REQUIRED'),'version'=>TARGET,'managed_tree_sha256'=>TREE,'exact_product_files'=>$count,'owner_sha256'=>$ownerHash,'all_six_target_pins'=>$pins===$o['protected_after'],'protected_pins'=>$pins,'ledger_count'=>count($ledger),'pending_migrations'=>$pending,'transaction_id'=>$tx,'config_sha256'=>$configHash,'install_lock_sha256'=>$installHash,'state_sha256'=>$stateHash,'read_only'=>true,'external_writer_quiescence_verified'=>false,'independent_backup_verified'=>false,'reopen_authorized'=>false,'delivery_authorized'=>false,'production_authorized'=>false];
         }finally{$db->exec('ROLLBACK');}
     }finally{flock($handle,LOCK_UN);fclose($handle);}
     echo json_encode($out,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),PHP_EOL;
