@@ -197,7 +197,8 @@ jobs:
             ${{ runner.temp }}/matrix-receipt.json
             ${{ runner.temp }}/delivery/a2340-factory-receipt.json
           retention-days: 7
-          if-no-files-found: error      - uses: actions/upload-artifact@v4
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
         if: ${{ success() && matrix.origin == 'GL' && matrix.fault == 'none' }}
         with:
           name: SOKNA-A23-40-LOCAL-FINAL-GATED-CANDIDATE
