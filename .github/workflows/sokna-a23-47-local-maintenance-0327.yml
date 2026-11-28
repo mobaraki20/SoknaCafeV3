@@ -1,0 +1,163 @@
+name: A23-47 exact final Local on separately qualified Maintenance 0.3.27 source
+on:
+  push:
+    branches: [qa/a23-recovery-lifecycle-20261128]
+    paths: [.github/workflows/sokna-a23-47-local-maintenance-0327.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {origin: R307, fault: none, ledger: '83', run: '44730988488', artifact: SOKNA-R307-LOCAL-231FW-EXACT-CANDIDATE, file: SOKNA-R307-LOCAL-231FW-FROM-231FV-CONTROLLED-PREFLIGHT.zip}
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+      SOKNA_BASE_LEDGER: ${{ matrix.ledger }}
+      SOKNA_ORIGIN: ${{ matrix.origin }}
+      SOKNA_FAULT: ${{ matrix.fault }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f38c20083068e540d593876a2c527c51e0157f92
+          path: native-src
+      - uses: actions/checkout@v4
+        with:
+          ref: d4bf92845de03dbf781510deb34d313fe7b09724
+          path: maint0327
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '8.0.x'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
+          run-id: 45707538026
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-APACHE-2471-CANDIDATE-QA-ONLY
+          run-id: 45707401488
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apache
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46164105504
+          github-token: ${{ github.token }}
+          name: SOKNA-A23-40-LOCAL-FINAL-FACTORY-GATE
+          path: ${{ runner.temp }}/delivery
+      - name: Verify exact existing archive and use exact 0327 source in disposable harness
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:GITHUB_ACTIONS-ne'true' -or $env:RUNNER_OS-ne'Windows'){throw 'DISPOSABLE_ONLY'}
+          @'
+          import pathlib,hashlib,json,os,shutil
+          p=pathlib.Path;H=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+          d=p(os.environ['RUNNER_TEMP'])/'delivery';a=d/'SOKNA-LOCAL-231GM-CONTROLLED-UPDATE.zip'
+          r=json.loads((d/'a2340-factory-receipt.json').read_text(encoding='utf-8-sig'))
+          g=json.loads((d/'A23-40-LOCAL-FINAL-GATE-RECEIPT.json').read_text(encoding='utf-8-sig'))
+          assert H(a)==r['local']['sha256']==g['local']['sha256']=='db88cc47b02b2cfdac240738f175735cbb44e9c1fb3b826aca8f0228a73c088c'
+          assert g['local_factory_accepted'] and not g['combined_delivery_authorized']
+          x=p('native-src/windows/maintenance/src');y=p('maint0327/windows/maintenance/src')
+          def inventory(root):return {f.relative_to(root).as_posix():H(f) for f in root.rglob('*') if f.is_file()}
+          before=inventory(x);target=inventory(y)
+          assert len(before)==len(target)==89 and before.keys()==target.keys()
+          changed=[k for k in before if before[k]!=target[k]]
+          assert set(changed)=={'Sokna.Maintenance.Core/MaintenanceIdentityVersionProof.cs','Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj','Sokna.Maintenance.Supervisor/Sokna.Maintenance.Supervisor.csproj','Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj'}
+          for k in changed:shutil.copyfile(y/k,x/k)
+          assert inventory(x)==target
+          (d/'a2347-source-scope.json').write_text(json.dumps({'source_ref':'d4bf92845de03dbf781510deb34d313fe7b09724','historical_harness_ref':'f38c20083068e540d593876a2c527c51e0157f92','source_files':89,'changed_paths':changed,'exact_source_bytes':True,'published_exe_binary_tested':False,'actual_host':False,'distribution_authorized':False,'target_sha256':H(a)},indent=2))
+          print('PASS exact existing target archive and exact 0.3.27 source bytes; no rebuilt product archive')
+          '@ | Set-Content "$env:RUNNER_TEMP/check-a2347.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/check-a2347.py"
+          if($LASTEXITCODE-ne0){throw 'EXACT_SOURCE_OR_ARCHIVE_MISMATCH'}
+      - name: Exact final controlled archive via standard native panel on actual 231fw synthetic origin
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $base=Get-ChildItem "$env:RUNNER_TEMP/baseline" -Recurse -File -Filter '${{ matrix.file }}'|Select-Object -First 1
+          if(!$base){throw 'BASELINE_MISSING'}
+          $env:SOKNA_BASELINE_ZIP=$base.FullName
+          $target=Join-Path $env:RUNNER_TEMP 'delivery/SOKNA-LOCAL-231GM-CONTROLLED-UPDATE.zip'
+          $r=Get-Content "$env:RUNNER_TEMP/delivery/a2340-factory-receipt.json" -Raw|ConvertFrom-Json
+          if($r.status -ne 'PENDING_EXACT_FINAL_GATE' -or $r.delivery_authorized -ne $false -or (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $r.local.sha256){throw 'CANDIDATE_DRIFT'}
+          $env:SOKNA_CURRENT_QA_ZIP=$target
+          $env:SOKNA_MATRIX_TARGET_ZIP=$target
+          $env:SOKNA_A21_WEB_SHA=[string]$r.local.web_sha256
+          @'
+          from pathlib import Path
+          import os
+          p=Path('qa/factory/prepare_checkpoint84_native.py')
+          s=p.read_text(encoding='utf-8')
+          s=s.replace('LOCAL-231GG-CONTROLLED-HOME-CANARY.zip','SOKNA-LOCAL-231GM-CONTROLLED-UPDATE.zip').replace('CONTROLLED_HOME_CANARY_FIELD_ACCEPTANCE_PENDING','CONTROLLED_CAFE_OPERATOR_FIELD_ACCEPTANCE_PENDING').replace('CONTROLLED_HOME_CANARY_ONLY_NOT_CAFE_PRODUCTION_APPROVAL','CONTROLLED_CAFE_OPERATOR_ONLY_FIELD_ACCEPTANCE_PENDING').replace('CONTROLLED_HOME_EXACT_OUTER_QA_ONLY','A23_40_FINAL_CONTROLLED_OUTER_ONLY')
+          s=s.replace('origin=os.environ["SOKNA_ORIGIN"]',"origins['GK']=('79ea97f6be0577c9c724865f0fe271cff8dbb3bf078f12825fa91c6b091a5b45','b8019526c9fcbbe65bc5cf564769e62ca9175b956dfaee8cade6097f60309b52')\norigins['GL']=('a0763360131c6e948bd3bff2acdac41afa657a8a1eef336b3ed9de9537092202','12e65bc60680963c874c8a9b1322c0fc932bd2acad47d7f61cf1af5963f4bc6d')\norigin=os.environ[\"SOKNA_ORIGIN\"]")
+          s=s.replace("{t for _,t in origins.values()}","{origins[k][1] for k in ('R307','GK','GL')}").replace('2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6',os.environ['SOKNA_A21_WEB_SHA']).replace("assert fault=='none'","assert fault in ('none','APACHE_STOPPED','POINTER_SWITCHED')").replace("@('GE','GF')","@('GE','GF','GK','GL')")
+          # Same-schema GK interruption must recover to the prior release even after pointer switch.
+          old=" $forward=$fault-in@('none','DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED')"
+          assert old in s
+          s=s.replace(old," $forward=$fault -eq 'none' -or ($env:SOKNA_ORIGIN -notin @('GK','GL') -and $fault-in@('DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED'))")
+          p.with_name('prepare_a21_native.py').write_text(s,encoding='utf-8')
+          h=Path('qa/checkpoint61/BridgeHarness.cs')
+          code=h.read_text(encoding='utf-8')
+          old='if(evidence.MigrationPlan?.RequiresMigration!=true)throw new InvalidDataException("APPEND_ONLY_PLAN_NOT_PROVEN");'
+          assert code.count(old)==1
+          new='''var requiresSqlForInterruption=baseline.SchemaFingerprint!=t.GetProperty("schema_fingerprint").GetString();
+                  if(evidence.MigrationPlan is null || evidence.MigrationPlan.RequiresMigration!=requiresSqlForInterruption ||
+                     evidence.UnchangedMigrationsVerified==requiresSqlForInterruption || !evidence.SignedStageVerified ||
+                     !evidence.PhysicalSiblingVerified || evidence.ExecutionAuthorized || evidence.PanelUpdateReady)
+                      throw new InvalidDataException("EXACT_MIGRATION_PLAN_NOT_PROVEN");
+                  if(evidence.MigrationPlan.SourceFingerprint!=baseline.SchemaFingerprint ||
+                     evidence.MigrationPlan.TargetFingerprint!=t.GetProperty("schema_fingerprint").GetString() ||
+                     evidence.MigrationPlan.SourceHead!=baseline.MigrationHead ||
+                     evidence.MigrationPlan.TargetHead!=t.GetProperty("migration_head").GetString())
+                      throw new InvalidDataException("EXACT_MIGRATION_IDENTITY_NOT_PROVEN");'''
+          h.write_text(code.replace(old,new),encoding='utf-8')
+          '@ | Set-Content "$env:RUNNER_TEMP/prepare-a21.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/prepare-a21.py"
+          python qa/factory/prepare_a21_native.py
+          if($LASTEXITCODE -ne 0){throw 'BRIDGE_PREPARATION_FAILED'}
+          Copy-Item qa/checkpoint61/BridgeHarness.cs native-src/qa/sokna-r186/R186Harness.cs -Force
+          Push-Location native-src
+          try {
+            & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1')
+            if($LASTEXITCODE -ne 0){throw 'BRIDGE_TEST_FAILED'}
+          }finally{Pop-Location}
+      - name: Verify exact native receipt on 0.3.27 source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $r=Get-Content "$env:RUNNER_TEMP/delivery/a2340-factory-receipt.json" -Raw|ConvertFrom-Json
+          $x=Get-Content "$env:RUNNER_TEMP/matrix-receipt.json" -Raw|ConvertFrom-Json
+          $actual=(Get-FileHash "$env:RUNNER_TEMP/delivery/SOKNA-LOCAL-231GM-CONTROLLED-UPDATE.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $baseline=switch($env:SOKNA_ORIGIN){'GK'{$r.local.baselines[1].local};'GL'{$r.local.baselines[2].local};default{$r.local.baselines[0].local}}
+          $forward=$env:SOKNA_FAULT -eq 'none'
+          $phase=if($forward){'COMMITTED'}else{'RECOVERED_TO_PREVIOUS_SLOT'}
+          if($x.status -ne 'PASS' -or $x.candidate_sha256 -cne $actual -or $actual -cne $r.local.sha256 -or $x.phase -ne $phase -or $x.origin -ne $env:SOKNA_ORIGIN -or $x.origin_tree_sha256 -cne $baseline.managed_tree_sha256 -or $x.target_tree_sha256 -cne $r.local.target.managed_tree_sha256 -or $x.migrations -ne 93 -or !$x.independent_restore -or !$x.package_admission_tested -or ($forward -and !$x.panel_activation_tested) -or $x.actual_field_host){throw 'DELIVERY_GATE'}
+          Write-Output "PASS EXACT NATIVE A23-47 $env:SOKNA_ORIGIN $env:SOKNA_FAULT $actual"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-47-LOCAL-0327-SOURCE-COMPATIBILITY-EVIDENCE
+          path: |
+            ${{ runner.temp }}/matrix-receipt.json
+            ${{ runner.temp }}/delivery/a2347-source-scope.json
+          retention-days: 30
+          if-no-files-found: error
