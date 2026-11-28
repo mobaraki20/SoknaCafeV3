@@ -1,0 +1,239 @@
+name: SOKNA education independent admin operations capture
+on:
+  push:
+    branches: [docs/guide-native-capture-20261128]
+    paths: ['.github/workflows/sokna-guide-admin-operations-capture.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-guide-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 10s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46122453416
+          artifact-ids: 15254366335
+          path: input
+      - uses: actions/checkout@v4
+        with:
+          repository: rastikerdar/vazirmatn
+          ref: v33.003
+          path: official-font
+          persist-credentials: false
+      - name: Prepare exact archives, real web server and product font
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          sudo mkdir -p /srv/sokna-docs-lab
+          sudo chown "$USER":"$(id -gn)" /srv/sokna-docs-lab
+          mkdir -p /srv/sokna-docs-lab/local/Web /srv/sokna-docs-lab/public
+          python - <<'PY'
+          import zipfile,pathlib,hashlib
+          p=pathlib.Path('input')
+          pairs=[('LOCAL-A21-CLEAN-WEB-CANDIDATE-QA-ONLY.zip','707e64815c039224af1a8be6a55f89932e482f004c15a6a46913b41bfad1fa10','/srv/sokna-docs-lab/local/Web'),('PUBLIC-A21-CLEAN-CANDIDATE-QA-ONLY.zip','641e70ebc45da13eaf538f93cdd7a50567b75109135b24b8fc7573b0349e5402','/srv/sokna-docs-lab/public')]
+          for name,expected,dest in pairs:
+              found=[x for x in p.rglob('*.zip') if hashlib.sha256(x.read_bytes()).hexdigest()==expected]
+              assert len(found)==1,(name,'no exact archive',list(p.iterdir()))
+              with zipfile.ZipFile(found[0]) as z:
+                  assert z.testzip() is None
+                  z.extractall(dest)
+          PY
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq apache2 libapache2-mod-php php-mysql php-mbstring php-zip php-curl php-gd
+          sudo a2enmod rewrite headers
+          cat <<'CONF' | sudo tee /etc/apache2/conf-available/sokna-docs-lab.conf
+          Listen 127.0.0.1:18080
+          Listen 127.0.0.1:18081
+          <VirtualHost 127.0.0.1:18080>
+              ServerName 127.0.0.1
+              DocumentRoot /srv/sokna-docs-lab/local/Web/public
+              <Directory /srv/sokna-docs-lab/local/Web/public>
+                  Options FollowSymLinks
+                  AllowOverride All
+                  Require all granted
+              </Directory>
+          </VirtualHost>
+          <VirtualHost 127.0.0.1:18081>
+              ServerName 127.0.0.1
+              DocumentRoot /srv/sokna-docs-lab/public
+              <Directory /srv/sokna-docs-lab/public>
+                  Options FollowSymLinks
+                  AllowOverride All
+                  Require all granted
+              </Directory>
+          </VirtualHost>
+          CONF
+          sudo a2enconf sokna-docs-lab
+          mkdir -p /srv/sokna-docs-lab/local/SetupCache/ui-fonts /srv/sokna-docs-lab/public/storage/ui-fonts
+          cp 'official-font/fonts/webfonts/Vazirmatn[wght].woff2' /tmp/vazirmatn.woff2
+          echo '4e3fa217d38fdafc1fea4414ceb58ca5e662cf0ab5fa735a8c8c20e8b42cad92  /tmp/vazirmatn.woff2' | sha256sum -c
+          cp /tmp/vazirmatn.woff2 /srv/sokna-docs-lab/local/SetupCache/ui-fonts/Vazirmatn-Variable.woff2
+          cp /tmp/vazirmatn.woff2 /srv/sokna-docs-lab/public/storage/ui-fonts/Vazirmatn-Variable.woff2
+          sudo chown -R www-data:www-data /srv/sokna-docs-lab
+          sudo apache2ctl configtest
+          sudo systemctl restart apache2
+          curl -f http://127.0.0.1:18080/setup/ -o /dev/null || { sudo tail -80 /var/log/apache2/error.log; exit 1; }
+          curl -f http://127.0.0.1:18081/setup/ -o /dev/null || { sudo tail -80 /var/log/apache2/error.log; exit 1; }
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Capture native admin forms and ordinary save/readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/guide_web.py <<'PY'
+          import hashlib,json,os,secrets
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+          out=Path('evidence'); records=[]
+          expected='4e3fa217d38fdafc1fea4414ceb58ca5e662cf0ab5fa735a8c8c20e8b42cad92'
+          def font(page):
+              page.evaluate("async()=>{await document.fonts.ready; await document.fonts.load('400 16px Vazirmatn','سکنا')}")
+              loaded=page.evaluate("()=>[...document.fonts].some(f=>f.family.replace(/[\"']/g,'')==='Vazirmatn'&&f.status==='loaded')")
+              assert loaded,'Product font not loaded'
+          def shot(page,name,section=None):
+              font(page)
+              f=out/(name+'.png')
+              if section:page.locator(section).screenshot(path=str(f))
+              else:page.screenshot(path=str(f),full_page=True)
+              records.append(dict(name=f.name,url=page.url,sha256=hashlib.sha256(f.read_bytes()).hexdigest(),font_sha256=expected))
+              print('REAL_CAPTURE',name,flush=True)
+          def req(page,button,action):
+              with page.expect_response(lambda r:'api.php?action='+action in r.url,timeout=90000) as response:
+                  page.locator(button).click()
+              data=response.value.json()
+              assert response.value.ok and data.get('success') is not False,(action,data.get('message'))
+              return data
+          def fields(page):
+              page.locator('[data-db="user"]').fill('root')
+              page.locator('[data-db="pass"]').fill('disposable-guide-only')
+              page.locator('[data-create-db]').check()
+          try:
+              with sync_playwright() as pw:
+                  browser=pw.chromium.launch(headless=True)
+                  page=browser.new_page(viewport={'width':1440,'height':1000},color_scheme='light')
+                  with page.expect_response(lambda r:'api.php?action=status' in r.url) as resp:
+                      page.goto('http://127.0.0.1:18080/setup/')
+                  assert resp.value.json()['preflight']['ok']
+                  page.locator('[data-preflight] .sc-setup__check').first.wait_for()
+
+                  page.locator('[data-data-dir]').fill('/srv/sokna-docs-lab/local/Data/LocalWeb')
+                  req(page,'[data-action="preflight"]','preflight')
+
+                  fields(page)
+                  req(page,'[data-action="test-db"]','test_database')
+                  page.locator('[data-admin="user"]').fill('admin')
+                  admin_password=secrets.token_urlsafe(24)
+                  page.locator('[data-admin="password"]').fill(admin_password)
+
+                  req(page,'[data-action="install"]','install_new')
+                  page.wait_for_url('**/login.php',timeout=90000)
+
+                  page.locator('input[name=password]').fill(admin_password)
+                  page.locator('[data-login-form] button[type=submit]').click()
+                  page.wait_for_url(lambda url:'login.php' not in url,timeout=30000)
+                  base='http://127.0.0.1:18080'
+                  cases={}
+                  def run_case(name,fn):
+                      try:
+                          fn()
+                          cases[name]='PASS'
+                      except Exception as e:
+                          cases[name]=type(e).__name__
+                          print('CASE_FAILURE',name,type(e).__name__,str(e).splitlines()[0][:150],flush=True)
+                      finally:
+                          (out/'cases.json').write_text(json.dumps(cases,indent=2))
+                  def admin(tab):
+                      page.goto(base+'/admin/',wait_until='domcontentloaded')
+                      page.locator('[data-team] tr[data-search-target]').first.wait_for(timeout=20000)
+                      page.locator('[data-tab="'+tab+'"]').click()
+                      page.locator('[data-panel="'+tab+'"]').wait_for()
+                  def save(btn,action):
+                      def match(r):
+                          if '/admin/api.php' not in r.url or r.request.method!='POST':return False
+                          try:return r.request.post_data_json.get('action')==action
+                          except Exception:return False
+                      with page.expect_response(match,timeout=30000) as reply:
+                          btn.click()
+                      assert reply.value.ok and reply.value.json().get('success') is not False,action
+                  def settings():
+                      admin('settings')
+                      form=page.locator('[data-settings-form]')
+                      fields=['cafe_name','brand_subtitle','business_day_cutoff','default_tender']
+                      original={x:form.locator('[name="'+x+'"]').input_value() for x in fields}
+                      assert original['cafe_name']
+                      btn=form.locator('button[type=submit]')
+                      shot(page,'07-settings-before-save','[data-settings-form]')
+                      save(btn,'settings_save')
+                      page.get_by_text('تنظیمات در سامانه ذخیره و دوباره تأیید شد.',exact=True).wait_for(timeout=20000)
+                      shot(page,'07-settings-save-confirmation')
+                      admin('settings')
+                      assert all(form.locator('[name="'+x+'"]').input_value()==v for x,v in original.items())
+                      # No default setting value changed.
+                  def team():
+                      admin('team')
+                      page.locator('[data-open=team]').click()
+                      form=page.locator('[data-team-form]')
+                      form.locator('[name=display_name]').fill('عضو آزمایشی آموزش')
+                      form.locator('[name=job_title]').fill('همکار آزمایشی')
+                      form.locator('[name=system_access]').check()
+                      form.locator('[name=username]').fill('guide_lab_member')
+                      form.locator('[data-team-preset=inventory]').click()
+                      assert form.locator('[name=capabilities]:checked').count()>0
+                      # Show form before any password is entered.
+                      shot(page,'08-team-responsibilities','[data-dialog=team]')
+                      form.locator('[name=password]').fill(secrets.token_urlsafe(24))
+                      save(form.locator('button[type=submit]'),'team_member_save')
+                      page.locator('[data-dialog=team]').wait_for(state='hidden',timeout=20000)
+                      page.locator('[data-team-search]').fill('عضو آزمایشی آموزش')
+                      row=page.locator('[data-team] tr').filter(has_text='عضو آزمایشی آموزش')
+                      row.wait_for(timeout=20000)
+                      shot(page,'08-team-save-readback','[data-panel=team]')
+                      admin('team')
+                      page.locator('[data-team-search]').fill('عضو آزمایشی آموزش')
+                      row.wait_for(timeout=20000)
+                  def table():
+                      admin('tables')
+                      page.locator('[data-open=table]').click()
+                      f=page.locator('[data-table-form]')
+                      f.locator('[name=name]').fill('میز آزمایشی آموزش')
+                      f.locator('[name=table_number]').fill('99')
+                      f.locator('[name=zone_label]').fill('سالن آزمایشی')
+                      shot(page,'09-table-form','[data-dialog=table]')
+                      save(f.locator('button[type=submit]'),'table_save')
+                      page.locator('[data-dialog=table]').wait_for(state='hidden',timeout=20000)
+                      page.locator('[data-qr-search]').fill('میز آزمایشی آموزش')
+                      row=page.locator('[data-tables] tr').filter(has_text='میز آزمایشی آموزش')
+                      row.wait_for(timeout=20000)
+                      shot(page,'09-table-save-readback','[data-panel=tables]')
+                      admin('tables')
+                      page.locator('[data-qr-search]').fill('میز آزمایشی آموزش')
+                      row.wait_for(timeout=20000)
+                  run_case('settings_save_same_values',settings)
+                  run_case('team_create_lab_only',team)
+                  run_case('table_create_lab_only',table)
+                  browser.close()
+          finally:
+              (out/'receipt.json').write_text(json.dumps({'scope':'exact Local web package, disposable Linux normal admin UI only; no default catalog or production data modified, no order or settlement, no deployment','run_id':os.environ['GITHUB_RUN_ID'],'local_sha256':'707e64815c039224af1a8be6a55f89932e482f004c15a6a46913b41bfad1fa10','captures':records},indent=2))
+          PY
+          python /tmp/guide_web.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sokna-guide-admin-operations-evidence
+          path: evidence
+          if-no-files-found: warn
+          retention-days: 7
