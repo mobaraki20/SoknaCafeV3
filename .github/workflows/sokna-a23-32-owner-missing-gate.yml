@@ -1,0 +1,122 @@
+name: A23-32 observe missing independent owner transition on frozen candidate
+on:
+  push:
+    branches: [qa/a23-recovery-lifecycle-20261128]
+    paths: ['.github/workflows/sokna-a23-32-owner-missing-gate.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  owner-route:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [routine, emergency]
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-a2329-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-a2329-ci-only
+      QA_ROUTE: ${{ matrix.route }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46159414575
+          name: SOKNA-A23-29-FROZEN-PACKAGES-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/sokna-a23-29/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46122453416
+          name: SOKNA-A21-EXACT-CANDIDATES-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/sokna-a23-29/prior-a21
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46063873053
+          name: SOKNA-PUBLIC-35JB-CONTROLLED-OPERATOR-DELIVERY
+          path: ${{ runner.temp }}/sokna-a23-29/prior35jb
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, zip, mbstring, sodium
+          coverage: none
+      - name: Exact archived inputs and isolated genuine paired A21 baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/sokna-a23-29"
+          mkdir -p "$L/old-web" "$L/private" "$L/home"
+          export HOME="$L/home"
+          python3 - "$L" <<'PY'
+          import pathlib,sys,json,hashlib,zipfile,io
+          l=pathlib.Path(sys.argv[1]);H=lambda b:hashlib.sha256(b).hexdigest()
+          c=l/'candidate';q=json.loads((c/'A23-29-FACTORY-INTAKE-RECEIPT.json').read_text())
+          assert not q['production_authorized'] and not q['delivery_authorized'] and json.loads((c/'independent-build-receipt.json').read_text())['exact_bytes_match']
+          for n,v in q['files'].items():assert H((c/n).read_bytes())==v['sha256']
+          p=l/'prior35jb/SOKNA-PUBLIC-35JB-CONTROLLED-CLEAN.zip'
+          assert H(p.read_bytes())=='09fd9b7f7b968fa8721a5944c82970f702180c82b77e2b66c37104c87d1b725f'
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              assert all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist())
+              z.extractall(l/'old-web')
+          with zipfile.ZipFile(c/'PUBLIC-35JD-PROTECTED-OWNER-QA-NOT-INSTALL.zip') as z:
+              n=q['owner_contract']['approved_scope'];owner=z.read('candidate/'+n)
+          assert H(owner)==q['owner_contract']['new_sha256']
+          # Negative package is deliberately invalid and used only against the existing stable-path rejection.
+          with zipfile.ZipFile(c/'PUBLIC-35JD-UPDATE-QA-NOT-INSTALL.zip') as z:
+              files={p:z.read(p) for p in z.namelist()}
+          m=json.loads(files.pop('manifest.json'));m['files'].append({'path':n,'sha256':H(owner),'size':len(owner)})
+          files['manifest.json']=json.dumps(m).encode();files['payload/'+n]=owner
+          with zipfile.ZipFile(l/'negative-protected.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
+              for p,b in files.items():z.writestr(p,b)
+          PY
+          for phase in setup prior-stage prior-commit; do
+            php qa/a23-29/public-route.php "$phase" "$L/old-web" "$L" | tee "$L/$phase-log.txt"
+          done
+      - name: Real independent database and original file backup before owner transition
+        env:
+          QA_CONTAINER: ${{ job.services.mariadb.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/sokna-a23-29"
+          test -n "$QA_CONTAINER"
+          umask 077
+          docker exec "$QA_CONTAINER" mariadb-dump --user=root --password="$QA_DB_PASSWORD" --single-transaction --skip-comments --hex-blob sokna_a2329_public > "$L/before.sql"
+          test -s "$L/before.sql"
+          docker exec "$QA_CONTAINER" mariadb --user=root --password="$QA_DB_PASSWORD" -e 'CREATE DATABASE sokna_a2329_public_backup CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+          docker exec -i "$QA_CONTAINER" mariadb --user=root --password="$QA_DB_PASSWORD" sokna_a2329_public_backup < "$L/before.sql"
+          php qa/a23-29/public-route.php verify-backup "$L/old-web" "$L" | tee "$L/verify-backup-log.txt"
+          cp "$L/old-web/src/Emergency/PublicTakeoverService.php" "$L/owner-original.php"
+          echo '100b9cd37384eea6828ed64ddfba9dac968e5912d6b62dafec2a66c55849e986  '"$L/owner-original.php" | sha256sum -c -
+      - name: Observe genuine commit without independent owner change (disposable only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP/sokna-a23-29"
+          php qa/a23-29/public-route.php stage "$L/old-web" "$L" | tee "$L/stage-log.txt"
+          php qa/a23-29/observe-missing-owner.php observe-missing-owner "$L/old-web" "$L" | tee "$L/missing-owner-log.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-32-PUBLIC-${{ matrix.route }}-MISSING-OWNER-EVIDENCE
+          path: |
+            ${{ runner.temp }}/sokna-a23-29/*-receipt.json
+            ${{ runner.temp }}/sokna-a23-29/*-log.txt
+          retention-days: 30
