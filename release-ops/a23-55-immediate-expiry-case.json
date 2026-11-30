@@ -3,7 +3,7 @@
   "id": "PUBLIC-STAFF-IMMEDIATE-EXPIRY-01",
   "checkpoint": "A23-55",
   "parent": "A23-54",
-  "status": "REPRODUCED_STALE_PAGE_CLOCK_VM_PASS_REAL_BACKEND_PENDING",
+  "status": "A23_55_EXACT_35JG_FACTORY_AND_CLOCK_RECOVERY_RUNTIME_PASS_UPGRADE_PENDING",
   "field_evidence": {
     "public_version": "35jb",
     "support_generated": "2026-11-30T20:17:53.010Z",
@@ -26,9 +26,105 @@
     "changed_public_files": 2,
     "vm_cases_pass": 10,
     "vm_scope": "real transport and locale JS, mocked network and synthetic stale page clock; no backend",
-    "public_factory_pending": true
+    "public_factory_pending": false,
+    "source_approved": false
   },
   "legacy_unknown_resolution": "Still requires proof; no forced unlock implemented",
   "production_authorized": false,
-  "delivery_authorized": false
+  "delivery_authorized": false,
+  "source_runtime": {
+    "status": "PASS_REAL_CLOCK_ORDER",
+    "run": 46509401703,
+    "artifact": 15423230558,
+    "initial_run": {
+      "run": 46509135340,
+      "status": "PARTIAL_PASS_MUTATION_READINESS_BLOCK",
+      "reason": "Fixture had document.hidden forced; real Watch mutation gate blocked next attempt. Product unchanged."
+    },
+    "scope": "Exact A23-55 source and previously accepted exact 231gq Local clean package, authenticated Chromium and actual PHP/MariaDB/relay. Stale page time 600 seconds. No actual cafe host.",
+    "clock_failure_no_post": true,
+    "actual_local_orders": 1
+  },
+  "factory": {
+    "status": "PASS_SAME_RUN_REGISTERED_CANDIDATE",
+    "run": 46510483642,
+    "commit": "c1dc25f58e545750093d3e2911664b3ffdd33af8",
+    "source_artifact": 15423885148,
+    "package_artifact": 15423770302,
+    "shared_receipt": 15423216676,
+    "final_receipt": 15423895255,
+    "version": "3.0.0-g3.6-workspace.35jg-a23-55-qa-20261201",
+    "clean_sha256": "913ead142eab481061cff7f12c7544612ed86d0c5986ff98068a38d676c77970",
+    "update_sha256": "6e5be3523f65f1071fc52be730589e1b2620145016b03f3426ce085a552d1097",
+    "managed_tree_sha256": "81abbbb021096f2dcbf475cfef891dd0224f9d6285e0b758d29868372a7784ed",
+    "cumulative_paths_verified": 37,
+    "regression_tests": "97/97",
+    "migrations": 13,
+    "protected_owner_pins": 6,
+    "local_rebuilt": false,
+    "windows_rebuilt": false,
+    "source_approved": false,
+    "operator_authorized": false
+  },
+  "exact_runtime": {
+    "status": "PASS_BOTH_EXACT_PACKAGE_JOBS",
+    "run": 46510700496,
+    "commit": "6d26dc7b0f3d97939158dd805201e77aecbd750d",
+    "clock": {
+      "artifact": 15423286610,
+      "stale_page_seconds": 600,
+      "new_order_count": 1,
+      "new_order_post_count": 1,
+      "clock_failure_no_post": true,
+      "anonymous_clock_denied": true,
+      "nonce_and_no_store_verified": true
+    },
+    "recovery": {
+      "artifact": 15423620905,
+      "ten_tables": 10,
+      "expected_actual_orders": 3,
+      "recovery_post_count": 0,
+      "claimed_unknown_kept_fenced": true,
+      "other_actor_receipt_denied_both_routes": true,
+      "worker_expiry_reason_verified": true
+    },
+    "scope": "Actual Chromium, PHP, MariaDB and relay with controlled loopback boundary, exact 35jg pair and 231gq Local. No physical network, field or TLS acceptance."
+  },
+  "upgrade": {
+    "status": "RUNNING_RESULT_NOT_VERIFIED",
+    "historical_run": 46510977202,
+    "owner_run": 46510977223,
+    "clean_run": 46510977128,
+    "planned_origins": [
+      "35ip",
+      "35iy",
+      "35jb",
+      "35jc"
+    ],
+    "planned_routes": [
+      "routine",
+      "emergency"
+    ],
+    "owner_lab_only": true
+  },
+  "unchanged": {
+    "local": "231gq",
+    "local_source_files": 627,
+    "local_raw_tree_sha256": "6ec5f5d1bdf360a641e2987776ecf37b72e6512dc54de4636cb3ae87a7ceded9",
+    "local_native_qa_run": 46484648639,
+    "local_clean_qa_run": 46502562317,
+    "windows": true,
+    "prerequisites": true,
+    "migrations": true,
+    "emergency_owner_bytes": true,
+    "main": true
+  },
+  "field": {
+    "require_repeat_standalone_origin_tool": false,
+    "existing_support_sufficient_for_development": true,
+    "actual_install_preflight_backup_and_independent_restore_required": true,
+    "field_tls_and_paper_print_pending": true,
+    "actual_incident_cause_unverified": true
+  },
+  "next": "Complete exact new Public upgrade, owner and clean checks; prepare controlled handoff only after release/source approval and field native preflight, backup and independent restore. Legacy unknown order disposition still requires canonical proof and durable fencing; no forced unlock. No repeat support request merely to continue development."
 }
