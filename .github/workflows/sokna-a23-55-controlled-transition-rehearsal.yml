@@ -1,0 +1,73 @@
+name: A23-55 controlled transition rehearsal - receipt only
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths:
+      - '.github/workflows/sokna-a23-55-controlled-transition-rehearsal.yml'
+      - 'release-ops/qa_a23_55_controlled_transition.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  transition:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46510483642
+          name: SOKNA-A23-55-SOURCE-AND-PRESERVATION-QA
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/input/source
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46483225423
+          name: SOKNA-A23-52-LOCAL-FACTORY-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/input/local
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46510483642
+          name: SOKNA-A23-55-PUBLIC-FACTORY-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/input/public
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46122453416
+          name: SOKNA-A21-EXACT-CANDIDATES-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/input/historical
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46122947853
+          name: SOKNA-A21-EXACT-FACTORY-DELIVERY-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/input/historical-proof
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46484648639
+          name: SOKNA-A23-52-NATIVE-0327-GK-none-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/input/native
+      - name: Pinned private transition derivation, no package output
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python release-ops/qa_a23_55_controlled_transition.py "$env:RUNNER_TEMP/input" "$env:RUNNER_TEMP/report/controlled-transition-receipt.json"
+          if($LASTEXITCODE -ne 0){throw 'CONTROLLED_TRANSITION_REHEARSAL_FAILED'}
+          $r=Get-Content "$env:RUNNER_TEMP/report/controlled-transition-receipt.json" -Raw|ConvertFrom-Json
+          if($r.status -ne 'PASS_PRIVATE_CONTROLLED_TRANSITION_REHEARSAL' -or $r.source_approved -ne $false -or $r.operator_package_created -ne $false -or $r.production_authorized -ne $false -or $r.controlled_operator_delivery_authorized -ne $false -or $r.private_installable_bytes_written -ne $false){throw 'UNSAFE_RECEIPT'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-55-CONTROLLED-TRANSITION-REHEARSAL-RECEIPT-ONLY
+          path: ${{ runner.temp }}/report/controlled-transition-receipt.json
+          if-no-files-found: error
+          retention-days: 30
