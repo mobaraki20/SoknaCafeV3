@@ -1,0 +1,57 @@
+name: A23-55 exact 231gq Maintenance minimum version contract
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-55-maintenance-minimum-qa.yml', 'release-ops/qa_a23_55_maintenance_minimum.cs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {version: '0.3.18', ref: '586fdf2abeab4d11283f2c65d9130f31f7830ea0'}
+          - {version: '0.3.22', ref: 'de29413c8af53be8fbb95471047e907a32e5b458'}
+          - {version: '0.3.27', ref: 'd4bf92845de03dbf781510deb34d313fe7b09724'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+          path: maint-source
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46483225423
+          name: SOKNA-A23-52-LOCAL-FACTORY-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - name: Exact unmodified package and historical source verifier; no activation
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $h=Join-Path $env:RUNNER_TEMP 'version-harness'
+          New-Item -ItemType Directory -Path $h|Out-Null
+          Copy-Item 'release-ops/qa_a23_55_maintenance_minimum.cs' (Join-Path $h 'Program.cs')
+          $core=(Resolve-Path 'maint-source/windows/maintenance/src/Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj').Path
+          $escaped=[Security.SecurityElement]::Escape($core)
+          @"
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup><ItemGroup><ProjectReference Include="$escaped" /></ItemGroup></Project>
+          "@ | Set-Content (Join-Path $h 'Test.csproj') -Encoding utf8NoBOM
+          dotnet run --project (Join-Path $h 'Test.csproj') -c Release -- "$env:RUNNER_TEMP/candidate/LOCAL-231GQ-UPDATE-QA-NOT-INSTALL.zip" "$env:RUNNER_TEMP/minimum-receipt.json" '${{ matrix.version }}'
+          if($LASTEXITCODE-ne0){throw 'MINIMUM_CONTRACT_FAILED'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-55-MAINTENANCE-MINIMUM-${{ matrix.version }}-QA
+          path: ${{ runner.temp }}/minimum-receipt.json
+          retention-days: 30
+          if-no-files-found: error
