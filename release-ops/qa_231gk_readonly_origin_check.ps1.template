@@ -1,0 +1,60 @@
+# SOKNA read-only origin evidence for 231gk -> 231gq. PowerShell 5.1+.
+# Reads only the 626 public managed application paths pinned by the original GK package.
+# Does not read config, credentials, database records or logs; does not install/stop/change anything.
+# Output is a JSON receipt. This is not native preflight, backup verification or install authorization.
+param([string]$WebRoot = 'D:\SOKNA\Web')
+$ErrorActionPreference = 'Stop'
+$manifest = @'
+__MANIFEST__
+'@ | ConvertFrom-Json
+function Get-Sha256Text([string]$Value) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Value))).Replace('-','').ToLowerInvariant()) }
+    finally { $sha.Dispose() }
+}
+function Get-RootMarker([string]$Root) {
+    $i = Get-Item -LiteralPath $Root -Force
+    if (-not $i.PSIsContainer) { throw 'WEB_ROOT_NOT_DIRECTORY' }
+    return ($i.FullName + '|' + [string]$i.LinkType + '|' + (@($i.Target) -join '|'))
+}
+function Read-ManagedTree([string]$Root) {
+    $errors = New-Object 'System.Collections.Generic.List[object]'
+    $lines = New-Object System.Text.StringBuilder
+    $verified = 0
+    foreach ($entry in $manifest.files) {
+        $rel = [string]$entry.path
+        try {
+            if ($rel -match '(^/|\\|:|(^|/)\.\.?(/|$)|//)') { throw 'UNSAFE_MANAGED_PATH' }
+            $path = Join-Path $Root ($rel.Replace('/','\'))
+            $p = [IO.Path]::GetDirectoryName($path)
+            while (-not [string]::Equals($p,$Root,[StringComparison]::OrdinalIgnoreCase)) {
+                if ([string]::IsNullOrWhiteSpace($p)) { throw 'PATH_ESCAPE' }
+                $di = Get-Item -LiteralPath $p -Force
+                if (($di.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'NESTED_REPARSE_POINT' }
+                $p = [IO.Path]::GetDirectoryName($p)
+            }
+            $f = Get-Item -LiteralPath $path -Force
+            if ($f.PSIsContainer -or ($f.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'NOT_PLAIN_FILE' }
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            [void]$lines.Append($rel + [char]0 + $hash + "`n")
+            if ($hash -ceq [string]$entry.sha256) { $verified++ }
+            else { $errors.Add([ordered]@{path=$rel;code='HASH_MISMATCH'}) }
+        } catch { $errors.Add([ordered]@{path=$rel;code='UNREADABLE_OR_UNSAFE'}) }
+    }
+    return [ordered]@{matched=$verified;tree_sha256=(Get-Sha256Text ($lines.ToString()));errors=@($errors.ToArray())}
+}
+try {
+    $root = [IO.Path]::GetFullPath($WebRoot).TrimEnd('\')
+    $markerBefore = Get-RootMarker $root
+    $a = Read-ManagedTree $root
+    $b = Read-ManagedTree $root
+    $markerAfter = Get-RootMarker $root
+    $stable = ($markerBefore -ceq $markerAfter -and $a.tree_sha256 -ceq $b.tree_sha256 -and $a.matched -eq $b.matched -and $a.errors.Count -eq 0 -and $b.errors.Count -eq 0)
+    $match = ($stable -and $b.matched -eq 626 -and $b.tree_sha256 -ceq [string]$manifest.expected_tree)
+    $receipt = [ordered]@{format='sokna-local-origin-readonly-evidence-v1';captured_at_utc=[DateTime]::UtcNow.ToString('o');expected_version=$manifest.expected_version;expected_managed_files=626;matching_files=$b.matched;expected_tree_sha256=$manifest.expected_tree;observed_tree_sha256=$b.tree_sha256;two_reads_stable=$stable;exact_expected_managed_bytes_match=$match;errors=@($b.errors);scope='Pinned 626 GK managed files only; unmanaged files, native identity and backup/restore not assessed';host_mutated=$false;install_authorized=$false}
+    $receipt | ConvertTo-Json -Depth 6
+    if (-not $match) { exit 1 }
+} catch {
+    [ordered]@{format='sokna-local-origin-readonly-evidence-v1';status='READ_FAILED';exact_expected_managed_bytes_match=$false;host_mutated=$false;install_authorized=$false} | ConvertTo-Json
+    exit 2
+}

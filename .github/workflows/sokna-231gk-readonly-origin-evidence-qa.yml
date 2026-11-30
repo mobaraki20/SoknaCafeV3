@@ -1,0 +1,83 @@
+name: SOKNA exact 231gk read-only field origin evidence tool QA
+on:
+  push:
+    branches: [qa/a23-52-empty-table-review-20261130]
+    paths: ['.github/workflows/sokna-231gk-readonly-origin-evidence-qa.yml', 'release-ops/qa_231gk_readonly_origin_check.ps1.template']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46067310389
+          name: SOKNA-LOCAL-231GK-CAFE-CONTROLLED-OPERATOR-DELIVERY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/origin
+      - name: Reproduce exact read-only script and extract pinned product-only fixture
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          @'
+          import hashlib,json,pathlib,os,zipfile,io
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          T=pathlib.Path(os.environ['RUNNER_TEMP'])
+          a=T/'origin/SOKNA-LOCAL-231GK-CAFE-CONTROLLED-UPDATE.zip'
+          assert H(a.read_bytes())=='79ea97f6be0577c9c724865f0fe271cff8dbb3bf078f12825fa91c6b091a5b45'
+          with zipfile.ZipFile(a) as z:
+              m=json.loads(z.read('release-set.json'));w=z.read('artifacts/local/web.zip')
+          assert H(w)=='fafcb63d1c9f7fd1a014836bf2e7f33bf09a1cc30137fa01ab6f056e779d01e8'
+          with zipfile.ZipFile(io.BytesIO(w)) as z:
+              assert z.testzip() is None
+              files=[{'path':n,'sha256':H(z.read(n))} for n in sorted(z.namelist())]
+              assert all(not pathlib.PurePosixPath(f['path']).is_absolute() and '..' not in pathlib.PurePosixPath(f['path']).parts for f in files)
+              z.extractall(T/'qa-slot')
+          assert len(files)==626
+          tree=H(''.join(f['path']+'\0'+f['sha256']+'\n' for f in files).encode())
+          assert tree==m['targets']['local']['managed_tree_sha256']=='b8019526c9fcbbe65bc5cf564769e62ca9175b956dfaee8cade6097f60309b52'
+          manifest={'expected_version':m['targets']['local']['version'],'expected_tree':tree,'files':files}
+          template=pathlib.Path('release-ops/qa_231gk_readonly_origin_check.ps1.template').read_text(encoding='utf-8')
+          script=template.replace('__MANIFEST__',json.dumps(manifest,separators=(',',':'),ensure_ascii=True)).replace('\n','\r\n').encode('utf-8-sig')
+          assert H(script)=='dbca956bfcee00cae45d0639e9c268e16ec305c68079d3da64ed29b105645975',H(script)
+          (T/'SOKNA-231GK-READONLY-ORIGIN-CHECK.ps1').write_bytes(script)
+          print('PASS exact script bytes',H(script))
+          '@ | Set-Content "$env:RUNNER_TEMP/build-origin-readonly.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/build-origin-readonly.py"
+          if($LASTEXITCODE-ne0){throw 'SCRIPT_REPRODUCTION_FAILED'}
+      - name: PowerShell 5.1 actual stable junction positive and altered managed file negative
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $T=$env:RUNNER_TEMP
+          $script=Join-Path $T 'SOKNA-231GK-READONLY-ORIGIN-CHECK.ps1'
+          $web=Join-Path $T 'qa-web'
+          New-Item -ItemType Junction -Path $web -Target (Join-Path $T 'qa-slot') | Out-Null
+          $positive=& powershell.exe -NoProfile -NonInteractive -File $script -WebRoot $web
+          $exit=$LASTEXITCODE
+          $p=$positive | ConvertFrom-Json
+          if($exit -ne 0 -or !$p.exact_expected_managed_bytes_match -or $p.matching_files-ne626 -or $p.install_authorized -or $p.host_mutated){throw 'POSITIVE_FAILED'}
+          $positive | Set-Content "$T/origin-positive.json" -Encoding utf8NoBOM
+          Add-Content -LiteralPath (Join-Path $T 'qa-slot/bootstrap.php') -Value 'QA ONLY'
+          $negative=& powershell.exe -NoProfile -NonInteractive -File $script -WebRoot $web
+          $exit=$LASTEXITCODE
+          $n=$negative | ConvertFrom-Json
+          if($exit-ne1 -or $n.exact_expected_managed_bytes_match -or $n.matching_files-ne625 -or @($n.errors).Count-ne1 -or $n.errors[0].path-ne'bootstrap.php' -or $n.install_authorized -or $n.host_mutated){throw 'NEGATIVE_FAILED'}
+          $negative | Set-Content "$T/origin-negative.json" -Encoding utf8NoBOM
+          Write-Host 'PASS exact PowerShell 5.1 script detects unchanged and tampered 231gk managed files; no host installation'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231GK-READONLY-ORIGIN-CHECK-QA-RECEIPTS
+          path: |
+            ${{ runner.temp }}/origin-positive.json
+            ${{ runner.temp }}/origin-negative.json
+          retention-days: 30
+          if-no-files-found: error
