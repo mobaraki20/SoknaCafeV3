@@ -13,7 +13,8 @@
     "unchanged_parent_files": 885,
     "local_tree_sha256": "c7055ed19e70d8c86b88a9631e799adbc4657ea462d757e6c3b607998fb434a3",
     "public_tree_sha256": "a6d143742943feb763cb9dc8cdac491366d32ac243173e3bf8e3f5e72aee2a28",
-    "cumulative_changed_paths_verified": 32
+    "cumulative_changed_paths_verified": 32,
+    "metadata_note": "Frozen manifest records earlier partial comparison; later completed 46479663261 supersedes evidence status without rewriting the exact source archive."
   },
   "patch": {
     "path": "local/public/finance/api.php",
@@ -52,8 +53,20 @@
   "factory": {
     "run": 46480121626,
     "commit": "73500294454106a13cecb8f956415ea90f5dc9f0",
-    "status": "STARTED_RESULT_PENDING",
-    "candidate_version": "231gp"
+    "status": "PASS_SAME_RUN_UNIFIED_FACTORY",
+    "candidate_version": "231gp",
+    "version": "3.0.0-g6.2-workspace.231gp-a23-51-qa-20261130",
+    "clean_sha256": "414588f620056456f2ffb641d7fb43db03b079790b96c5474f34a42b01d75691",
+    "update_sha256": "495187a973ed81a6e4b576e0ba9ff440d27485926e09751001a55df5b070582a",
+    "managed_tree_sha256": "15537eac2bb28d4c9466a61592e5fdf02e2d0c7247bbffc5fa0563106b4593d2",
+    "source_artifact": 15406264797,
+    "package_artifact": 15406314583,
+    "shared_receipt": 15406713276,
+    "final_receipt": 15406378629,
+    "source_approved": false,
+    "built_inside_factory": true,
+    "factory_validated_exact_bytes": true,
+    "full_native_qualification": false
   },
   "prior_heartbeat": {
     "fixed_file_sha256": "dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34",
@@ -64,5 +77,10 @@
   "windows_changed": false,
   "migrations_changed": false,
   "production_authorized": false,
-  "delivery_authorized": false
+  "delivery_authorized": false,
+  "exact_package_runtime": {
+    "run": 46480363152,
+    "commit": "15be9c87e5f7ebcf99b08a8287efb63c073b3291",
+    "status": "STARTED_RESULT_PENDING"
+  }
 }
