@@ -4,7 +4,7 @@
   "cases": [
     {
       "id": "PRINT-HALL-CUSTOMER-MANUAL-01",
-      "status": "OPEN_FIELD_REPORTED",
+      "status": "OPEN_STATIC_CONTRACT_DEFECT_IDENTIFIED_RUNTIME_REPRO_PENDING",
       "reported_at": "2026-11-30",
       "symptom_fa": "در حساب میز، کلیک روی آیکن پرینتر و انتخاب فیش مشتری باعث چاپ نمی‌شود؛ هنگام تسویه با تیک چاپ مشتری، فیش چاپ می‌شود.",
       "owner": "LOCAL_WEB_PRINT_PATH_UNDER_INVESTIGATION",
@@ -18,13 +18,35 @@
         "test affected Local and any equivalent Public path only if relevant"
       ],
       "field_acceptance": "NOT_RUN",
-      "production_authorized": false
+      "production_authorized": false,
+      "static_evidence": {
+        "source_checkpoint": "A23-50",
+        "source_sha256": "a16e1238d8bd8308a28b65b5c4ad2c1d8c20cddb156b786a25c3cd3e4bad85af",
+        "ui": {
+          "path": "local/public/assets/staff-app/hall-workspace.js",
+          "sha256": "a0bb27c8218b66164679a22023b494428c9436ae7b40a42b44654a5f26cd5e45",
+          "observation": "printCustomerReceiptFromMenu selects printOpenAccountFromMenu for unpaid balance; submits account_preview_print to finance API with expected session, amount, signature, request ID."
+        },
+        "api": {
+          "path": "local/public/finance/api.php",
+          "sha256": "370148fa2d29eb6dc16139b3733cab13f65b528e0e90d74a5ce7bbbae8c0d673",
+          "observation": "No account_preview_print dispatch branch; receipt_reprint and settle branches exist. Unknown action yields invalid_action or forbidden depending on role."
+        },
+        "service": {
+          "path": "local/src/Domain/Finance/SettlementService.php",
+          "sha256": "158b430f72817114f5b99a98fcee2a49071eb3ddc881230ac35a498a2ab638d5",
+          "observation": "Existing service invokes enqueueOpenAccountPreviewTx and checks session and financial state; use existing contract rather than duplicating printing/settlement logic."
+        },
+        "field_cause": "UNPROVEN_WITHOUT_AUTHENTICATED_FIELD_OR_EQUIVALENT_RUNTIME_REPRO",
+        "fix_in_231go": false
+      }
     },
     {
       "id": "PRINT-HEARTBEAT-TIMESTAMP",
-      "status": "TARGETED_QA_PASS_INTEGRATED_GATE_PENDING",
+      "status": "EXACT_231GO_PACKAGE_TARGETED_QA_PASS_FIELD_PENDING",
       "evidence_run": 46467136113,
-      "field_cause": "NOT_PROVEN_SOLE_CAUSE"
+      "field_cause": "NOT_PROVEN_SOLE_CAUSE",
+      "exact_package_runtime_run": 46474240556
     }
   ]
 }
