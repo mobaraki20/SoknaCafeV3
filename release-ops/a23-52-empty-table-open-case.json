@@ -12,7 +12,7 @@
     "cause_on_actual_field": "NOT_VERIFIED",
     "hypothesis": "all items adjusted to zero; alternatively hidden completed/unknown status or other historical inconsistency"
   },
-  "status": "TARGETED_QA_PASS_EXACT_PACKAGE_RUNTIME_PENDING_FIELD_PENDING",
+  "status": "EXACT_231GQ_TARGETED_QA_PASS_FIELD_PENDING",
   "acceptance": [
     "genuinely empty and cancelled-only accounts can close without sale or invoice",
     "zero-quantity adjusted order investigated via canonical adjustment and history",
@@ -48,7 +48,7 @@
       "no_invoice_created": "PASS"
     }
   },
-  "next": "Check exact package runtime and Native upgrade qualification; actual cafe preflight/backup and field acceptance separate. Do not automatically close accounts with possibly dispatched preparation or unverified quantity/stock history.",
+  "next": "A23-52 is latest QA working Local source. Native 231gq exact upgrade and actual field origin, backup/restore, operator approval remain pending. Public, Windows and main untouched.",
   "fix": {
     "checkpoint": "A23-52",
     "candidate": "231gq",
@@ -99,7 +99,9 @@
     "raw_local_tree_sha256": "6ec5f5d1bdf360a641e2987776ecf37b72e6512dc54de4636cb3ae87a7ceded9",
     "public_tree_unchanged": "a6d143742943feb763cb9dc8cdac491366d32ac243173e3bf8e3f5e72aee2a28",
     "patch_sha256": "bd25d8daf54ddc221f55fe3819c6a0af00e125a571d756ce81f3fe99d01c52dc",
-    "artifact": 15409600570
+    "artifact": 15409600570,
+    "independent_local_archive_exact_verified": true,
+    "archive_bytes": 10970053
   },
   "factory": {
     "run": 46483225423,
@@ -115,9 +117,40 @@
     "operator_authorized": false
   },
   "exact_runtime": {
-    "run": 46483618422,
-    "commit": "80ae37df55ae5af5ac1411ad8415adc3533d3687",
-    "status": "PENDING_RESULT"
+    "status": "PASS_EXACT_231GQ_ALL_THREE_TARGETED_FIXES",
+    "print_run": 46483618422,
+    "print_manual_artifact": 15407767650,
+    "heartbeat_artifact": 15408213316,
+    "initial_empty_close_partial_run": {
+      "run": 46483618422,
+      "artifact": 15408938357,
+      "status": "HARNESS_FAIL_AFTER_BASE_SERVICE_PASS",
+      "cause": "Synthetic item had no active menu membership; canonical order commit correctly rejected it; no product mutation"
+    },
+    "empty_close_run": 46483963644,
+    "empty_close_artifact": 15409241743,
+    "commit": "9be2c1ec978a93abc3045179e327ffd3f36b7da8",
+    "browser_widths": [
+      390,
+      1280
+    ],
+    "extra_guards": [
+      "draft",
+      "waiter",
+      "followup",
+      "discount_grant",
+      "prep_claim",
+      "hidden_paid",
+      "multi_order_atomic_rollback",
+      "real_commit_multi_order_close",
+      "idempotent",
+      "request_conflict",
+      "stale_session",
+      "unauthorized"
+    ],
+    "native_upgrade_qualification": false,
+    "field_acceptance": false,
+    "actual_paper_print": false
   },
   "public_changed": false,
   "windows_changed": false,
