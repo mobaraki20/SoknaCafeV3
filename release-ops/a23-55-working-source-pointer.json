@@ -1,0 +1,53 @@
+{
+  "format": "sokna-working-source-intake-v1",
+  "date": "2026-12-01",
+  "checkpoint": "A23-55",
+  "state": "VERIFIED_WORKING_CANDIDATE_PREPARATION_ONLY",
+  "owner_direction_scope": "Proceed with controlled release preparation; not an installation or distribution authorization.",
+  "source": {
+    "archive": "SOKNA-A23-55-CUMULATIVE-SOURCE-QA-ONLY.zip",
+    "sha256": "d516163f3092f8f2cca25befbf8a4e83f55eebc0def862a05311ada0bf92f5b5",
+    "files": 886,
+    "cumulative_paths": 37,
+    "handoff_archive_sha256": "5433eb848b9a0aff14088b5a5c6a8f0a5a5ec1f62f1f46d6298e973c8079f4e6",
+    "source_factory_run": 46510483642,
+    "artifact_id": 15423885148
+  },
+  "local": {
+    "source_checkpoint": "A23-52",
+    "source_sha256": "dc256b982d969970b05eda5706f6a14c915332129afc01c49d71699b827f779f",
+    "raw_tree_sha256": "6ec5f5d1bdf360a641e2987776ecf37b72e6512dc54de4636cb3ae87a7ceded9",
+    "projection_in_A23_55": "BYTE_IDENTICAL_RAW_LOCAL_TREE",
+    "file_count": 627,
+    "migrations": 93,
+    "qa_version": "231gq",
+    "factory_run": 46483225423,
+    "native_qa_run": 46484648639,
+    "clean_sha256": "6568e1d672283c177e90da3f6a4e8bd7dd55c3caeeea2117320feb45d0c18742",
+    "update_sha256": "0841e47cb33be3d9a6b25d3127b38af8dea15476287032148e7eeb4acf094bd2"
+  },
+  "public": {
+    "source_checkpoint": "A23-55",
+    "file_count": 259,
+    "migrations": 13,
+    "qa_version": "35jg",
+    "provisional_controlled_version": "35jh",
+    "provisional_version_registered": false,
+    "factory_run": 46510483642,
+    "clean_sha256": "913ead142eab481061cff7f12c7544612ed86d0c5986ff98068a38d676c77970",
+    "update_sha256": "6e5be3523f65f1071fc52be730589e1b2620145016b03f3426ce085a552d1097"
+  },
+  "authority": {
+    "old_main_pointer": "R233-20261115",
+    "old_workspace_pointer_verified_now": false,
+    "reg003_hold_complete_verified": false,
+    "source_approved": false,
+    "notes": "Keep historical pointer unchanged. This branch-local working intake is not a formal release approval or replacement for REG-003/HOLD authority."
+  },
+  "operator_package_created": false,
+  "controlled_operator_delivery_authorized": false,
+  "production_authorized": false,
+  "automatic_deployment_authorized": false,
+  "windows_policy": "KEEP",
+  "rehearsal_workflow": ".github/workflows/sokna-a23-55-controlled-transition-rehearsal.yml"
+}
