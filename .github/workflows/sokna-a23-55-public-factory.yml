@@ -1,0 +1,79 @@
+name: A23-55 Public finalization clock same-run unified factory QA
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-55-public-factory.yml', 'release-ops/qa_a23_55_public_producer.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build-public:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46433584875
+          name: SOKNA-A23-49-EXACT-RECONSTRUCTED-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46509401703
+          name: SOKNA-A23-55-SOURCE-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46509401703
+          name: SOKNA-A23-55-REAL-FINALIZATION-CLOCK-QA
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/comparison
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46493998225
+          name: SOKNA-A23-54-SOURCE-AND-PRESERVATION-QA
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46493998225
+          name: SOKNA-A23-54-PUBLIC-FACTORY-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - name: Reproduce exact source and derive Public-only QA packages
+        run: |
+          set -euo pipefail
+          python release-ops/qa_a23_55_public_producer.py "$RUNNER_TEMP/parent" "$RUNNER_TEMP/public-out" "$RUNNER_TEMP/source-proof" "$RUNNER_TEMP/comparison"
+          python -m unittest discover -s release-ops/tests -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-55-PUBLIC-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/public-out/*
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-55-SOURCE-AND-PRESERVATION-QA
+          path: ${{ runner.temp }}/source-proof/*
+          if-no-files-found: error
+          retention-days: 30
+  central:
+    needs: [build-public]
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-A23-55-PUBLIC-FACTORY-QA-NOT-INSTALL
+    permissions:
+      contents: read
+      actions: read
