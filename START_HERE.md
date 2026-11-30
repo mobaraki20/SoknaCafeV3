@@ -59,3 +59,7 @@ Before changing anything under or affecting `windows/**`, `platform/windows/**`,
 This is not optional. It records hard-won compatibility, lifecycle, installer, logging, security, UI-test, packaging, and real-host evidence rules discovered during SOKNA Windows engineering. When a new Windows failure reveals a reusable lesson, update that document in the same change so the failure is not repeated by another component or future agent.
 
 If ownership is unclear, stop implementation and add or update an ADR first.
+
+## 6. Web release working source and factory
+
+For Local/Public QA, read `release-ops/QA_WORKING_SOURCE_AND_FACTORY_INTAKE_FA.md` and `release-ops/qa-working-source.json`. Reverify the owner's latest working handoff and source hash before starting a new build. The historical R233 source pointer is not a current-product selector. QA acceptance is not operator delivery or production permission.

@@ -7,6 +7,7 @@ on:
       - 'release-ops/audit.py'
       - 'release-ops/local_web_tree.py'
       - 'release-ops/qa_local_web_tree_exact.py'
+      - 'release-ops/tests/test_local_web_tree.py'
       - '.github/workflows/sokna-factory-web-tree-integration.yml'
 permissions:
   contents: read
@@ -20,6 +21,15 @@ jobs:
         with:
           persist-credentials: false
       - run: python -m unittest discover -s release-ops/tests -v
+  exact-historical-fixture:
+    # The pinned fixture expires; never impose it on future ordinary PRs.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/integration/factory-web-tree-a23-49-20261130'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           run-id: 46433584875
