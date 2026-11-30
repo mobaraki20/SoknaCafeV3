@@ -1,0 +1,12 @@
+# A23-55 — نتیجه تکمیل QA مسیر هدف کافه و پرونده تحویل
+وضعیت: CAFE_TARGETED_QA_COMPLETE_CONTROLLED_DELIVERY_BLOCKED. هیچ بسته نصب یا مجوز عملیاتی صادر نشده است.
+
+- مرجع کاری SHA256: d516163f3092f8f2cca25befbf8a4e83f55eebc0def862a05311ada0bf92f5b5؛ A23-55. Local 231gq، Public 35jh. گیت مرکزی 46527424907، ماتریس دقیق Public 46526924946.
+- آزمون اختصاصی مبدأ 35jb: اجرای 46528442912 به دلیل عدم احراز ledger در fixture نصب تمیز شکست خورد؛ بدون شل کردن کنترل، با بازسازی کامل 35iy از managed payload دقیق و شش protected pin و اجرای واقعی بسته قبلی 35jb، گیت معتبر مبدأ برقرار شد. اجرای 46528801376 هر دو مسیر Routine/Emergency را قبول کرد.
+- receipt هر مسیر به SHA256 Update b468f497a312a54aaaa04b829403c9d9365fdbe30ab25cc13a050e963f8a214b و Clean 01aec18acd9a54f1ea997efc28a94a2b78807ebe851c6958e4a6234e52002aa9 و managed tree 3c5cf8058967aec77c7ff190c0367d620787dad35f7e196566e519ec478c7245 مقید است. شش pin، 259 فایل و 13 migration، بازیابی مستقل DB و فایل‌ها در lab و Owner idempotence و HTTP 200/403/200 موفق. هیچ actual field host یا full physical backup از این نتایج استنتاج نشود.
+- Local native outer خصوصی d181f39b325994c9562a2afa2ee80e8501193b58215c02a8090e344f56afd08d فقط QA؛ Clean 6568e1d672283c177e90da3f6a4e8bd7dd55c3caeeea2117320feb45d0c18742. حداقل Maintenance هر دو 0.3.22؛ وضعیت باینری واقعی باید در Preflight احراز شود. Windows KEEP.
+- پرونده QA محلی کاربر SOKNA-A23-55-CAFE-HANDOFF-DOSSIER-QA-ONLY.zip، SHA256 5029ba59e7f5083fe547c1b5cef0b09c36339b187ae5ac392095b7aeef1d9d4f، 24852 بایت، 28 عضو، فقط receipt و راهنما و تصمیم؛ هیچ ZIP نصب، ابزار اجرایی یا داده خام Support ندارد. در مخزن عمومی گزارش خام میزبان، داده عملیاتی یا شناسه‌های محرمانه ثبت نشده‌اند.
+- برای 35ip/35iy هنوز cold QA تنها است؛ خارج از دامنه تحویل هدف فعلی. نصب تازه Windows/NTFS و R268 تاریخی مستقل باقی‌اند.
+- Workspace/REG-003/HOLD هنوز به شکل مرجع رسمی احراز نشده است. منبع QA و دستورات آماده‌سازی مجوز رسمی release محسوب نمی‌شوند. هویت و فراداده QA صریحاً نصب و توزیع را منع می‌کند؛ برای operator delivery قرارداد و هویت نهایی رسمی و رسید exact final لازم است؛ هیچ ZIP خصوصی یا QA با تغییر نام تحویل نشود.
+- next: تصویب مرجع و تعیین تکلیف HOLD/REG-003، کارخانه controlled final identity و رسید دقیق متناسب با تغییر، سپس Preflight واقعی، backup/restore مستقل و readback و پذیرش میدانی. آزمون‌های موفق غیرمرتبط تکرار نشوند.
+- source_approved=false; operator_package_created=false; controlled_operator_delivery_authorized=false; production_authorized=false; automatic_deployment_authorized=false; field_host_accepted=false.
