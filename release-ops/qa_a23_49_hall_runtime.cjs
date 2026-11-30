@@ -30,8 +30,7 @@ async function policy(p,wanted){
    await p.waitForFunction(()=>document.querySelector('[data-settings-form]')?.dataset.soknaDirty!=='1');
  }
  ck(await box.isChecked()===wanted,'setting checkbox readback '+wanted);
- // Genuine signed publication over HTTP, using the established worker fixture.
- console.log(cp.execFileSync('php',['qa/cp160/worker.php',W+'/local','init'],{encoding:'utf8'}));
+ // The real v2 worker owns publication after initial bootstrap; do not send legacy writes after v2 activation.
 }
 (async()=>{
  if(process.env.GITHUB_ACTIONS!=='true'||process.env.SOKNA_QA_DISPOSABLE!=='YES')throw Error('DISPOSABLE_ONLY');
