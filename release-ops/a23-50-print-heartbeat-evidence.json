@@ -50,6 +50,23 @@
       "artifact": 15401346814,
       "commit": "ad6f6155ea9680c03b770abaeda96062ce9ff43b",
       "scope": "10 valid timestamp cases, 5 invalid cases safely rejected 422 before update; Tehran timezone and cross-midnight exact; auth rejection; no print jobs changed; no physical printing or full integrated package qualification"
+    },
+    {
+      "run": 46473917904,
+      "status": "PASS_SAME_RUN_UNIFIED_FACTORY",
+      "scope": "Independent exact A23-50 source reconstruction, 31 cumulative change hash checks, 97 regression tests, Local-only Clean and Update produced, same-run registered-candidate verified exact bytes; no source approval or operator release",
+      "artifacts": [
+        15404382880,
+        15404287174,
+        15403708120,
+        15404801263
+      ]
+    },
+    {
+      "run": 46474240556,
+      "status": "PASS_EXACT_LOCAL_PACKAGE_TARGETED_RUNTIME",
+      "scope": "Exact outer SHA, identical inner and standalone Clean, packaged fix hash, actual PHP 8.2 HTTP and MariaDB 11.4, 93 migration ledger, 10 valid and 5 invalid cases, auth and no print job mutation; no overlay; no physical printing, upgrade or delivery approval",
+      "artifact": 15405360520
     }
   ],
   "factory_integration": {
@@ -77,10 +94,27 @@
   "field_diagnosis": "CONFIRMED_PRODUCT_DEFECT_MATCHES_SYMPTOMS_NOT_PROVEN_SOLE_FIELD_CAUSE",
   "field_data_committed": false,
   "release_version_assigned": false,
-  "integrated_new_package_qa": false,
+  "integrated_new_package_qa": "TARGETED_HEARTBEAT_PASS_NOT_FULL_RELEASE",
   "public_changed": false,
   "windows_changed": false,
   "migrations_changed": false,
   "production_authorized": false,
-  "delivery_authorized": false
+  "delivery_authorized": false,
+  "local_candidate": {
+    "version": "3.0.0-g6.2-workspace.231go-a23-50-qa-20261130",
+    "status": "QA_ONLY_NOT_INSTALL",
+    "clean_sha256": "bf64131c2e687ad186889e18afad3e53fa925650171402c55cd6d07b048bccc6",
+    "update_sha256": "2e729470cbfcf79444c3c7559a434286aba5a413a4ef26d31565c1984c40b753",
+    "managed_tree_sha256": "589f13c905a0497a0b7d98c89bbafbfa030712bcc8e45332df2d487cff926899",
+    "factory_run": 46473917904,
+    "factory_receipt": 15404801263,
+    "exact_package_runtime_run": 46474240556,
+    "built_inside_factory": true,
+    "factory_validated_exact_bytes": true,
+    "source_approved": false,
+    "operator_authorized": false,
+    "full_native_qualification": false
+  },
+  "qa_candidate_version_assigned": true,
+  "open_manual_case": "release-ops/a23-50-open-print-cases.json"
 }
