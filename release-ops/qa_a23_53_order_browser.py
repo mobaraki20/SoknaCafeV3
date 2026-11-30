@@ -55,7 +55,7 @@ with sync_playwright() as pw:
    if mode in ('matching','known'):
     page.wait_for_function('window.done.length===1',timeout=4000);assert page.evaluate('(k)=>localStorage.getItem(k)',key) is None;assert page.evaluate('(k)=>localStorage.getItem(k)',dk) is None
    else:
-    page.wait_for_function('(k)=>JSON.parse(localStorage.getItem(k))[0].confirmed_result.order_id===123',arg=key,timeout=4000);assert page.evaluate('window.done.length')==0;assert page.locator('[data-order-finalize]').first.is_disabled();assert page.evaluate('(k)=>JSON.parse(localStorage.getItem(k)).items[0].quantity',dk)==3
+    page.wait_for_function('(k)=>JSON.parse(localStorage.getItem(k)||'[]')[0]?.confirmed_result?.order_id===123',arg=key,timeout=4000);assert page.evaluate('window.done.length')==0;assert page.locator('[data-order-finalize]').first.is_disabled();assert page.evaluate('(k)=>JSON.parse(localStorage.getItem(k)).items[0].quantity',dk)==3
   assert not errors,(label,errors)
   assert not any(c[0]=='POST' for c in calls),label
   results.append({'case':label,'width':width,'zero_posts':True,'browser':'Chromium','mocked_network':True});print('PASS',label,flush=True);ctx.close()
