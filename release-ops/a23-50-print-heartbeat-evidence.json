@@ -1,0 +1,86 @@
+{
+  "format": "sokna-local-qa-delta-evidence-v1",
+  "checkpoint": "A23-50",
+  "scope": "ONE_LOCAL_PRODUCT_FILE_ONLY; source candidate not a release",
+  "parent": {
+    "checkpoint": "A23-49",
+    "sha256": "51a3251d8bdc715f1806e36da7cf6ccc1c66a82f40d14dd29f07c1a25a122b2b"
+  },
+  "source": {
+    "archive": "SOKNA-A23-50-CUMULATIVE-SOURCE-QA-ONLY.zip",
+    "sha256": "a16e1238d8bd8308a28b65b5c4ad2c1d8c20cddb156b786a25c3cd3e4bad85af",
+    "bytes": 10968289,
+    "product_files": 886,
+    "unchanged_files": 885,
+    "local_tree_sha256": "42289689a6dd559455cb4502cc65ddde8a1326a067bdb02e3e1b2295070ced80",
+    "public_tree_sha256": "a6d143742943feb763cb9dc8cdac491366d32ac243173e3bf8e3f5e72aee2a28",
+    "original_a23_49_preserved": true,
+    "archive_built_locally_not_inside_factory": true
+  },
+  "patch": {
+    "file": "A23-50-LOCAL-PRINT-HEARTBEAT-QA.patch",
+    "sha256": "d3fa52633e81774faa8bd90b086e01c1e4dced06f51f6310312713a6b762938e",
+    "reproducible_transform": "release-ops/qa_print_heartbeat_fix.py",
+    "path": "local/src/Domain/Printing/PrintService.php",
+    "before": "76e1966b86c6273653279638c11165ce6a6f401b945708d7ef44d622db66f8d5",
+    "after": "dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34"
+  },
+  "results": [
+    {
+      "run": 46466259934,
+      "status": "HARNESS_FAIL",
+      "reason": "Local migrations API differs from Public; no heartbeat result"
+    },
+    {
+      "run": 46466641543,
+      "status": "PASS_DEFECT_REPRODUCTION",
+      "origins": [
+        "231gk",
+        "231gn"
+      ],
+      "artifacts": [
+        15400932284,
+        15401241750
+      ],
+      "scope": "real PHP 8.2 HTTP and MariaDB 11.4; 93 migration ledger; SQLSTATE 22007 / 1292 on .NET wire timestamp; probe unaffected; no actual field payload captured"
+    },
+    {
+      "run": 46467136113,
+      "status": "PASS_TARGETED_FIX",
+      "artifact": 15401346814,
+      "commit": "ad6f6155ea9680c03b770abaeda96062ce9ff43b",
+      "scope": "10 valid timestamp cases, 5 invalid cases safely rejected 422 before update; Tehran timezone and cross-midnight exact; auth rejection; no print jobs changed; no physical printing or full integrated package qualification"
+    }
+  ],
+  "factory_integration": {
+    "pr": 112,
+    "head": "62307372a70ce305b2ed398d91f277e5ddd76bef",
+    "scope_gate_run": 46466568535,
+    "scope_gate_status": "PASS",
+    "merge_status": "DRAFT_NOT_MERGED",
+    "historical_blockers": [
+      {
+        "origin": "R201",
+        "run": 43491934082
+      },
+      {
+        "origin": "R204",
+        "run": 43513196061
+      },
+      {
+        "origin": "R262",
+        "run": 43834210936
+      }
+    ],
+    "missing_artifacts_verified": true
+  },
+  "field_diagnosis": "CONFIRMED_PRODUCT_DEFECT_MATCHES_SYMPTOMS_NOT_PROVEN_SOLE_FIELD_CAUSE",
+  "field_data_committed": false,
+  "release_version_assigned": false,
+  "integrated_new_package_qa": false,
+  "public_changed": false,
+  "windows_changed": false,
+  "migrations_changed": false,
+  "production_authorized": false,
+  "delivery_authorized": false
+}
