@@ -49,10 +49,21 @@ async function policy(p,wanted){
    await policy(ap,wanted);
    for(const {base,width,p,label} of contexts){
     await p.goto(base+(base===L?'/operator/':'/staff/operator/'));
+    if(base===P){
+      let last=null;
+      for(let attempt=0;attempt<20;attempt++){
+        last=await p.evaluate(async ({base,sid})=>{const r=await fetch(base+'/api/staff/read?model=operations',{cache:'no-store',credentials:'same-origin'});let j=await r.json();let d=j.payload||{};return {status:r.status,stale:j.stale,freshness:j.freshness?.reason,policy:d.hall?.final_amount_rial,finance:d.finance_projection,accounts:(d.settlement_accounts||[]).filter(x=>Number(x.session_id)===sid).map(x=>({remaining_total:x.remaining_total,paid_total:x.account?.paid_total,remaining_discount:x.account?.remaining_discount}))};},{base:P,sid:fixture.session});
+        if(last.status===200&&last.stale===false&&last.policy===wanted&&last.finance?.status==='ready'&&last.accounts.length===1&&last.accounts[0].remaining_total===before.remaining_total)break;
+        await p.waitForTimeout(1000);
+      }
+      console.log('PUBLIC MODEL READBACK '+label+' '+phase+' '+JSON.stringify(last));
+      ck(last?.status===200&&last.stale===false&&last.policy===wanted&&last.finance?.status==='ready'&&last.accounts.length===1&&last.accounts[0].remaining_total===before.remaining_total,label+' actual fresh signed projection');
+      await p.reload();
+    }
     await p.locator('[data-table-id="'+fixture.table+'"]').click({timeout:30000});
     const row=p.locator(pay);
     await row.waitFor({state:'visible',timeout:30000});
-    await p.waitForFunction(({sel,expected,rial})=>document.querySelector(sel)?.textContent.trim()===expected&&document.querySelector('[data-operator-workspace]')?.dataset.finalAmountRial===rial,{sel:pay,expected:fmt(before.remaining_total,wanted),rial:wanted?'1':'0'},{timeout:30000});
+    try{await p.waitForFunction(({sel,expected,rial})=>document.querySelector(sel)?.textContent.trim()===expected&&document.querySelector('[data-operator-workspace]')?.dataset.finalAmountRial===rial,{sel:pay,expected:fmt(before.remaining_total,wanted),rial:wanted?'1':'0'},{timeout:20000});}catch(e){console.log('HALL ACTUAL '+label+' '+phase+' '+JSON.stringify(await p.evaluate(()=>({amount:document.querySelector('.is-payable strong')?.textContent,label:document.querySelector('.is-payable span')?.textContent,policy:document.querySelector('[data-operator-workspace]')?.dataset.finalAmountRial,notice:document.querySelector('[data-account-pane] .sc-alert')?.textContent}))));throw e;}
     const text=await row.innerText();ck(text===fmt(before.remaining_total,wanted),label+' '+phase+' payable '+text);
     ck(await p.locator('.is-payable span').innerText()==='قابل پرداخت',label+' label');
     const other=await p.locator('.sc-hall-summary-row:not(.is-payable)').allInnerTexts();

@@ -90,6 +90,8 @@ jobs:
           trap 'kill "$lp" "$pp" 2>/dev/null || true' EXIT
           sleep 2
           php qa/cp160/worker.php "$W/local" init | tee "$W/sync-results.txt"
+          php qa/cp160/worker.php "$W/local" loop > "$W/worker-results.txt" 2>&1 & wp=$!
+          trap 'kill "$lp" "$pp" "$wp" 2>/dev/null || true' EXIT
           export QA_WORK="$W"
           npm install --prefix "$W/pw" playwright@1.56.1 --ignore-scripts --no-audit --no-fund
           node a2349/release-ops/qa_a23_49_hall_runtime.cjs | tee "$W/ui-results.txt"
