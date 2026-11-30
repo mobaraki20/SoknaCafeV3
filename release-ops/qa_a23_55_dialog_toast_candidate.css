@@ -1,0 +1,5 @@
+
+/* Candidate: keep native shared dialog feedback in flow, not on top of its controls. */
+dialog.sc-app-dialog > .sc-toast-region--dialog{position:static;inset:auto;inline-size:100%;max-inline-size:100%;min-inline-size:0;box-sizing:border-box;padding:8px 12px 12px;margin:0;}
+dialog.sc-app-dialog > .sc-toast-region--dialog:empty{display:none;}
+dialog.sc-app-dialog > .sc-toast-region--dialog .sc-toast{min-inline-size:0;overflow-wrap:anywhere;}
