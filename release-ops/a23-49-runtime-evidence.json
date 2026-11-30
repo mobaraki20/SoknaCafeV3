@@ -121,6 +121,34 @@
         15396649568,
         15396047784
       ]
+    },
+    {
+      "run": 46460106868,
+      "status": "PASS",
+      "scope": "Four exact original component ZIP bytes copied from producer 46433584875, independent Owner excluded, all five source package hashes and source archive checked; transport not build",
+      "artifacts": [
+        15396229648,
+        15398990307,
+        15398500581
+      ]
+    },
+    {
+      "run": 46460331392,
+      "status": "PASS",
+      "scope": "Existing unified factory registered-candidate Local exact Clean and Update; static only, source authority/field/operator blocked",
+      "artifacts": [
+        15397692606,
+        15398565700
+      ]
+    },
+    {
+      "run": 46460331075,
+      "status": "PASS",
+      "scope": "Existing unified factory registered-candidate Public exact Clean and Update; static only, Owner separate, source authority/field/operator blocked",
+      "artifacts": [
+        15397802266,
+        15397534591
+      ]
     }
   ],
   "open": [
@@ -129,7 +157,8 @@
     "Public field preflight and independent backup/restore proof",
     "Official Windows Services and prerequisites qualification independent; Recovery Console fresh installation blocker",
     "A23-23 parent product tree exact and forward replay verified; original historical ZIP and metadata still not byte-verified",
-    "Historical R268 attribution separate failure"
+    "Historical R268 attribution still blocked: producer run success but original artifact list empty; recover exact original R265/R266 hashes separately",
+    "Central factory registered-candidate path verified on QA branch only; reviewed integration/merge to main and generalized source authority/accepted-fix matrix still required"
   ],
   "factory_runtime_acceptance_complete": false,
   "delivery_authorized": false,
@@ -166,5 +195,37 @@
     "unchanged_files": 884,
     "changed_files": 2,
     "original_parent_archive_available": false
+  },
+  "central_factory_registered_candidate": {
+    "status": "PASS_EXACT_FOUR_COMPONENT_ZIPS",
+    "original_build_run": 46433584875,
+    "transport_run": 46460106868,
+    "transport_receipt": 15398500581,
+    "local": {
+      "run": 46460331392,
+      "final_receipt": 15398565700
+    },
+    "public": {
+      "run": 46460331075,
+      "final_receipt": 15397534591
+    },
+    "reviewed_factory_tools_ref": "fcebf6fd4d76228f8ad9f64a494d7f7805830810",
+    "integration_commit": "acde03dace0a1c244cc5a663dcb46a2cdbc94cf3",
+    "built_inside_factory": false,
+    "source_approved": false,
+    "operator_release_authorized": false,
+    "production_authorized": false,
+    "protected_owner_separate": true,
+    "main_merged": false
+  },
+  "historical_r268": {
+    "producer_run": 44025587468,
+    "producer_status": "SUCCESS_HISTORICAL",
+    "currently_listed_artifacts": 0,
+    "status": "BLOCKED_ORIGINAL_ARTIFACT_UNAVAILABLE",
+    "latest_observed_attribution_run": 46460327212,
+    "attribution_conclusion": "failure",
+    "reverified_original_bytes": false,
+    "scope": "Separate legacy 35ic exception; not proof for current 231gn/35je; no replacement ZIP or false pass"
   }
 }
