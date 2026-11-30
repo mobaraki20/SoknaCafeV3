@@ -4,7 +4,7 @@
   "reported_at": "2026-11-30",
   "checkpoint": "A23-52",
   "symptom_fa": "در رابط سفارش موبایل پیام نتیجه ثبت سفارش قبلی این میز هنوز مشخص نیست؛ درخواست دیگری ارسال نمی‌شود. دکمه بررسی نتیجه موجود است.",
-  "status": "CONFIRMED_CLIENT_RECOVERY_DEFECTS_FIELD_CAUSE_UNVERIFIED",
+  "status": "TWO_FILE_QA_CANDIDATE_VM_PASS_BROWSER_AND_BACKEND_PENDING",
   "field": {
     "reported_public_baseline": "35jb",
     "support_generated_at": "2026-11-30T16:13:27.588Z",
@@ -64,10 +64,37 @@
     "test loss before/after commit, Public queue expiration, unavailable LAN, relogin, concurrent table/session changes, and duplicate protection on real Chromium and MariaDB; verify exact package after factory",
     "retain Local business authority and do not rewrite or bypass independent Emergency/Windows"
   ],
-  "product_changed": false,
+  "product_changed": true,
   "public_release_candidate_changed": false,
   "local_231gq_qa_status_unchanged": true,
   "field_data_committed": false,
   "production_authorized": false,
-  "delivery_authorized": false
+  "delivery_authorized": false,
+  "candidate": {
+    "source_sha256": "53dc34bc2940f2a1a3d28e23c3f79f6ee0709cbe8ed22e44c7aa2b1c04ce9a08",
+    "patch_sha256": "4515db9a858b5500497b82b887812a2c034bbfc746f36a5af6bf93b15d8301c7",
+    "bytes": 10972538,
+    "paths": {
+      "public/assets/staff-app/order-draft-workspace.js": {
+        "before": "39ee3cd3918b96c1ecdbd0cda010da8b680026a4dfd0a1d65087bda1f083e704",
+        "after": "b209a97113a3701630aa233502a0ffe77afe698c6854fc59f0f17df1490348af"
+      },
+      "public/assets/staff-app/public-hall-transport.js": {
+        "before": "45889c2a86ed23c0411983438b5239b7f2dbe2138e37e40c395a646e9cb5a5a1",
+        "after": "e18c51fda5b39691be3fbd9ba73be96c7006140ddd508bebbe340465cd099eaf"
+      }
+    },
+    "cumulative_paths_verified": 36,
+    "local_627_files_unchanged": true,
+    "public_files": 259,
+    "source_archive_only": true,
+    "vm_cases": 20,
+    "vm_scope": "actual transport JavaScript; synthetic storage and mocked network",
+    "browser_local_blocker": "Chromium navigation blocked by administrator; no local browser acceptance",
+    "browser_fixture_pending": true,
+    "actual_backend_pending": true,
+    "unknown_authoritative_resolution_pending": true,
+    "operator_authorized": false,
+    "production_authorized": false
+  }
 }

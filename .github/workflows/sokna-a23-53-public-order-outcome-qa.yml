@@ -1,0 +1,51 @@
+name: A23-53 Public order outcome exact source QA (no delivery)
+on:
+  push:
+    branches: [qa/a23-53-public-order-outcome-20261130]
+    paths: ['.github/workflows/sokna-a23-53-public-order-outcome-qa.yml', 'release-ops/a23-53-public-order-outcome-delta.json', 'release-ops/qa_a23_53_*.py', 'release-ops/qa_a23_53_*.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-and-client:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46483225423
+          name: SOKNA-A23-52-SOURCE-AND-PRESERVATION-QA
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - name: Reproduce pinned exact source
+        run: |
+          set -euo pipefail
+          python release-ops/qa_a23_53_freeze.py "$RUNNER_TEMP/parent/SOKNA-A23-52-CUMULATIVE-SOURCE-QA-ONLY.zip" "$RUNNER_TEMP/work" "$RUNNER_TEMP/evidence"
+          node --check "$RUNNER_TEMP/work/source/public/assets/staff-app/public-hall-transport.js"
+          node --check "$RUNNER_TEMP/work/source/public/assets/staff-app/order-draft-workspace.js"
+          node release-ops/qa_a23_53_transport_vm.cjs "$RUNNER_TEMP/work/source/public/assets/staff-app/public-hall-transport.js" | tee "$RUNNER_TEMP/evidence/vm-results.json"
+      - name: Retain exact source and VM evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-53-SOURCE-AND-TRANSPORT-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/evidence/*
+          retention-days: 30
+          if-no-files-found: error
+      - name: Chromium fixture (network responses synthetic, not actual backend)
+        run: |
+          set -euo pipefail
+          python -m pip install playwright==1.56.0
+          python release-ops/qa_a23_53_order_browser.py "$RUNNER_TEMP/work/source/public" | tee "$RUNNER_TEMP/evidence/browser-results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-53-BROWSER-FIXTURE-EVIDENCE-ONLY
+          path: ${{ runner.temp }}/evidence/browser-results.txt
+          retention-days: 30
+          if-no-files-found: warn

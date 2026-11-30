@@ -1,0 +1,349 @@
+{
+  "format": "unicode-codepoint-offset-edits-v1",
+  "pins": {
+    "public/assets/staff-app/order-draft-workspace.js": {
+      "before": "39ee3cd3918b96c1ecdbd0cda010da8b680026a4dfd0a1d65087bda1f083e704",
+      "after": "b209a97113a3701630aa233502a0ffe77afe698c6854fc59f0f17df1490348af"
+    },
+    "public/assets/staff-app/public-hall-transport.js": {
+      "before": "45889c2a86ed23c0411983438b5239b7f2dbe2138e37e40c395a646e9cb5a5a1",
+      "after": "e18c51fda5b39691be3fbd9ba73be96c7006140ddd508bebbe340465cd099eaf"
+    }
+  },
+  "edits": {
+    "public/assets/staff-app/order-draft-workspace.js": [
+      [
+        4505,
+        0,
+        " false"
+      ],
+      [
+        4538,
+        12,
+        ";"
+      ],
+      [
+        4580,
+        0,
+        ";return localStorage.getItem(key)===null&&sessionStorage.getItem(key)===null"
+      ],
+      [
+        4587,
+        0,
+        "return false"
+      ],
+      [
+        5101,
+        0,
+        "(!transport?.pendingFinalizationForTable?.(id)&&"
+      ],
+      [
+        5140,
+        0,
+        ")"
+      ],
+      [
+        5171,
+        0,
+        "if(!transport?.pendingFinalizationForTable?.(id))"
+      ],
+      [
+        5246,
+        0,
+        "requireDurable=false"
+      ],
+      [
+        5250,
+        0,
+        "if(transport?.pendingFinalizationForTable?.(tableId))return false;"
+      ],
+      [
+        6410,
+        0,
+        "if(localStorage.getItem(key)!==encoded)throw new Error('draft_readback');"
+      ],
+      [
+        6470,
+        0,
+        "if(requireDurable)return false;"
+      ],
+      [
+        6768,
+        0,
+        "unresolved=Boolean(transport?.pendingFinalizationForTable?.(tableId)),"
+      ],
+      [
+        6805,
+        0,
+        "!unresolved&&"
+      ],
+      [
+        7115,
+        0,
+        "!unresolved&&"
+      ],
+      [
+        8681,
+        0,
+        "if(!unresolved){"
+      ],
+      [
+        8791,
+        0,
+        "}"
+      ],
+      [
+        11365,
+        0,
+        " function savedFinalizationPayload(saved){return saved&&{table_id:Number(saved.table_id),expected_version:Number(saved.server_draft_version||0),expected_session_id:Number(saved.session_id||0),note:String(saved.note||''),items:saved.items.map(x=>({id:Number(x.id),quantity:Number(x.quantity),expected_price:Number(x.price),note:String(x.note||''),fulfillment_mode:x.fulfillment_mode||'dine_in',bundle_choice_item_id:Number(x.bundle_choice_item_id||0)}))};}\n function confirmedDraftMatches(row){const saved=readDeviceDraft(),p=savedFinalizationPayload(saved);if(!p||!transport?.finalizationFingerprint)return false;return transport.finalizationFingerprint(p)===row.fingerprint&&transport.finalizationFingerprint({...p,items:payloadItems(),note:orderNote})===row.fingerprint;}\n"
+      ],
+      [
+        11408,
+        0,
+        "d?._finalization_request_id){const row=pendingFinalization();if(!row||String(row.request_id)!==String(d._finalization_request_id)||String(row.fingerprint)!==String(d._finalization_fingerprint)||Number(d._finalization_table_id)!==Number(tableId))return false;if(!confirmedDraftMatches(row)){renderOrder();setStatus('ثبت سفارش قبلی تأیید شد، اما سبد فعلی با آن یکسان نیست؛ اقلام حفظ شدند. نتیجه را با مسئول بررسی کنید.','warning');return false;}if(!clearDeviceDraft()||!transport.acknowledgeFinalization(row.request_id,row.fingerprint)){renderOrder();setStatus('ثبت سفارش تأیید شد؛ پاک‌سازی امن سابقه دستگاه کامل نشد. دوباره نتیجه را بررسی کنید.','warning');return false;}}else{if("
+      ],
+      [
+        11433,
+        0,
+        " false"
+      ],
+      [
+        11434,
+        0,
+        "clearDeviceDraft();}"
+      ],
+      [
+        11461,
+        19,
+        ""
+      ],
+      [
+        11873,
+        0,
+        "||!host.isConnected||busy"
+      ],
+      [
+        22060,
+        0,
+        ";const known=pendingOrder?.confirmed_result"
+      ],
+      [
+        22197,
+        0,
+        "${known?`سفارش قبلی ثبت شده است (شماره ${esc(L.integer(known.order_number||known.order_id))}). برای تطبیق سبد و نتیجه بررسی کنید.`:'"
+      ],
+      [
+        22270,
+        0,
+        "'}"
+      ],
+      [
+        27082,
+        0,
+        "equestedTable=tableId,r"
+      ],
+      [
+        27140,
+        0,
+        "tableId!==requestedTable)return;if("
+      ],
+      [
+        27160,
+        0,
+        "{const row=pendingFinalization();"
+      ],
+      [
+        27236,
+        0,
+        " شناسه پیگیری: "
+      ],
+      [
+        27237,
+        0,
+        "+String(row?.request_id||'')"
+      ],
+      [
+        27248,
+        0,
+        ";}else if(r.state==='committed'){const row=pendingFinalization();if(row?.confirmed_result&&!confirmedDraftMatches(row)){renderOrder();let noDraft=false;try{const key=deviceDraftKey();noDraft=Boolean(key)&&localStorage.getItem(key)===null&&sessionStorage.getItem(key)===null&&!cart.size&&!dirty;}catch{}if(noDraft&&typeof window.SoknaUI?.confirm==='function'){const accepted=await window.SoknaUI.confirm('نتیجه قطعی سفارش قبلی','سفارش '+L.integer(row.confirmed_result.order_number||row.confirmed_result.order_id)+' ثبت شده و سبدی روی دستگاه باقی نمانده است. پس از بررسی حساب میز، نتیجه را تأیید کنید و به سالن برگردید.',false);if(accepted&&tableId===requestedTable&&pendingFinalization()?.request_id===row.request_id&&!cart.size&&!dirty&&localStorage.getItem(deviceDraftKey())===null&&sessionStorage.getItem(deviceDraftKey())===null&&transport.acknowledgeFinalization(row.request_id,row.fingerprint)){renderOrder();await Promise.resolve(onFinalized({tableId,result:r.result}));return;}}setStatus('سفارش قبلی ثبت شده اما تطبیق خودکار سبد ممکن نیست؛ اقلام را با حساب میز و مسئول بررسی کنید. شناسه پیگیری: '+String(row.request_id),'warning');}}else renderOrder()"
+      ],
+      [
+        43283,
+        28,
+        ""
+      ],
+      [
+        51736,
+        0,
+        "dirty=true;const payload=savePayload();if(!"
+      ],
+      [
+        51755,
+        0,
+        "Boolean(transport?.finalizationFingerprint))&&transport?.finalizationFingerprint){setStatus('سبد سفارش به صورت پایدار ذخیره نشد؛ برای جلوگیری از ثبت نامطمئن، درخواست ارسال نشد.','warning'"
+      ],
+      [
+        51757,
+        2,
+        ""
+      ],
+      [
+        51760,
+        0,
+        "e"
+      ],
+      [
+        51761,
+        3,
+        "u"
+      ],
+      [
+        51765,
+        2,
+        "n"
+      ],
+      [
+        51768,
+        0,
+        "}"
+      ],
+      [
+        51916,
+        5,
+        "p"
+      ],
+      [
+        51927,
+        2,
+        ""
+      ]
+    ],
+    "public/assets/staff-app/public-hall-transport.js": [
+      [
+        12878,
+        0,
+        "(x.kind==='table_draft.finalize_atomic'||"
+      ],
+      [
+        12903,
+        0,
+        ")"
+      ],
+      [
+        15547,
+        0,
+        "x.kind==='table_draft.finalize_atomic'||"
+      ],
+      [
+        16739,
+        7,
+        "["
+      ],
+      [
+        16778,
+        0,
+        ",'table_draft.finalize_atomic'].includes(kind)"
+      ],
+      [
+        16828,
+        0,
+        ";if(kind==='table_draft.finalize_atomic')Object.assign(row,{route_history_v:1,lan_attempted:false,public_attempted:false})"
+      ],
+      [
+        20721,
+        0,
+        ",kind=''"
+      ],
+      [
+        20814,
+        0,
+        "{if(kind==='table_draft.finalize_atomic'){const e=requestError('command_identity_storage_unavailable');e.blocked_before_send=true;throw e;}"
+      ],
+      [
+        20839,
+        0,
+        "}"
+      ],
+      [
+        20867,
+        0,
+        "if(row.kind==='table_draft.finalize_atomic'){if(route==='lan')row.lan_attempted=true;if(route==='public')row.public_attempted=true;row.keep_until=Number.MAX_SAFE_INTEGER;try{const value=JSON.stringify(rows);localStorage.setItem(ledgerKey,value);if(localStorage.getItem(ledgerKey)!==value)throw new Error('ledger_readback');sessionStorage.removeItem(ledgerKey);sessionStorage.removeItem(storageFallbackMarker(ledgerKey));}catch{const e=requestError('command_identity_storage_unavailable');e.blocked_before_send=true;throw e;}const saved=readLedger().find(x=>String(x.request_id)===String(requestId));if(!saved||saved.route!==route||saved[route+'_attempted']!==true){const e=requestError('command_identity_storage_unavailable');e.blocked_before_send=true;throw e;}}else "
+      ],
+      [
+        23884,
+        0,
+        "// Finalize has one Local-owned atomic receipt across both transports. A Public\n// queue expiry is not evidence that a possibly attempted LAN command failed.\n// Legacy ledger rows have no reliable route history; treat them as ambiguous.\nfunction finalizationPublicOnly(row){return row?.route_history_v===1&&row.lan_attempted===false&&row.public_attempted===true;}\nfunction finalizationCommitted(r){return r?.state==='committed'&&r?.result?.atomic===true&&r.result.success===true&&Number.isSafeInteger(Number(r.result.order_id))&&Number(r.result.order_id)>0;}\nfunction finalizationLocalRejected(r){const t=r?.result?._transport_trace;return r?.state==='rejected'&&r?.result?.success===false&&String(r.error_code||'')!==''&&String(r.error_code)!=='request_id_conflict'&&t?.local_state==='rejected'&&typeof t.trace_id==='string'&&t.trace_id.startsWith('skt1-')&&(!r.trace_id||r.trace_id===t.trace_id);}\nfunction finalizationView(row){return {...row.confirmed_result,_finalization_request_id:String(row.request_id),_finalization_fingerprint:String(row.fingerprint),_finalization_table_id:Number(row.table_id||0)};}\nfunction recordFinalizationCommit(requestId,r){\n const rows=readLedger(),row=rows.find(x=>x.kind==='table_draft.finalize_atomic'&&String(x.request_id)===requestId);\n if(!row||!finalizationCommitted(r))return null;\n const result=r.result;row.confirmed_result={success:true,atomic:true,order_id:Number(result.order_id),order_number:Number(result.order_number||0),session_id:Number(result.session_id||0),draft_id:Number(result.draft_id||0),draft_version:Number(result.draft_version||0)};\n row.keep_until=Number.MAX_SAFE_INTEGER;\n if(!writeLedger(rows))return null;\n const saved=readLedger().find(x=>String(x.request_id)===requestId);\n if(!saved||!finalizationCommitted({state:'committed',result:saved.confirmed_result})||saved.confirmed_result.order_id!==row.confirmed_result.order_id)return null;\n return {...result,...finalizationView(saved)};\n}\nfunction finalizationFingerprint(payload){const p={...payload};delete p.action;return commandFingerprint('table_draft.finalize_atomic',p);}\nfunction acknowledgeFinalization(requestId,fingerprint){\n const row=readLedger().find(x=>x.kind==='table_draft.finalize_atomic'&&String(x.request_id)===String(requestId));\n if(!row||String(row.fingerprint)!==String(fingerprint)||!finalizationCommitted({state:'committed',result:row.confirmed_result}))return false;\n forgetCommand(requestId);return !ledgerCorrupt&&!readLedger().some(x=>String(x.request_id)===String(requestId));\n}\nfunction finalizationReject(r,requestId){forgetCommand(requestId);const code=String(r.error_code||'request_failed'),e=requestError(code,String(r.result?.message||humanError(code)));e.details=r.result?.details||{};e.terminal_result=true;throw e;}\nasync function readFinalizationResult(requestId,initialTrace,deadlineAt){\n while(Date.now()<deadlineAt){\n  const row=readLedger().find(x=>x.kind==='table_draft.finalize_atomic'&&String(x.request_id)===requestId);\n  if(!row)return null;\n  if(finalizationCommitted({state:'committed',result:row.confirmed_result}))return finalizationView(row);\n  // Probe the original LAN owner even after the recorded route changed to Public.\n  if(lanConfigured()&&(lanState==='ready'||Date.now()>=lanDisabledUntil)){\n   try{\n    const ready=lanState==='ready'||await probeLan(false);\n    if(ready&&Date.now()<deadlineAt){\n     const r=await lanJson('realtime_result',{params:{request_id:requestId},timeoutMs:Math.min(900,deadlineAt-Date.now())});\n     if(String(r.request_id||'')===requestId){\n      if(finalizationCommitted(r)){const result=recordFinalizationCommit(requestId,r);if(result){refreshProjectedSurface();return {...result,_transport:'lan',_trace_id:initialTrace};}return null;}\n      if(finalizationLocalRejected(r))finalizationReject(r,requestId);\n     }\n    }\n   }catch(e){if(e?.terminal_result)throw e;if(Number(e?.http_status)===401)suspendLan('unauthorized',60000);}\n  }\n  if(!OFFLINE_LAN_BOOTSTRAP&&Date.now()<deadlineAt){\n   try{\n    const r=await json(u('/api/staff/realtime/result')+'?request_id='+encodeURIComponent(requestId),{timeoutMs:Math.min(RESULT_TIMEOUT_MS,deadlineAt-Date.now())});\n    traceResult(r,requestId,initialTrace);\n    if(finalizationCommitted(r)){const result=recordFinalizationCommit(requestId,r);if(result)return {...committedResult(r,requestId,initialTrace,'table_draft.finalize_atomic'),...result};return null;}\n    if(finalizationLocalRejected(r)||(finalizationPublicOnly(row)&&r.state==='expired'&&r.error_code==='command_expired_before_claim'))finalizationReject(r,requestId);\n   }catch(e){if(e?.terminal_result)throw e;}\n  }\n  const remaining=deadlineAt-Date.now();if(remaining>0)await sleep(Math.min(POLL_INTERVAL_MS,remaining));\n }\n return null;\n}\n"
+      ],
+      [
+        24008,
+        0,
+        "if(kind==='table_draft.finalize_atomic')return readFinalizationResult(requestId,initialTrace,deadlineAt);"
+      ],
+      [
+        33573,
+        13,
+        ""
+      ],
+      [
+        33631,
+        51,
+        ""
+      ],
+      [
+        34945,
+        0,
+        ",kind"
+      ],
+      [
+        35272,
+        0,
+        "&&(kind!=='table_draft.finalize_atomic'||finalizationCommitted(direct))"
+      ],
+      [
+        35274,
+        0,
+        "let result=direct.result||{success:true};if(kind==='table_draft.finalize_atomic'){result=recordFinalizationCommit(requestId,direct);if(!result){const e=requestError('request_pending');e.unknown_outcome=true;e.blocked_before_send=true;throw e;}}else "
+      ],
+      [
+        35480,
+        8,
+        ""
+      ],
+      [
+        35494,
+        17,
+        ""
+      ],
+      [
+        35552,
+        0,
+        "&&(kind!=='table_draft.finalize_atomic'||finalizationLocalRejected(direct))"
+      ],
+      [
+        35898,
+        0,
+        "e?.blocked_before_send)throw e;if("
+      ],
+      [
+        36195,
+        0,
+        "kind!=='table_draft.finalize_atomic'&&"
+      ],
+      [
+        37484,
+        0,
+        ",kind"
+      ],
+      [
+        37915,
+        0,
+        "if(kind!=='table_draft.finalize_atomic'||(finalizationPublicOnly(readLedger().find(x=>String(x.request_id)===requestId))&&Number(e.http_status)>=400&&Number(e.http_status)<500&&e.code!=='request_id_conflict'))"
+      ],
+      [
+        46113,
+        0,
+        "finalizationFingerprint,acknowledgeFinalization,"
+      ]
+    ]
+  }
+}
