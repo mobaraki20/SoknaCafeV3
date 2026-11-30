@@ -12,7 +12,7 @@
     "cause_on_actual_field": "NOT_VERIFIED",
     "hypothesis": "all items adjusted to zero; alternatively hidden completed/unknown status or other historical inconsistency"
   },
-  "status": "CONFIRMED_PRODUCT_DEFECT_REPRODUCED_FIX_PENDING",
+  "status": "TARGETED_QA_PASS_EXACT_PACKAGE_RUNTIME_PENDING_FIELD_PENDING",
   "acceptance": [
     "genuinely empty and cancelled-only accounts can close without sale or invoice",
     "zero-quantity adjusted order investigated via canonical adjustment and history",
@@ -22,7 +22,7 @@
     "session identity and idempotency preserved",
     "no destructive data cleanup or direct field DB changes"
   ],
-  "product_changed": false,
+  "product_changed": true,
   "production_authorized": false,
   "reproduction": {
     "run": 46481399261,
@@ -48,5 +48,79 @@
       "no_invoice_created": "PASS"
     }
   },
-  "next": "Design narrowly scoped fix for all-zero adjusted orders after validating immutable correction, finance, inventory/preparation and followup history; do not broaden cancelled predicate blindly. Then verify actual authenticated browser, guards and exact factory bytes."
+  "next": "Check exact package runtime and Native upgrade qualification; actual cafe preflight/backup and field acceptance separate. Do not automatically close accounts with possibly dispatched preparation or unverified quantity/stock history.",
+  "fix": {
+    "checkpoint": "A23-52",
+    "candidate": "231gq",
+    "scope": "two Local files only; canonical cancellation owner for validated fully zero-adjusted orders, within same transaction; original finance/preparation/draft/waiter guards retained; discount grant guard added; no financial document created",
+    "run": 46482550329,
+    "artifact": 15409011803,
+    "commit": "e50bfae36f76f58c237f2afff63367c29971332f",
+    "changed_paths": {
+      "local/src/Domain/Orders/TableChangeService.php": {
+        "before": "62daeff38899be90bf09d3114905d5904bfb16e2e0e3cae3a7e0f792b6d89db1",
+        "after": "6427a913643a6b453f1f35125e62b496ef2c0fb596da09e724144eb5e3b8428d"
+      },
+      "local/src/Core/Bootstrap.php": {
+        "before": "e70695533b02fcbd5dbd249e3243d7fc0af7a82a0384da1426a72bc866623b21",
+        "after": "5f8756184705348b435dc748138b71a0ea89bf5844bda89da61fbeb0dbc964df"
+      }
+    },
+    "browser_widths": [
+      390,
+      1280
+    ],
+    "service_safe_close": [
+      "zero-adjusted",
+      "multi-zero",
+      "empty",
+      "cancelled"
+    ],
+    "service_rejection": [
+      "positive-zero-price",
+      "pending",
+      "unknown-status",
+      "raw-zero",
+      "late-served",
+      "mixed",
+      "prep-history",
+      "stock-pending",
+      "partial-paid"
+    ],
+    "physical_field_host_accepted": false
+  },
+  "source": {
+    "archive": "SOKNA-A23-52-CUMULATIVE-SOURCE-QA-ONLY.zip",
+    "sha256": "dc256b982d969970b05eda5706f6a14c915332129afc01c49d71699b827f779f",
+    "parent_sha256": "1baae9cf9e39f2452d087b74c9c0707f9f3f96f10086ebcd6888525c03239d30",
+    "product_files": 886,
+    "unchanged_parent_files": 884,
+    "cumulative_paths_verified": 34,
+    "raw_local_tree_sha256": "6ec5f5d1bdf360a641e2987776ecf37b72e6512dc54de4636cb3ae87a7ceded9",
+    "public_tree_unchanged": "a6d143742943feb763cb9dc8cdac491366d32ac243173e3bf8e3f5e72aee2a28",
+    "patch_sha256": "bd25d8daf54ddc221f55fe3819c6a0af00e125a571d756ce81f3fe99d01c52dc",
+    "artifact": 15409600570
+  },
+  "factory": {
+    "run": 46483225423,
+    "status": "PASS_SAME_RUN_UNIFIED_FACTORY",
+    "version": "3.0.0-g6.2-workspace.231gq-a23-52-qa-20261130",
+    "clean_sha256": "6568e1d672283c177e90da3f6a4e8bd7dd55c3caeeea2117320feb45d0c18742",
+    "update_sha256": "0841e47cb33be3d9a6b25d3127b38af8dea15476287032148e7eeb4acf094bd2",
+    "managed_tree_sha256": "7ae6ded1084cb5070b84f12c2bad060f2329af4e73be3c5020c1c616810e40f9",
+    "package_artifact": 15407937594,
+    "shared_receipt": 15407868953,
+    "final_receipt": 15409037769,
+    "source_approved": false,
+    "operator_authorized": false
+  },
+  "exact_runtime": {
+    "run": 46483618422,
+    "commit": "80ae37df55ae5af5ac1411ad8415adc3533d3687",
+    "status": "PENDING_RESULT"
+  },
+  "public_changed": false,
+  "windows_changed": false,
+  "migrations_changed": false,
+  "delivery_authorized": false
 }
