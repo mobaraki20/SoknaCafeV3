@@ -2,7 +2,7 @@ name: A23-55 exact 35jb to 35jh independent Owner and restored file backup QA
 on:
   push:
     branches: [qa/a23-55-finalization-clock-20261201]
-    paths: ['.github/workflows/sokna-a23-55-35jb-owner-qa.yml','release-ops/a2355-35jh-owner/public-route-35jb.php']
+    paths: ['.github/workflows/sokna-a23-55-35jb-owner-qa.yml','release-ops/qa_a23_55_35jb_owner_origin.php']
 permissions:
   contents: read
   actions: read
@@ -51,6 +51,12 @@ jobs:
           run-id: 46063873053
           name: SOKNA-PUBLIC-35JB-CONTROLLED-OPERATOR-DELIVERY
           path: ${{ runner.temp }}/sokna-a23-29/prior35jb
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 45774034628
+          name: SOKNA-CP110-EXACT-35IP-COMPONENT-UPDATE-QA
+          path: ${{ runner.temp }}/sokna-a23-29/prior35iy
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -77,8 +83,26 @@ jobs:
           assert H(p.read_bytes())=='09fd9b7f7b968fa8721a5944c82970f702180c82b77e2b66c37104c87d1b725f'
           with zipfile.ZipFile(p) as z:
               assert z.testzip() is None
-              assert all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist())
-              z.extractall(l/'old-web')
+              protected={n:z.read(n) for n in q['owner_contract']['protected_before']}
+              assert {n:H(v) for n,v in protected.items()}==q['owner_contract']['protected_before']
+          # Reconstruct the prior genuine 35iy tree from its full exact managed
+          # update and identical six independent protected pins; then execute
+          # the historical 35jb update to generate the authoritative ledger.
+          old=l/'prior35iy/SOKNA-PUBLIC-35IY-35IP-CAFE-QA.zip'
+          assert H(old.read_bytes())=='2abc6270f88c59afc3e76dc11bd164f5238447b5f9e1f624ba2eb192f04f7e7e'
+          with zipfile.ZipFile(old) as z:
+              assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
+              m=json.loads(z.read('manifest.json'))
+              managed={n[8:]:z.read(n) for n in z.namelist() if n.startswith('payload/')}
+              assert len(managed)==252 and set(managed).isdisjoint(protected)
+              assert {n:H(v) for n,v in managed.items()}=={x['path']:x['sha256'] for x in m['files']}
+              assert H(''.join(n+'\0'+H(v)+'\n' for n,v in sorted(managed.items())).encode())==m['target_managed_tree_sha256']=='c71ab6c235f72afdb9762cc5460a63731770c17086dafa290a21398037fabbe6'
+              assert len([n for n in managed if n.startswith('database/migrations/') and n.endswith('.sql')])==12
+              assert managed['VERSION.txt'].decode().strip()=='3.0.0-g3.6-workspace.35iy-cafe-recovery-20261126'
+              for n,v in (managed|protected).items():
+                  assert not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts and '\\' not in n
+                  f=l/'old-web'/n;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(v)
+          assert H((l/'prior35jb/SOKNA-PUBLIC-35JB-CONTROLLED-UPDATE.zip').read_bytes())=='936f665e4641b3ccaef1c78ff37caa2c395cdb3c3723328999b40105f5cdabb8'
           with zipfile.ZipFile(c/'PUBLIC-35JE-PROTECTED-OWNER-QA-NOT-INSTALL.zip') as z:
               n=q['owner_contract']['approved_scope'];owner=z.read('candidate/'+n)
           assert H(owner)==q['owner_contract']['new_sha256']
@@ -90,8 +114,8 @@ jobs:
           with zipfile.ZipFile(l/'negative-protected.zip','w',compression=zipfile.ZIP_DEFLATED) as z:
               for p,b in files.items():z.writestr(p,b)
           PY
-          for phase in setup origin-readback; do
-            php release-ops/a2355-35jh-owner/public-route-35jb.php "$phase" "$L/old-web" "$L" | tee "$L/$phase-log.txt"
+          for phase in setup prior-stage prior-commit origin-readback; do
+            php release-ops/qa_a23_55_35jb_owner_origin.php "$phase" "$L/old-web" "$L" | tee "$L/$phase-log.txt"
           done
       - name: Real independent database and original file backup before owner transition
         env:
@@ -106,7 +130,7 @@ jobs:
           test -s "$L/before.sql"
           docker exec "$QA_CONTAINER" mariadb --user=root --password="$QA_DB_PASSWORD" -e 'CREATE DATABASE sokna_a2329_public_backup CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
           docker exec -i "$QA_CONTAINER" mariadb --user=root --password="$QA_DB_PASSWORD" sokna_a2329_public_backup < "$L/before.sql"
-          php release-ops/a2355-35jh-owner/public-route-35jb.php verify-backup "$L/old-web" "$L" | tee "$L/verify-backup-log.txt"
+          php release-ops/qa_a23_55_35jb_owner_origin.php verify-backup "$L/old-web" "$L" | tee "$L/verify-backup-log.txt"
           cp "$L/old-web/src/Emergency/PublicTakeoverService.php" "$L/owner-original.php"
           echo '100b9cd37384eea6828ed64ddfba9dac968e5912d6b62dafec2a66c55849e986  '"$L/owner-original.php" | sha256sum -c -
       - name: Actual exact application virtual host closed before stage and reopened after verified owner and schema
@@ -180,7 +204,7 @@ jobs:
               receipt[n]={'files':len(before),'inventory_sha256':hashlib.sha256(json.dumps(before,sort_keys=True,separators=(',',':')).encode()).hexdigest()}
           (root/'file-backup-verified-receipt.json').write_text(json.dumps({'status':'PASS_FULL_DISPOSABLE_FILE_RESTORE','roots':receipt,'actual_field_host':False,'production_authorized':False}))
           PY
-          php release-ops/a2355-35jh-owner/public-route-35jb.php stage "$L/old-web" "$L" | tee "$L/stage-log.txt"
+          php release-ops/qa_a23_55_35jb_owner_origin.php stage "$L/old-web" "$L" | tee "$L/stage-log.txt"
           helper=release-ops/a2355-35jh-owner/public-owner-readback.php
           php -l "$helper"
           clean="$L/candidate/PUBLIC-35JH-CLEAN-QA-NOT-INSTALL.zip"
@@ -244,8 +268,8 @@ jobs:
           import json,sys
           q=json.load(open(sys.argv[1]));assert q['status']=='PASS_PENDING_OWNER_APPLIED' and q['all_six_target_pins'] and not q['reopen_authorized']
           PY
-          php release-ops/a2355-35jh-owner/public-route-35jb.php owner-readback "$L/old-web" "$L"
-          php release-ops/a2355-35jh-owner/public-route-35jb.php commit "$L/old-web" "$L" | tee "$L/commit-log.txt"
+          php release-ops/qa_a23_55_35jb_owner_origin.php owner-readback "$L/old-web" "$L"
+          php release-ops/qa_a23_55_35jb_owner_origin.php commit "$L/old-web" "$L" | tee "$L/commit-log.txt"
           # The inner update fence was removed, yet the outer host gate remains closed.
           for p in /health /emergency.php /menu; do test "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:18766$p")" = 403; done
           php release-ops/a2355-35jh-owner/owner-transition.php verify "$L"
