@@ -26,7 +26,8 @@ def main():
         p=source_root/k;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(v)
     prefix="public/" if comp=="local" else ""
     common=["assets/scds/tokens.css","assets/scds/components.css",prefix+"assets/product-ui.css",prefix+"assets/ui-dialogs.js"]
-    guest=[prefix+"assets/scds/guest.js",prefix+"assets/scds/guest.css",prefix+"assets/scds/guest-contract.css","src/Domain/GuestLan/GuestLanPageRenderer.php" if comp=="local" else "src/Guest/GuestPageRenderer.php"]
+    guest=[prefix+"assets/scds/guest.js",prefix+"assets/scds/guest.css","src/Domain/GuestLan/GuestLanPageRenderer.php" if comp=="local" else "src/Guest/GuestPageRenderer.php"]
+    if comp=="public": guest.append("assets/scds/guest-contract.css")
     receipt={"status":"INCOMPLETE","source_sha256":SOURCE,"component":comp,"asset_hashes":{k:H(tree[k]) for k in common+guest},"cases":[],"all_required_ui_issues_covered":False,"field_host_tested":False,"production_authorized":False,"scope":"actual CSS/JS and renderer on synthetic inputs; no real keyboard, no real order submission"}
     def record(page,case,w,fn):
         row={"case":case,"width":w}
@@ -39,6 +40,7 @@ def main():
             row["screenshot"]={"file":p.name,"sha256":H(p.read_bytes())}
         except Exception as e:row["status"]="FAIL";row["screenshot_error"]=str(e)[:500]
         receipt["cases"].append(row)
+        (out/"receipt.json").write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+"\n")
         print(comp,case,w,row["status"],row.get("error",""),flush=True)
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True,args=["--no-sandbox","--disable-dev-shm-usage"])
@@ -48,8 +50,8 @@ def main():
             def dialog():
                 page.set_content('<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'+''.join("<style>"+tree[k].decode()+"</style>" for k in common[:3])+'<main style="min-height:1800px;padding:20px"><button id="open" class="sc-button">آزمایش تأیید</button><div id="feedback"></div></main></html>',wait_until="domcontentloaded")
                 page.add_script_tag(content=tree[common[3]].decode());page.locator("#open").focus()
-                page.evaluate("window.result=null;SoknaUI.confirm('تأیید به‌روزرسانی','آیا عملیات آزمایشی ادامه پیدا کند؟',true).then(v=>window.result=v)")
-                d=page.locator("dialog[open]");d.wait_for()
+                page.evaluate("()=>{window.result=null;void SoknaUI.confirm('تأیید به‌روزرسانی','آیا عملیات آزمایشی ادامه پیدا کند؟',true).then(v=>window.result=v)}")
+                d=page.locator("dialog[open]");d.wait_for();page.wait_for_function("document.activeElement?.value==='cancel'")
                 a=d.evaluate("""d=>{const s=getComputedStyle(d),b=d.getBoundingClientRect();return {radii:[s.borderTopLeftRadius,s.borderTopRightRadius,s.borderBottomLeftRadius,s.borderBottomRightRadius],left:b.left,right:b.right,focus:document.activeElement?.value,rtl:s.direction==='rtl'}}""")
                 need(len(set(a["radii"]))==1 and float(a["radii"][0].replace("px",""))>0,a)
                 need(a["left"]>=-1 and a["right"]<=w+1 and a["focus"]=="cancel" and a["rtl"],a)
@@ -74,7 +76,10 @@ def main():
             ctx=browser.new_context(viewport={"width":w,"height":800},locale="fa-IR",is_mobile=True,has_touch=True)
             page=ctx.new_page();page.set_default_timeout(5000)
             fixture=P(__file__).with_name("qa_a23_55_reg003_guest_fixture.php")
-            html=subprocess.check_output(["php",str(fixture),str(source_root),comp],timeout=15)
+            try:
+                html=subprocess.check_output(["php",str(fixture),str(source_root),comp],timeout=15,stderr=subprocess.STDOUT)
+            except subprocess.CalledProcessError as e:
+                receipt["cases"].append({"case":"renderer","width":w,"status":"FAIL","error":e.output.decode(errors="replace")[:2000]});ctx.close();continue
             def route(r):
                 u=urlparse(r.request.url)
                 if u.hostname!="qa.invalid":return r.abort()
