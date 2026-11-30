@@ -1,0 +1,68 @@
+{
+  "format": "sokna-local-qa-delta-evidence-v1",
+  "checkpoint": "A23-51",
+  "parent": {
+    "checkpoint": "A23-50",
+    "source_sha256": "a16e1238d8bd8308a28b65b5c4ad2c1d8c20cddb156b786a25c3cd3e4bad85af"
+  },
+  "source": {
+    "archive": "SOKNA-A23-51-CUMULATIVE-SOURCE-QA-ONLY.zip",
+    "sha256": "1baae9cf9e39f2452d087b74c9c0707f9f3f96f10086ebcd6888525c03239d30",
+    "bytes": 10968486,
+    "product_files": 886,
+    "unchanged_parent_files": 885,
+    "local_tree_sha256": "c7055ed19e70d8c86b88a9631e799adbc4657ea462d757e6c3b607998fb434a3",
+    "public_tree_sha256": "a6d143742943feb763cb9dc8cdac491366d32ac243173e3bf8e3f5e72aee2a28",
+    "cumulative_changed_paths_verified": 32
+  },
+  "patch": {
+    "path": "local/public/finance/api.php",
+    "before": "370148fa2d29eb6dc16139b3733cab13f65b528e0e90d74a5ce7bbbae8c0d673",
+    "after": "494e1decba6a421e203b74190b0a4b0afdb679d96307483aae402424c141fe8c",
+    "sha256": "6621c7af18d46a941a3408af2d79ad2d2d1035f3400be32076465cf0d36e2187"
+  },
+  "case": {
+    "id": "PRINT-HALL-CUSTOMER-MANUAL-01",
+    "status": "TARGETED_QA_PASS_FIELD_PENDING",
+    "root_cause": "Missing account_preview_print dispatch in Local finance API",
+    "prior_case": "release-ops/a23-50-open-print-cases.json",
+    "field_physical_print": "NOT_RUN",
+    "actual_installed_host_mutated": false
+  },
+  "results": [
+    {
+      "run": 46479293276,
+      "status": "PARTIAL_HARNESS_FAIL",
+      "reason": "Both actual UI paths tested; Node native fetch response ok is a boolean, final claim assertion crashed",
+      "artifacts": [
+        15405772973,
+        15406369454
+      ]
+    },
+    {
+      "run": 46479663261,
+      "status": "PASS_BASELINE_AND_FIXED",
+      "artifacts": [
+        15405324254,
+        15407341120
+      ],
+      "scope": "231go exact baseline actual menu returns HTTP 422 invalid_action no job; one-file patched copy yields HTTP 200 on mobile and desktop; identical request idempotency, stale and wrong session rejection, CSRF, forbidden noncashier, unchanged financial rows/signature, real settlement checkbox creates financial receipt and actual authenticated print agent API reserves all expected job IDs; no physical spooler"
+    }
+  ],
+  "factory": {
+    "run": 46480121626,
+    "commit": "73500294454106a13cecb8f956415ea90f5dc9f0",
+    "status": "STARTED_RESULT_PENDING",
+    "candidate_version": "231gp"
+  },
+  "prior_heartbeat": {
+    "fixed_file_sha256": "dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34",
+    "preserved": true,
+    "prior_exact_runtime_run": 46474240556
+  },
+  "public_changed": false,
+  "windows_changed": false,
+  "migrations_changed": false,
+  "production_authorized": false,
+  "delivery_authorized": false
+}
