@@ -48,7 +48,7 @@
       "no_invoice_created": "PASS"
     }
   },
-  "next": "A23-52 is latest QA working Local source. Native 231gq exact upgrade and actual field origin, backup/restore, operator approval remain pending. Public, Windows and main untouched.",
+  "next": "Read-only field evidence and actual backup/restore, signed native preflight and operator delivery authority remain pending. No new Public or Windows package, no main merge.",
   "fix": {
     "checkpoint": "A23-52",
     "candidate": "231gq",
@@ -148,12 +148,80 @@
       "stale_session",
       "unauthorized"
     ],
-    "native_upgrade_qualification": false,
+    "native_upgrade_qualification": true,
     "field_acceptance": false,
-    "actual_paper_print": false
+    "actual_paper_print": false,
+    "native_scope": "Exact inner Web and same disposable lab outer with 0.3.27 source; not a delivered operator package or actual installed binary."
   },
   "public_changed": false,
   "windows_changed": false,
   "migrations_changed": false,
-  "delivery_authorized": false
+  "delivery_authorized": false,
+  "native": {
+    "status": "PASS_EXACT_PRIVATE_NATIVE_0327_MATRIX",
+    "run": 46484648639,
+    "commit": "cea470c9b620eb5fb7825c4c18de7edadbbd271a",
+    "source_ref": "d4bf92845de03dbf781510deb34d313fe7b09724",
+    "web_sha256": "6568e1d672283c177e90da3f6a4e8bd7dd55c3caeeea2117320feb45d0c18742",
+    "frozen_update_sha256": "0841e47cb33be3d9a6b25d3127b38af8dea15476287032148e7eeb4acf094bd2",
+    "private_disposable_outer_sha256": "d181f39b325994c9562a2afa2ee80e8501193b58215c02a8090e344f56afd08d",
+    "cases": [
+      {
+        "origin": "231fw",
+        "fault": "none",
+        "phase": "COMMITTED",
+        "artifact": 15409377358
+      },
+      {
+        "origin": "231gk",
+        "fault": "none",
+        "phase": "COMMITTED",
+        "artifact": 15409671778
+      },
+      {
+        "origin": "231gl",
+        "fault": "none",
+        "phase": "COMMITTED",
+        "artifact": 15409527305
+      },
+      {
+        "origin": "231gk",
+        "fault": "APACHE_STOPPED",
+        "phase": "RECOVERED_TO_PREVIOUS_SLOT",
+        "artifact": 15408233481
+      },
+      {
+        "origin": "231gk",
+        "fault": "POINTER_SWITCHED",
+        "phase": "RECOVERED_TO_PREVIOUS_SLOT",
+        "artifact": 15409886271
+      }
+    ],
+    "all_five_raw_receipts_downloaded_and_crosschecked": true,
+    "all_five_same_private_outer": true,
+    "all_five_independent_restore": true,
+    "migrations": 93,
+    "official_installed_binary_verified": false,
+    "actual_field_host": false,
+    "installable_outer_uploaded": false,
+    "distribution_authorized": false
+  },
+  "field_preflight": {
+    "status": "BLOCKED_NEEDS_ACTUAL_HOST_EVIDENCE",
+    "source": "Owner's existing dated read-only support bundle; no raw bundle or business data committed",
+    "origin_package": {
+      "run": 46067310389,
+      "artifact": 15230883392,
+      "outer_sha256": "79ea97f6be0577c9c724865f0fe271cff8dbb3bf078f12825fa91c6b091a5b45",
+      "managed_tree_sha256": "b8019526c9fcbbe65bc5cf564769e62ca9175b956dfaee8cade6097f60309b52",
+      "package_managed_files": 626
+    },
+    "support_path_set_and_three_selected_hashes_match": true,
+    "full_field_managed_tree_verified": false,
+    "field_installed_maintenance_binary_verified": false,
+    "verified_current_field_backup_and_independent_restore": false,
+    "preflight_tool_qa_run": 46486027713,
+    "preflight_tool_status": "PENDING",
+    "delivery_authorized": false
+  }
 }
