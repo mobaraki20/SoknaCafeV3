@@ -128,7 +128,7 @@
     "Local final lab gate PASS; operator delivery outer and field preflight/acceptance remain separate",
     "Public field preflight and independent backup/restore proof",
     "Official Windows Services and prerequisites qualification independent; Recovery Console fresh installation blocker",
-    "Original A23-23 parent archive not byte-verified",
+    "A23-23 parent product tree exact and forward replay verified; original historical ZIP and metadata still not byte-verified",
     "Historical R268 attribution separate failure"
   ],
   "factory_runtime_acceptance_complete": false,
@@ -157,5 +157,14 @@
     "cases": 5,
     "independent_reconstruction": true,
     "receipt_artifact": 15396649568
+  },
+  "parent_tree_verification": {
+    "status": "PASS_EXACT_PARENT_PRODUCT_TREE_NOT_PARENT_ARCHIVE",
+    "receipt": "release-ops/a23-49-parent-tree-verification.json",
+    "commit": "2b277e8b3fa77a7aa57614a4451e039ef8e8d5d8",
+    "product_files": 886,
+    "unchanged_files": 884,
+    "changed_files": 2,
+    "original_parent_archive_available": false
   }
 }
