@@ -4,7 +4,7 @@
   "reported_at": "2026-11-30",
   "checkpoint": "A23-52",
   "symptom_fa": "در رابط سفارش موبایل پیام نتیجه ثبت سفارش قبلی این میز هنوز مشخص نیست؛ درخواست دیگری ارسال نمی‌شود. دکمه بررسی نتیجه موجود است.",
-  "status": "A23_54_EXACT_PUBLIC_RUNTIME_AND_FACTORY_PASS_FIELD_AND_RELEASE_PENDING",
+  "status": "A23_54_EXACT_PUBLIC_RUNTIME_FACTORY_AND_ALL_ORIGIN_QA_PASS_FIELD_BLOCKED",
   "field": {
     "reported_public_baseline": "35jb",
     "support_generated_at": "2026-11-30T16:13:27.588Z",
@@ -18,7 +18,30 @@
     "prior_failure_is_current_incident": false,
     "current_request_id_known": false,
     "current_authoritative_receipt_verified": false,
-    "actual_incident_proven": false
+    "actual_incident_proven": false,
+    "public_origin_support_comparison": {
+      "support_timestamp": "2026-11-30T16:13:27.588Z",
+      "reported_origin": "35jb",
+      "origin_artifact": 15230470712,
+      "all_252_paths_and_sha256_match": true,
+      "managed_tree_sha256": "e4eca22d180b57ad700ea24361a20f439b5372a8ae15f2e077eb7f0e8026339e",
+      "managed_migrations": 12,
+      "support_protected_pins_not_reported": true,
+      "live_current_state_not_verified": true
+    },
+    "public_readonly_origin_tool": {
+      "file": "SOKNA-35JB-READONLY-ORIGIN-CHECK.php",
+      "sha256": "f182005a73d9e53407bc9087f30329bf349224ebb0114c72318a811eef78831b",
+      "local_disposable_linux_test": "PASS_258_AND_MODIFIED_OWNER_NEGATIVE",
+      "managed_files": 252,
+      "protected_files": 6,
+      "actual_host_execution": false,
+      "not_a_db_backup_or_installer": true
+    },
+    "local_full_origin_and_installed_native_binary_pending": true,
+    "public_fresh_support_and_six_pins_pending": true,
+    "actual_local_public_backup_restore_pending": true,
+    "actual_request_identity_pending": true
   },
   "source": {
     "checkpoint": "A23-52",
@@ -168,21 +191,33 @@
       "actual_tls_qualification": false
     },
     "upgrade": {
-      "run": 46495191203,
-      "origin": "35jb",
-      "status": "PASS_BOTH_COLD_ROUTES",
-      "routes": [
+      "status": "PASS_EXACT_35JF_EIGHT_ROUTES",
+      "scope": "Four supported origins, two routes each, lab only; 35jc standalone target-pinned Linux owner/readback with actual Apache quiet window; other origins cold reference owner step",
+      "runs": [
+        46495191203,
+        46501604233,
+        46501604331
+      ],
+      "matrix": [
         {
-          "name": "routine",
-          "job": 142118078626,
-          "artifact": 15414445601,
-          "status": "PASS"
+          "origin": "35ip",
+          "routine": 15418731679,
+          "emergency": 15419651547
         },
         {
-          "name": "emergency",
-          "job": 142118079462,
-          "artifact": 15414980894,
-          "status": "PASS"
+          "origin": "35iy",
+          "routine": 15417208111,
+          "emergency": 15417807422
+        },
+        {
+          "origin": "35jb",
+          "routine": 15414445601,
+          "emergency": 15414980894
+        },
+        {
+          "origin": "35jc",
+          "routine": 15419516228,
+          "emergency": 15419566440
         }
       ],
       "independent_database_restore": true,
@@ -190,13 +225,59 @@
       "all_product_files": 259,
       "verified_migrations": 13,
       "protected_pins": 6,
-      "scope": "isolated historical exact 35jb origin; cold lab owner step with pinned prior transition bytes; no actual host or operator executor qualification",
-      "operator_owner_executor_qualified": false,
-      "other_origin_exact_35jf_qualification_pending": [
-        "35ip",
-        "35iy",
-        "35jc"
-      ]
+      "actual_field_host": false,
+      "operator_authorized": false
+    },
+    "owner_tools": {
+      "status": "PASS_TARGET_PINNED_LINUX_LAB_BOTH_ROUTES",
+      "run": 46501604331,
+      "source_origin": "35jc",
+      "artifacts": [
+        15419516228,
+        15419566440
+      ],
+      "actual_apache_http": [
+        200,
+        403,
+        200
+      ],
+      "negative_attestation_cases": [
+        "quiet_missing",
+        "state_mismatch",
+        "same_db_restore"
+      ],
+      "idempotent_replay": true,
+      "all_six_readback": true,
+      "independent_restored_db": true,
+      "owner_reference_zip_sha256": "81b219c331530a839ef39ff9aa5c7bc83083bb55ee44cabc029af03fdfbcfb7a",
+      "old_contract_authorization_transferred": false,
+      "tools_guarded_qa_only": true,
+      "field_operator_executor_qualified": false,
+      "delivery_authorized": false
+    },
+    "clean": {
+      "run": 46502562317,
+      "status": "PASS_EXACT_EXISTING_CLEAN_PACKAGES",
+      "public": {
+        "version": "35jf",
+        "layouts": [
+          "/",
+          "/public/menu"
+        ],
+        "artifact": 15418532107,
+        "migrations": 13,
+        "actual_apache": true,
+        "pairing_and_signed_publish": true
+      },
+      "local": {
+        "version": "231gq",
+        "artifact": 15417603761,
+        "migrations": 93,
+        "actual_windows": true,
+        "actual_browser_setup": true,
+        "official_exe": false
+      },
+      "packages_rebuilt": false
     }
   },
   "authorized_review": {
@@ -204,6 +285,36 @@
     "other_actor_denied": true,
     "force_clear_implemented": false,
     "unknown_authoritative_resolution_pending": true,
-    "rule": "A genuinely ambiguous request requires authoritative Local disposition and transactional fence before release; elapsed time, Public absence or expiry, operator guess and clearing storage are not proof."
-  }
+    "rule": "A genuinely ambiguous request requires authoritative Local disposition and transactional fence before release; elapsed time, Public absence or expiry, operator guess and clearing storage are not proof.",
+    "readonly_local_cli": {
+      "path": "release-ops/a2354-order-review/local-order-receipt-readonly.php",
+      "sha256": "2e44e74848756e53a8aed6a6545d510822529a276868295dd07ee019a2a1725f",
+      "status": "PASS_EIGHT_ACTUAL_MARIADB_CASES",
+      "run": 46502991814,
+      "artifact": 15417589003,
+      "earlier_runs": [
+        {
+          "run": 46502335008,
+          "reason": "PHP string concatenation bug in test harness"
+        },
+        {
+          "run": 46502635587,
+          "reason": "diagnostic deliberately failed closed because staff token prefix was missing"
+        }
+      ],
+      "cases": [
+        "canonical_commit",
+        "canonical_rejection_actor_request_only",
+        "legacy_unknown",
+        "receipt_absent",
+        "wrong_actor",
+        "wrong_original_table",
+        "ack_only",
+        "ack_conflict"
+      ],
+      "scope": "CLI for authorized Local OS operator outside webroot; redacted report; no browser action, no business mutation, no unlock or resubmit authority"
+    },
+    "why": "Legacy processing records may have business effects outside the receipt transaction; original request ID is not a guaranteed link to business order. Absence and matching amount are insufficient. Any future safe disposition protocol must establish canonical proof and durable fencing across database generation and delayed execution."
+  },
+  "next": "Field only: fresh support and exact local/public origin + protected pins, actual installed Native binary and backup/independent restore, host quiescence and explicit operator approval. Product change for legacy unknown safe disposition remains a separate unresolved task; no force clear. No main merge or operational installer."
 }
