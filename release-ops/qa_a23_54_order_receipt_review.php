@@ -12,7 +12,7 @@ function review($name,?string $who=null,?int $table=null):array{
  $x=$f['cases'][$name];$tool=__DIR__.'/a2354-order-review/local-order-receipt-readonly.php';
  $cmd=[PHP_BINARY,$tool,$w.'/local',$x['request'],$who??$actor,(string)($table??$x['table'])];
  $pipes=[];$proc=proc_open($cmd,[1=>['pipe','w'],2=>['pipe','w']],$pipes);
- $v=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);ck(proc_close($proc)===0,'real CLI '+$name);
+ $v=stream_get_contents($pipes[1]);$err=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);ck(proc_close($proc)===0,'real CLI '.$name);
  $r=json_decode($v,true,64,JSON_THROW_ON_ERROR);
  ck($r['read_only']===true&&$r['unlock_authorized']===false&&$r['resubmit_authorized']===false&&!$r['production_authorized'],'no release authority '.$name);return $r;
 }
