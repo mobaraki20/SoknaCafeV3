@@ -1,0 +1,72 @@
+name: A23-54 independent Local read-only order receipt review QA
+on:
+  push:
+    branches: [qa/a23-53-public-order-outcome-20261130]
+    paths: ['.github/workflows/sokna-a23-54-order-receipt-review-qa.yml', 'release-ops/a2354-order-review/local-order-receipt-readonly.php', 'release-ops/qa_a23_54_order_receipt_review.php']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b5708a9734b4b33bc628bb570c53fa60987e120e
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: a2349
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46483225423
+          name: SOKNA-A23-52-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - name: Extract exact Local 231gq for disposable QA
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa";mkdir -p "$W/receipts"
+          echo '6568e1d672283c177e90da3f6a4e8bd7dd55c3caeeea2117320feb45d0c18742  '"$RUNNER_TEMP/candidate/LOCAL-231GQ-CLEAN-WEB-QA-NOT-INSTALL.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/candidate/LOCAL-231GQ-CLEAN-WEB-QA-NOT-INSTALL.zip" -d "$W/local"
+      - name: Actual MariaDB clean schema and canonical receipt cases
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa";export TMPDIR="$W"
+          php qa/cp148/preflight.php
+          php qa/cp160/fixture.php "$W/local"
+          php a2349/release-ops/qa_a23_53_real_outcome_fixture.php "$W" init
+          php -l a2349/release-ops/a2354-order-review/local-order-receipt-readonly.php
+          php a2349/release-ops/qa_a23_54_order_receipt_review.php "$W" | tee "$W/review-results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-54-LOCAL-READONLY-ORDER-REVIEW-QA
+          path: |
+            ${{ runner.temp }}/cp148-qa/receipts/order-review.json
+            ${{ runner.temp }}/cp148-qa/review-results.txt
+            a2349/release-ops/a2354-order-review/local-order-receipt-readonly.php
+          if-no-files-found: warn
+          retention-days: 30
