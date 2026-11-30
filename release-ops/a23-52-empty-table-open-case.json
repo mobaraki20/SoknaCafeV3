@@ -221,7 +221,7 @@
     "field_installed_maintenance_binary_verified": false,
     "verified_current_field_backup_and_independent_restore": false,
     "preflight_tool_qa_run": 46486027713,
-    "preflight_tool_status": "ASSERTIONS_PASSED_RUNNER_RETRY_PENDING",
+    "preflight_tool_status": "QA_PASS_FIELD_EXECUTION_PENDING",
     "delivery_authorized": false,
     "preflight_tool": {
       "file": "SOKNA-231GK-READONLY-ORIGIN-CHECK.ps1",
@@ -229,8 +229,9 @@
       "first_run": 46486027713,
       "first_run_result": "POSITIVE_AND_NEGATIVE_ASSERTIONS_PASS_BUT_HARNESS_EXIT_PROPAGATED_EXPECTED_NEGATIVE_CODE",
       "corrected_run": 46486313990,
-      "status": "CORRECTED_RUN_PENDING",
-      "scope": "PS5.1 read-only managed bytes check on actual synthetic junction, not signed native preflight, installed binary, backup or delivery approval"
+      "status": "PASS_EXACT_SCRIPT_PS51_POSITIVE_NEGATIVE",
+      "scope": "PS5.1 read-only managed bytes check on actual synthetic junction, not signed native preflight, installed binary, backup or delivery approval",
+      "receipt_artifact": 15409428738
     }
   }
 }
