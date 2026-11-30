@@ -1,0 +1,100 @@
+name: A23-51 real manual receipt baseline and one-file API fix
+on:
+  push:
+    branches: [qa/a23-51-manual-receipt-20261130]
+    paths: ['.github/workflows/sokna-a23-51-manual-receipt-qa.yml', 'release-ops/qa_a23_51_manual_receipt.cjs', 'release-ops/qa_a23_51_print_state.php', 'release-ops/qa_a23_51_manual_receipt_fix.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [baseline, fixed]
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b5708a9734b4b33bc628bb570c53fa60987e120e
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: a2349
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46473917904
+          name: SOKNA-A23-50-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - name: Verify exact Local pair and apply only disposable QA delta if requested
+        shell: bash
+        env:
+          QA_VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"
+          mkdir -p "$W/receipts"
+          python - <<'PY'
+          import hashlib,io,os,pathlib,zipfile
+          t=pathlib.Path(os.environ['RUNNER_TEMP']);H=lambda b:hashlib.sha256(b).hexdigest()
+          d=t/'candidate';b=(d/'LOCAL-231GO-UPDATE-QA-NOT-INSTALL.zip').read_bytes();c=(d/'LOCAL-231GO-CLEAN-WEB-QA-NOT-INSTALL.zip').read_bytes()
+          assert H(b)=='2e729470cbfcf79444c3c7559a434286aba5a413a4ef26d31565c1984c40b753' and H(c)=='bf64131c2e687ad186889e18afad3e53fa925650171402c55cd6d07b048bccc6'
+          with zipfile.ZipFile(io.BytesIO(b)) as z:assert z.testzip() is None and z.read('artifacts/local/web.zip')==c
+          with zipfile.ZipFile(io.BytesIO(c)) as z:
+              assert z.testzip() is None and all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist());z.extractall(t/'cp148-qa/local')
+          PY
+          if [[ "$QA_VARIANT" == fixed ]]; then python a2349/release-ops/qa_a23_51_manual_receipt_fix.py "$W/local"; fi
+          php -l "$W/local/public/finance/api.php"
+      - name: Real isolated clean schema and finance fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"; export TMPDIR="$W"
+          php qa/cp148/preflight.php
+          php qa/cp160/fixture.php "$W/local" | tee "$W/fixture-results.txt"
+          php a2349/release-ops/qa_a23_51_print_state.php "$W" init
+      - name: Real browser hall receipt, settlement checkbox and agent claim
+        shell: bash
+        env:
+          QA_VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"
+          export QA_WORK="$W" TMPDIR="$W"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18765 -t "$W/local/public" >"$W/local-http.log" 2>&1 & lp=$!
+          trap 'kill "$lp" 2>/dev/null || true' EXIT
+          sleep 2
+          npm install --prefix "$W/pw" playwright@1.56.1 --ignore-scripts --no-audit --no-fund
+          node a2349/release-ops/qa_a23_51_manual_receipt.cjs | tee "$W/ui-results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-51-MANUAL-RECEIPT-${{ matrix.variant }}-EVIDENCE
+          path: |
+            ${{ runner.temp }}/cp148-qa/*-results.txt
+            ${{ runner.temp }}/cp148-qa/receipts/*
+          if-no-files-found: warn
+          retention-days: 30
