@@ -1,0 +1,100 @@
+name: A23-52 exact 231gq additional empty-close guards and real browser
+on:
+  push:
+    branches: [qa/a23-52-empty-table-review-20261130]
+    paths: ['.github/workflows/sokna-a23-52-exact-empty-close-retry.yml', 'release-ops/qa_a23_52_empty_close_extra_catalog.php']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  empty-close:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b5708a9734b4b33bc628bb570c53fa60987e120e
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: a2349
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46483225423
+          name: SOKNA-A23-52-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - name: Verify exact Local pair and both packaged fixes without mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"
+          mkdir -p "$W/receipts"
+          python - <<'PY'
+          import hashlib,io,os,pathlib,zipfile
+          t=pathlib.Path(os.environ['RUNNER_TEMP']);H=lambda b:hashlib.sha256(b).hexdigest()
+          d=t/'candidate';b=(d/'LOCAL-231GQ-UPDATE-QA-NOT-INSTALL.zip').read_bytes();c=(d/'LOCAL-231GQ-CLEAN-WEB-QA-NOT-INSTALL.zip').read_bytes()
+          assert H(b)=='0841e47cb33be3d9a6b25d3127b38af8dea15476287032148e7eeb4acf094bd2' and H(c)=='6568e1d672283c177e90da3f6a4e8bd7dd55c3caeeea2117320feb45d0c18742'
+          with zipfile.ZipFile(io.BytesIO(b)) as z:assert z.testzip() is None and z.read('artifacts/local/web.zip')==c
+          with zipfile.ZipFile(io.BytesIO(c)) as z:
+              assert z.testzip() is None and all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist());z.extractall(t/'cp148-qa/local')
+          PY
+          echo '494e1decba6a421e203b74190b0a4b0afdb679d96307483aae402424c141fe8c  '"$W/local/public/finance/api.php" | sha256sum --check
+          echo 'dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34  '"$W/local/src/Domain/Printing/PrintService.php" | sha256sum --check
+          php -l "$W/local/public/finance/api.php"
+      - name: Verify already packaged empty-close delta; no overlay
+        run: |
+          W="$RUNNER_TEMP/cp148-qa"
+          echo '6427a913643a6b453f1f35125e62b496ef2c0fb596da09e724144eb5e3b8428d  '"$W/local/src/Domain/Orders/TableChangeService.php" | sha256sum --check
+          echo '5f8756184705348b435dc748138b71a0ea89bf5844bda89da61fbeb0dbc964df  '"$W/local/src/Core/Bootstrap.php" | sha256sum --check
+          php -l "$RUNNER_TEMP/cp148-qa/local/src/Domain/Orders/TableChangeService.php"
+          php -l "$RUNNER_TEMP/cp148-qa/local/src/Core/Bootstrap.php"
+      - name: Real isolated clean schema and finance fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"; export TMPDIR="$W"
+          php qa/cp148/preflight.php
+          php qa/cp160/fixture.php "$W/local" | tee "$W/fixture-results.txt"
+          php a2349/release-ops/qa_a23_52_empty_close_extra_catalog.php "$W" | tee "$W/empty-review-results.txt"
+      - name: Real authenticated browser close in both viewports
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"
+          export QA_WORK="$W" TMPDIR="$W"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18765 -t "$W/local/public" >"$W/local-http.log" 2>&1 & lp=$!
+          trap 'kill "$lp" 2>/dev/null || true' EXIT
+          sleep 2
+          npm install --prefix "$W/pw" playwright@1.56.1 --ignore-scripts --no-audit --no-fund
+          node a2349/release-ops/qa_a23_52_empty_close_browser.cjs | tee "$W/browser-results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-52-EXACT-231GQ-EMPTY-CLOSE-CATALOG-EVIDENCE
+          path: |
+            ${{ runner.temp }}/cp148-qa/*-results.txt
+            ${{ runner.temp }}/cp148-qa/receipts/*
+          if-no-files-found: warn
+          retention-days: 30
