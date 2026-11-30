@@ -16,6 +16,7 @@ function account(){
 }
 async function policy(p,wanted){
  await p.goto(L+'/admin/');
+ await p.locator('[data-tab="settings"]').click();
  const form=p.locator('[data-settings-form]');
  const box=form.locator('input[name=final_amount_rial]');
  await box.waitFor({state:'visible'});

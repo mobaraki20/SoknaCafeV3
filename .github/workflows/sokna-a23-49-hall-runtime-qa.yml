@@ -2,7 +2,7 @@ name: A23-49 exact authenticated hall currency acceptance
 on:
   push:
     branches: [qa/a23-49-factory-intake-20261130]
-    paths: [.github/workflows/sokna-a23-49-hall-runtime-qa.yml]
+    paths: [.github/workflows/sokna-a23-49-hall-runtime-qa.yml, release-ops/qa_a23_49_hall_runtime.cjs]
 permissions:
   contents: read
   actions: read
@@ -39,7 +39,7 @@ jobs:
           php-version: '8.3'
           extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
           coverage: none
-      - name: Download exact released A21 package candidates
+      - name: Download exact A23-49 QA package candidates
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
