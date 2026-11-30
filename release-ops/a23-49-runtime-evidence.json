@@ -1,0 +1,105 @@
+{
+  "schema": "sokna-qa-evidence-v1",
+  "date": "2026-11-30",
+  "checkpoint": "A23-49",
+  "source_sha256": "51a3251d8bdc715f1806e36da7cf6ccc1c66a82f40d14dd29f07c1a25a122b2b",
+  "packages": {
+    "local_clean": "a41295cff4d9d65a80447dd3dff0a59c140cf468c99af694264e4d66efa55055",
+    "local_update": "3858583ff2502a420acfd77e530564081df0aac109184d1023074a187fb38ceb",
+    "public_clean": "bddbc91a55a9f18f84279d2ca87fe557d27cbf2abc6dacf23c074f162ecefa1f",
+    "public_update": "6238037c3800d2e663793624589349c7fd49d6f5ff37d790e3159d5328e274c0",
+    "protected_owner": "81b219c331530a839ef39ff9aa5c7bc83083bb55ee44cabc029af03fdfbcfb7a"
+  },
+  "results": [
+    {
+      "run": 46433584875,
+      "status": "PASS",
+      "scope": "exact source and five reconstructed archive hashes; static regression",
+      "artifacts": [
+        15385821754
+      ]
+    },
+    {
+      "run": 46435750858,
+      "status": "PASS",
+      "scope": "35jc both routes, independent Owner executor, Apache and MariaDB; full-file backup attestation synthetic",
+      "artifacts": [
+        15386653557,
+        15386434222
+      ]
+    },
+    {
+      "run": 46436308529,
+      "status": "PASS",
+      "scope": "35ip/35iy/35jb both routes; historical repair and lab cold owner step; not independent executor for those origins",
+      "artifacts": [
+        15386789523,
+        15386544883,
+        15386079833,
+        15385954247,
+        15385829361,
+        15385769403
+      ]
+    },
+    {
+      "run": 46435750971,
+      "status": "PASS",
+      "scope": "three Local upgrade origins and two interruption recovery cases; exact inner web with private lab outer, not exact final outer",
+      "private_lab_outer_sha256": "a13300b011eb42d068373227949be7b868a7b0e8967ab048825fde41604c6eb6",
+      "artifacts": [
+        15387422441,
+        15387043493,
+        15386839253,
+        15386824223,
+        15386744158
+      ]
+    },
+    {
+      "run": 46436308698,
+      "status": "PASS",
+      "scope": "exact clean Web Windows lab and Public Apache root and subdirectory",
+      "artifacts": [
+        15386194902,
+        15385639570
+      ]
+    },
+    {
+      "run": 46437206110,
+      "status": "PASS",
+      "scope": "231fw to exact inner 231gn with pinned Maintenance 0.3.27 source d4bf92845de03dbf781510deb34d313fe7b09724; not released executable",
+      "artifacts": [
+        15388011250
+      ]
+    },
+    {
+      "run": 46437276205,
+      "status": "PARTIAL_FAIL",
+      "scope": "all eight authenticated Local/Public currency and viewport cases passed; unchanged finance/signature, fresh signed public projection; reverse setting save timed out",
+      "artifacts": [
+        15388735683
+      ]
+    },
+    {
+      "run": 46437681171,
+      "status": "PARTIAL_FAIL",
+      "scope": "all payable readbacks correct; final public-1280 non-payable rows comparison differed from baseline; cause unclassified, earlier pass not sufficient for acceptance",
+      "artifacts": [
+        15388416338
+      ]
+    }
+  ],
+  "open": [
+    "Authenticated hall runtime: classify inconsistent other-row readback; verify reverse save and fresh projection; no acceptance claimed",
+    "Local admin explanatory copy contradicts hall payable behavior; separate product/UI issue",
+    "Local exact final outer gate and field acceptance",
+    "Public field preflight and independent backup/restore proof",
+    "Official Windows Services and prerequisites qualification independent; Recovery Console fresh installation blocker",
+    "Original A23-23 parent archive not byte-verified",
+    "Historical R268 attribution separate failure"
+  ],
+  "factory_runtime_acceptance_complete": false,
+  "delivery_authorized": false,
+  "production_authorized": false,
+  "product_source_changed": false,
+  "field_host_changed": false
+}
