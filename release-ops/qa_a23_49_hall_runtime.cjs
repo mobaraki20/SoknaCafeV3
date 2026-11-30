@@ -15,8 +15,9 @@ function account(){
  return JSON.parse(cp.execFileSync('php',['-r',code,W,String(fixture.session)],{encoding:'utf8'}));
 }
 async function policy(p,wanted){
- await p.goto(L+'/admin/');
- await p.locator('[data-tab="settings"]').click();
+ if(!p.url().includes('/admin/'))await p.goto(L+'/admin/');
+ const tab=p.locator('[data-tab="settings"]');
+ if(await tab.getAttribute('aria-selected')!=='true')await tab.click();
  const form=p.locator('[data-settings-form]');
  const box=form.locator('input[name=final_amount_rial]');
  await box.waitFor({state:'visible'});
@@ -25,8 +26,11 @@ async function policy(p,wanted){
    await box.setChecked(wanted);
    const response=p.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/admin/api.php'));
    await form.locator('button[type=submit]').click();
-   const r=await response, body=await r.json();
+   let r;
+   try{r=await response;}catch(e){console.log('SETTINGS DIAG '+JSON.stringify(await form.evaluate(f=>({valid:f.checkValidity(),dirty:f.dataset.soknaDirty,disabled:f.querySelector('button[type=submit]').disabled,check:f.elements.final_amount_rial.checked,invalid:[...f.elements].filter(x=>x.validity&&!x.validity.valid).map(x=>x.name),status:document.querySelector('[data-admin-workspace] [data-status]')?.textContent}))));await p.screenshot({path:W+'/receipts/admin-fail.png'});throw e;}
+   const body=await r.json();
    ck(r.ok()&&body.result?.saved===true&&body.result.final_amount_rial===wanted,'actual authenticated settings save '+wanted);
+   await p.waitForFunction(()=>document.querySelector('[data-admin-workspace] [data-status]')?.textContent.includes('ذخیره و دوباره تأیید شد'));
    await p.waitForFunction(()=>document.querySelector('[data-settings-form]')?.dataset.soknaDirty!=='1');
  }
  ck(await box.isChecked()===wanted,'setting checkbox readback '+wanted);
