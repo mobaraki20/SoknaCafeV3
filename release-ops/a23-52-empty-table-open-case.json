@@ -12,7 +12,7 @@
     "cause_on_actual_field": "NOT_VERIFIED",
     "hypothesis": "all items adjusted to zero; alternatively hidden completed/unknown status or other historical inconsistency"
   },
-  "status": "OPEN_STATIC_CONTRACT_MISMATCH_REPRO_PENDING",
+  "status": "CONFIRMED_PRODUCT_DEFECT_REPRODUCED_FIX_PENDING",
   "acceptance": [
     "genuinely empty and cancelled-only accounts can close without sale or invoice",
     "zero-quantity adjusted order investigated via canonical adjustment and history",
@@ -23,5 +23,30 @@
     "no destructive data cleanup or direct field DB changes"
   ],
   "product_changed": false,
-  "production_authorized": false
+  "production_authorized": false,
+  "reproduction": {
+    "run": 46481399261,
+    "artifact": 15408620321,
+    "commit": "7006470c81abe43520e06abd7a27584e1bdf6377",
+    "version": "231gp",
+    "real_mariadb": true,
+    "canonical_quantity_adjustment": true,
+    "actual_hall_projection": true,
+    "actual_finance_account_no_lines": true,
+    "actual_close_guard_error": "empty_close_order_exists",
+    "actual_field_db_examined": false,
+    "browser_click_tested": false,
+    "controls": {
+      "empty": "CLOSE_PASS",
+      "cancelled_only": "CLOSE_PASS",
+      "positive_quantity_zero_price": "REJECT_PASS",
+      "pending": "REJECT_PASS",
+      "unknown_status": "REJECT_PASS",
+      "partial_paid": "REJECT_PASS",
+      "idempotent_close": "PASS",
+      "history_preserved": "PASS",
+      "no_invoice_created": "PASS"
+    }
+  },
+  "next": "Design narrowly scoped fix for all-zero adjusted orders after validating immutable correction, finance, inventory/preparation and followup history; do not broaden cancelled predicate blindly. Then verify actual authenticated browser, guards and exact factory bytes."
 }
