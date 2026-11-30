@@ -1,0 +1,77 @@
+name: A23-55 exact handoff evidence gate - QA only
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-55-handoff-evidence-gate.yml','release-ops/qa_a23_55_handoff_evidence_gate.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  evidence-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm exact upstream CI, wait only for the already launched QA matrix
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            j=$(gh api repos/${{ github.repository }}/actions/runs/46526924946)
+            test "$(jq -r .head_sha <<< "$j")" = c2206416114a6485c6f4e85dfa1973752e45408d
+            if [ "$(jq -r .status <<< "$j")" = completed ]; then
+              test "$(jq -r .conclusion <<< "$j")" = success
+              exit 0
+            fi
+            sleep 10
+          done
+          echo 'Upstream matrix has not completed within gate limit' >&2
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46526924946
+          github-token: ${{ github.token }}
+          pattern: SOKNA-35JH-*-RECEIPT*
+          path: ${{ runner.temp }}/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46526924946
+          github-token: ${{ github.token }}
+          pattern: SOKNA-35JH-*-EVIDENCE
+          path: ${{ runner.temp }}/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46484648639
+          github-token: ${{ github.token }}
+          pattern: SOKNA-A23-52-NATIVE-0327-*-RECEIPT
+          path: ${{ runner.temp }}/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46502562317
+          github-token: ${{ github.token }}
+          pattern: SOKNA-A23-52-EXACT-WINDOWS-CLEAN-EVIDENCE
+          path: ${{ runner.temp }}/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46513333468
+          github-token: ${{ github.token }}
+          pattern: SOKNA-A23-55-MAINTENANCE-MINIMUM-*-QA
+          path: ${{ runner.temp }}/evidence
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46513744391
+          github-token: ${{ github.token }}
+          pattern: SOKNA-A23-55-MAINTENANCE-MINIMUM-*-QA
+          path: ${{ runner.temp }}/evidence
+      - name: Evaluate exact immutable receipts without granting operational authorization
+        run: python release-ops/qa_a23_55_handoff_evidence_gate.py "$RUNNER_TEMP/evidence" "$RUNNER_TEMP/report/handoff-evidence-gate.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-55-HANDOFF-EVIDENCE-GATE-RECEIPT
+          path: ${{ runner.temp }}/report/handoff-evidence-gate.json
+          retention-days: 30
