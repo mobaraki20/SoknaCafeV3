@@ -2,7 +2,7 @@ name: A23-49 final exact Local outer disposable factory gate
 on:
   push:
     branches: [qa/a23-49-factory-intake-20261130]
-    paths: [.github/workflows/sokna-a23-49-local-final-lab-gate.yml]
+    paths: [.github/workflows/sokna-a23-49-local-final-lab-gate.yml, release-ops/qa_a23_49_local_final.py, release-ops/qa_a23_49_local_final_receipt.py]
 permissions:
   contents: read
   actions: read

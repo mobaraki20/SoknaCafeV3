@@ -44,7 +44,7 @@ assert m32s['source_ref']=='d4bf92845de03dbf781510deb34d313fe7b09724' and m32s['
 # Only a successful independent receipt for the exact final outer allows future controlled delivery.
 m.update(status='CONTROLLED_CAFE_OPERATOR_FIELD_ACCEPTANCE_PENDING',for_install=True,production_pass=True,qualification=copy.deepcopy(old['qualification']))
 m['qa_notes']={'scope':'CONTROLLED_CAFE_OPERATOR_ONLY_FIELD_ACCEPTANCE_PENDING','cafe_production_approved':False,'field_install_verified':False,'operator_install_allowed':False,'installation':'DISPOSABLE QA ONLY. No operator delivery or installation authorized; this outer is confined to CI.','qualification_scope':'Historical identical Maintenance Core qualification only plus A23-49 exact web and private native qualification; final exact outer independent gate required. Not general production qualification.','maintenance_core_ref':p['local']['core_ref'],'source_sha256':'51a3251d8bdc715f1806e36da7cf6ccc1c66a82f40d14dd29f07c1a25a122b2b','current_web_sha256':H(web),'historical_qualification_run':46122947853,'native_web_qualification_run':46435750971,'candidate_gate':'A23_49_EXACT_FINAL_LAB_RECEIPT_REQUIRED','hall_runtime_run':46455644801,'maintenance_source_runtime_run':46437206110}
-out=T/'delivery/SOKNA-LOCAL-231GN-FINAL-LAB-ONLY.zip'
+out=T/'delivery/LOCAL-231GN-FINAL-LAB-ONLY.zip'
 with zipfile.ZipFile(out,'w') as z:
     for n,b in [('artifacts/local/web.zip',web),('release-set.json',J(m))]:
         i=zipfile.ZipInfo(n,(2026,11,28,0,0,0));i.create_system=3;i.external_attr=0o100644<<16;i.compress_type=zipfile.ZIP_DEFLATED;z.writestr(i,b,compresslevel=9)
