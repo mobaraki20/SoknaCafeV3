@@ -86,12 +86,27 @@
       "artifacts": [
         15388416338
       ]
+    },
+    {
+      "run": 46455377397,
+      "status": "PARTIAL_FAIL",
+      "scope": "Atomic authoritative comparison found incorrect Local subtotal label expectation in QA harness; numeric amounts correct",
+      "artifacts": [
+        15395282120
+      ]
+    },
+    {
+      "run": 46455644801,
+      "status": "PASS",
+      "scope": "Exact authenticated Local/Public hall 4 environments x 3 currency phases including reverse setting save, 96 atomic DOM samples, authoritative settlement rows and unchanged database signature, actual signed V2 readback and settlement dialog",
+      "artifacts": [
+        15397400122
+      ]
     }
   ],
   "open": [
-    "Authenticated hall runtime: classify inconsistent other-row readback; verify reverse save and fresh projection; no acceptance claimed",
     "Local admin explanatory copy contradicts hall payable behavior; separate product/UI issue",
-    "Local exact final outer gate and field acceptance",
+    "Local final exact disposable lab outer gate run 46456346479 started; operator delivery and actual field acceptance remain separate",
     "Public field preflight and independent backup/restore proof",
     "Official Windows Services and prerequisites qualification independent; Recovery Console fresh installation blocker",
     "Original A23-23 parent archive not byte-verified",
@@ -101,5 +116,22 @@
   "delivery_authorized": false,
   "production_authorized": false,
   "product_source_changed": false,
-  "field_host_changed": false
+  "field_host_changed": false,
+  "hall_runtime_acceptance": {
+    "status": "PASS_EXACT_SCOPE",
+    "run": 46455644801,
+    "commit": "d6068a6537dd5b21fc984ab33e610e9b5191e22b",
+    "cases": 12,
+    "atomic_samples": 96,
+    "source_changed": false,
+    "previous_nondeterminism_not_reproduced": true,
+    "confirmed_qa_label_mismatch": true
+  },
+  "final_lab_gate": {
+    "run": 46456346479,
+    "commit": "2bacea5f7b721e7918f36a0b2e6be5c4df132c83",
+    "status": "STARTED_RESULT_PENDING",
+    "installable_archive_uploaded": false,
+    "delivery_authorized": false
+  }
 }
