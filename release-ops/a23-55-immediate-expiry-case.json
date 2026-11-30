@@ -3,7 +3,7 @@
   "id": "PUBLIC-STAFF-IMMEDIATE-EXPIRY-01",
   "checkpoint": "A23-55",
   "parent": "A23-54",
-  "status": "A23_55_EXACT_35JG_FACTORY_AND_CLOCK_RECOVERY_RUNTIME_PASS_UPGRADE_PENDING",
+  "status": "A23_55_EXACT_35JG_FACTORY_RUNTIME_UPGRADE_CLEAN_PASS_FIELD_AND_RELEASE_PENDING",
   "field_evidence": {
     "public_version": "35jb",
     "support_generated": "2026-11-30T20:17:53.010Z",
@@ -91,21 +91,62 @@
     "scope": "Actual Chromium, PHP, MariaDB and relay with controlled loopback boundary, exact 35jg pair and 231gq Local. No physical network, field or TLS acceptance."
   },
   "upgrade": {
-    "status": "RUNNING_RESULT_NOT_VERIFIED",
+    "status": "PASS_EXACT_35JG_EIGHT_ROUTES_AND_CLEAN",
     "historical_run": 46510977202,
     "owner_run": 46510977223,
     "clean_run": 46510977128,
-    "planned_origins": [
-      "35ip",
-      "35iy",
-      "35jb",
-      "35jc"
+    "commit": "e599346c3bbeb420b953e3d34d45bc52da25f758",
+    "matrix": [
+      {
+        "origin": "35ip",
+        "routine": 15423396597,
+        "emergency": 15423561788
+      },
+      {
+        "origin": "35iy",
+        "routine": 15422912534,
+        "emergency": 15422092670
+      },
+      {
+        "origin": "35jb",
+        "routine": 15421698834,
+        "emergency": 15423251793
+      },
+      {
+        "origin": "35jc",
+        "routine": 15422127823,
+        "emergency": 15421733828
+      }
     ],
-    "planned_routes": [
-      "routine",
-      "emergency"
-    ],
-    "owner_lab_only": true
+    "all_eight_completed_success": true,
+    "actual_independent_database_restore": true,
+    "existing_rows_preserved": true,
+    "all_product_files": 259,
+    "migrations": 13,
+    "protected_pins": 6,
+    "owner_tools": {
+      "status": "PASS_TARGET_PINNED_LAB_BOTH_ROUTES",
+      "source_origin": "35jc",
+      "actual_apache_http": [
+        200,
+        403,
+        200
+      ],
+      "replay_idempotent": true,
+      "readback_pending_and_terminal": true,
+      "qa_only_guard_retained": true,
+      "operator_authorized": false
+    },
+    "clean": {
+      "status": "PASS_ACTUAL_APACHE_ROOT_AND_NESTED",
+      "artifact": 15422372687,
+      "layouts": [
+        "/",
+        "/public/menu"
+      ],
+      "pairing_and_menu": true
+    },
+    "field_acceptance": false
   },
   "unchanged": {
     "local": "231gq",
@@ -126,5 +167,12 @@
     "field_tls_and_paper_print_pending": true,
     "actual_incident_cause_unverified": true
   },
-  "next": "Complete exact new Public upgrade, owner and clean checks; prepare controlled handoff only after release/source approval and field native preflight, backup and independent restore. Legacy unknown order disposition still requires canonical proof and durable fencing; no forced unlock. No repeat support request merely to continue development."
+  "next": "A23-55 is the current Public QA candidate; 231gq Local retained. Proceed with controlled release source authority and handoff preparations, native installed Maintenance compatibility, then actual preflight and independent backup/restore during authorized installation. Legacy genuinely unknown order disposition still requires canonical proof and durable fencing; no forced unlock. No unnecessary standalone tool repetition.",
+  "ci_scope": {
+    "same_run_factory_and_targeted_acceptance": "PASS",
+    "historical_R268_attribution_run": 46510974147,
+    "historical_R268_attribution_conclusion": "failure",
+    "all_repository_ci_green": false,
+    "main_unchanged": true
+  }
 }
