@@ -1,0 +1,42 @@
+{
+  "schema": "sokna-candidate-contract-v1",
+  "component": "public",
+  "producer": {
+    "run_id": 46460106868,
+    "artifact": "SOKNA-A23-49-PUBLIC-EXACT-CENTRAL-INTAKE-QA-NOT-INSTALL",
+    "artifact_id": 15398990307,
+    "role": "BYTE_IDENTICAL_TRANSPORT_ONLY_NOT_BUILDER"
+  },
+  "original_producer": {
+    "run_id": 46433584875,
+    "artifact_id": 15385821754,
+    "artifact": "SOKNA-A23-49-EXACT-RECONSTRUCTED-QA-NOT-INSTALL",
+    "transport_receipt_id": 15398500581,
+    "rebuild_in_transport": false
+  },
+  "source_authority": {
+    "approved_checkpoint": "A23-49-QA-WORKING-ONLY",
+    "source_sha256": "51a3251d8bdc715f1806e36da7cf6ccc1c66a82f40d14dd29f07c1a25a122b2b",
+    "scope": "QA checkpoint identification, not operational source approval"
+  },
+  "packages": [
+    {
+      "component": "public",
+      "kind": "public-clean",
+      "file": "PUBLIC-35JE-CLEAN-QA-NOT-INSTALL.zip",
+      "sha256": "bddbc91a55a9f18f84279d2ca87fe557d27cbf2abc6dacf23c074f162ecefa1f",
+      "version": "3.0.0-g3.6-workspace.35je-a23-49-qa-20261128"
+    },
+    {
+      "component": "public",
+      "kind": "public-update",
+      "file": "PUBLIC-35JE-UPDATE-QA-NOT-INSTALL.zip",
+      "sha256": "6238037c3800d2e663793624589349c7fd49d6f5ff37d790e3159d5328e274c0",
+      "version": "3.0.0-g3.6-workspace.35je-a23-49-qa-20261128"
+    }
+  ],
+  "supporting_files": [],
+  "protected_owner_scope": "SEPARATE_OWNER_NOT_PART_OF_NORMAL_COMPONENT_ARTIFACT",
+  "production_authorized": false,
+  "delivery_authorized": false
+}

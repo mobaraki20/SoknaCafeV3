@@ -1,0 +1,19 @@
+name: A23-49 public through existing unified factory registered candidate
+on:
+  push:
+    branches: [qa/a23-49-factory-intake-20261130]
+    paths: ['.github/workflows/sokna-a23-49-public-central-gate.yml', 'release-ops/a23-49-public-central-candidate.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  factory:
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: 'release-ops/a23-49-public-central-candidate.json'
+      candidate_run_id: '46460106868'
+      candidate_artifact: 'SOKNA-A23-49-PUBLIC-EXACT-CENTRAL-INTAKE-QA-NOT-INSTALL'
+    permissions:
+      contents: read
+      actions: read

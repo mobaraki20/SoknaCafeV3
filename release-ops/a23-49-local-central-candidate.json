@@ -1,0 +1,42 @@
+{
+  "schema": "sokna-candidate-contract-v1",
+  "component": "local",
+  "producer": {
+    "run_id": 46460106868,
+    "artifact": "SOKNA-A23-49-LOCAL-EXACT-CENTRAL-INTAKE-QA-NOT-INSTALL",
+    "artifact_id": 15396229648,
+    "role": "BYTE_IDENTICAL_TRANSPORT_ONLY_NOT_BUILDER"
+  },
+  "original_producer": {
+    "run_id": 46433584875,
+    "artifact_id": 15385821754,
+    "artifact": "SOKNA-A23-49-EXACT-RECONSTRUCTED-QA-NOT-INSTALL",
+    "transport_receipt_id": 15398500581,
+    "rebuild_in_transport": false
+  },
+  "source_authority": {
+    "approved_checkpoint": "A23-49-QA-WORKING-ONLY",
+    "source_sha256": "51a3251d8bdc715f1806e36da7cf6ccc1c66a82f40d14dd29f07c1a25a122b2b",
+    "scope": "QA checkpoint identification, not operational source approval"
+  },
+  "packages": [
+    {
+      "component": "local",
+      "kind": "local-clean",
+      "file": "LOCAL-231GN-CLEAN-WEB-QA-NOT-INSTALL.zip",
+      "sha256": "a41295cff4d9d65a80447dd3dff0a59c140cf468c99af694264e4d66efa55055",
+      "version": "3.0.0-g6.2-workspace.231gn-a23-49-qa-20261128"
+    },
+    {
+      "component": "local",
+      "kind": "local-update",
+      "file": "LOCAL-231GN-UPDATE-QA-NOT-INSTALL.zip",
+      "sha256": "3858583ff2502a420acfd77e530564081df0aac109184d1023074a187fb38ceb",
+      "version": "3.0.0-g6.2-workspace.231gn-a23-49-qa-20261128"
+    }
+  ],
+  "supporting_files": [],
+  "protected_owner_scope": null,
+  "production_authorized": false,
+  "delivery_authorized": false
+}
