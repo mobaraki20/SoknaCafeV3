@@ -4,7 +4,7 @@
   "cases": [
     {
       "id": "PRINT-HALL-CUSTOMER-MANUAL-01",
-      "status": "TARGETED_QA_PASS_EXACT_PACKAGE_RUNTIME_PENDING_FIELD_PENDING",
+      "status": "EXACT_231GP_TARGETED_QA_PASS_FIELD_PENDING",
       "reported_at": "2026-11-30",
       "symptom_fa": "در حساب میز، کلیک روی آیکن پرینتر و انتخاب فیش مشتری باعث چاپ نمی‌شود؛ هنگام تسویه با تیک چاپ مشتری، فیش چاپ می‌شود.",
       "owner": "LOCAL_WEB_PRINT_PATH_UNDER_INVESTIGATION",
@@ -42,7 +42,8 @@
       },
       "fixed_in": "A23-51 / Local 231gp QA",
       "evidence": "release-ops/a23-51-manual-receipt-evidence.json",
-      "comparison_run": 46479663261
+      "comparison_run": 46479663261,
+      "exact_package_runtime_run": 46480363152
     },
     {
       "id": "PRINT-HEARTBEAT-TIMESTAMP",
