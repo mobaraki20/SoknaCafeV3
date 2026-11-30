@@ -1,0 +1,73 @@
+{
+  "format": "sokna-open-case-register-v1",
+  "id": "PUBLIC-STAFF-ORDER-OUTCOME-01",
+  "reported_at": "2026-11-30",
+  "checkpoint": "A23-52",
+  "symptom_fa": "در رابط سفارش موبایل پیام نتیجه ثبت سفارش قبلی این میز هنوز مشخص نیست؛ درخواست دیگری ارسال نمی‌شود. دکمه بررسی نتیجه موجود است.",
+  "status": "CONFIRMED_CLIENT_RECOVERY_DEFECTS_FIELD_CAUSE_UNVERIFIED",
+  "field": {
+    "reported_public_baseline": "35jb",
+    "support_generated_at": "2026-11-30T16:13:27.588Z",
+    "support_predates_report": true,
+    "prior_failure": {
+      "kind": "table_draft.finalize_atomic",
+      "state": "expired",
+      "error_code": "command_expired_before_claim",
+      "date": "2026-11-28"
+    },
+    "prior_failure_is_current_incident": false,
+    "current_request_id_known": false,
+    "current_authoritative_receipt_verified": false
+  },
+  "source": {
+    "checkpoint": "A23-52",
+    "archive_sha256": "dc256b982d969970b05eda5706f6a14c915332129afc01c49d71699b827f779f",
+    "transport_path": "public/assets/staff-app/public-hall-transport.js",
+    "transport_sha256": "45889c2a86ed23c0411983438b5239b7f2dbe2138e37e40c395a646e9cb5a5a1",
+    "transport_hash_matches_field_support": true
+  },
+  "review": {
+    "scope": "Unmodified transport executed in Node VM with synthetic storage and mocked network responses, not live browser/backend/field integration",
+    "assertions": [
+      {
+        "case": "LAN committed, Public 404, stored route public",
+        "result": "pending",
+        "lan_gets": 0,
+        "ledger_remains": true
+      },
+      {
+        "case": "same LAN committed, stored route lan",
+        "result": "committed",
+        "lan_gets": 1,
+        "ledger_remains": false
+      },
+      {
+        "case": "LAN committed, Public expired, stored route public",
+        "result": "rejected",
+        "lan_gets": 0,
+        "ledger_remains": false
+      },
+      {
+        "case": "unresolved entry beyond seven-day retention",
+        "result": "none",
+        "ledger_remains_logically": false
+      }
+    ],
+    "all_recovery_cases_post_count": 0
+  },
+  "acceptance": [
+    "recover original request across both possible routes with authoritative Local receipt and stable identity",
+    "Public absence or expiration alone cannot prove no Local effect after possible LAN submission",
+    "preserve cart and unresolved identity across restart, route changes and retention; do not unlock solely by elapsed time",
+    "definitive committed result clears only matching order intent, definitive nonexecution safely allows new submission",
+    "unknown review remains fenced with explicit authorized resolution path",
+    "test loss before/after commit, Public queue expiration, unavailable LAN, relogin, concurrent table/session changes, and duplicate protection on real Chromium and MariaDB; verify exact package after factory",
+    "retain Local business authority and do not rewrite or bypass independent Emergency/Windows"
+  ],
+  "product_changed": false,
+  "public_release_candidate_changed": false,
+  "local_231gq_qa_status_unchanged": true,
+  "field_data_committed": false,
+  "production_authorized": false,
+  "delivery_authorized": false
+}
