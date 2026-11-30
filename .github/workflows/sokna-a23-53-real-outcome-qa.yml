@@ -1,0 +1,104 @@
+name: A23-53 actual Local and Public order outcome MariaDB HTTP QA
+on:
+  push:
+    branches: [qa/a23-53-public-order-outcome-20261130]
+    paths: ['.github/workflows/sokna-a23-53-real-outcome-qa.yml', 'release-ops/qa_a23_53_real_outcome_fixture.php', 'release-ops/qa_a23_53_real_outcome.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b5708a9734b4b33bc628bb570c53fa60987e120e
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: a2349
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46491474460
+          name: SOKNA-A23-53-SOURCE-AND-TRANSPORT-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46483225423
+          name: SOKNA-A23-52-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/local-candidate
+      - name: Verify frozen source, exact accepted Local package and actual Public product files
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,pathlib,zipfile,hashlib
+          t=pathlib.Path(os.environ['RUNNER_TEMP']);w=t/'cp148-qa';(w/'receipts').mkdir(parents=True)
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          s=t/'candidate/SOKNA-A23-53-CUMULATIVE-SOURCE-QA-ONLY.zip';l=t/'local-candidate/LOCAL-231GQ-CLEAN-WEB-QA-NOT-INSTALL.zip'
+          assert H(s.read_bytes())=='53dc34bc2940f2a1a3d28e23c3f79f6ee0709cbe8ed22e44c7aa2b1c04ce9a08'
+          assert H(l.read_bytes())=='6568e1d672283c177e90da3f6a4e8bd7dd55c3caeeea2117320feb45d0c18742'
+          with zipfile.ZipFile(s) as z,zipfile.ZipFile(l) as a:
+              assert z.testzip() is None and a.testzip() is None
+              local={n.removeprefix('source/local/'):z.read(n) for n in z.namelist() if n.startswith('source/local/')}
+              assert set(local)==set(a.namelist()) and {n for n in local if local[n]!=a.read(n)}<={'VERSION.txt','resources/build-provenance.json','resources/release-identity-v1.json','resources/local-managed-files-v1.json'}
+              a.extractall(w/'local')
+              public={n.removeprefix('source/public/'):z.read(n) for n in z.namelist() if n.startswith('source/public/')}
+              assert len(public)==259
+              for n,b in public.items():
+                  assert not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts
+                  p=w/'public'/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
+          print('PASS exact 231gq plus A23-53 Public source; no product overlay')
+          PY
+      - name: Real isolated Local and Public schema plus order fixtures
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa";export TMPDIR="$W"
+          php qa/cp148/preflight.php
+          php qa/cp160/fixture.php "$W/local"
+          php a2349/release-ops/qa_a23_53_real_outcome_fixture.php "$W" init
+          php qa/cp160/public-fixture.php "$W/public"
+          php a2349/release-ops/qa_a23_53_real_outcome_fixture.php "$W" public-init
+      - name: Real authenticated browser and HTTP endpoints with controlled network loss
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa";export TMPDIR="$W" QA_WORK="$W"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18765 -t "$W/local/public" >"$W/local-http.log" 2>&1 & lp=$!
+          PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:18766 -t "$W/public" "$W/public/index.php" >"$W/public-http.log" 2>&1 & pp=$!
+          trap 'kill "$lp" "$pp" 2>/dev/null || true' EXIT
+          sleep 2
+          php qa/cp160/worker.php "$W/local" init
+          npm install --prefix "$W/pw" playwright@1.56.1 --ignore-scripts --no-audit --no-fund
+          node a2349/release-ops/qa_a23_53_real_outcome.cjs | tee "$W/results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-53-REAL-ORDER-OUTCOME-RECEIPTS-ONLY
+          path: |
+            ${{ runner.temp }}/cp148-qa/receipts/real-order-outcome.json
+            ${{ runner.temp }}/cp148-qa/results.txt
+          if-no-files-found: warn
+          retention-days: 30
