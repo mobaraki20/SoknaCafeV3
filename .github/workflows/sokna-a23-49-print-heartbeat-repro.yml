@@ -1,0 +1,81 @@
+name: Print Heartbeat exact Local baseline and candidate reproduction
+on:
+  push:
+    branches: [qa/a23-49-print-heartbeat-20261130]
+    paths: ['.github/workflows/sokna-a23-49-print-heartbeat-repro.yml', 'release-ops/qa_print_heartbeat_repro.php']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {origin: 231gk, run: 46067310389, artifact: SOKNA-LOCAL-231GK-CAFE-CONTROLLED-OPERATOR-DELIVERY, file: SOKNA-LOCAL-231GK-CAFE-CONTROLLED-UPDATE.zip, sha: 79ea97f6be0577c9c724865f0fe271cff8dbb3bf078f12825fa91c6b091a5b45, inner: fafcb63d1c9f7fd1a014836bf2e7f33bf09a1cc30137fa01ab6f056e779d01e8}
+          - {origin: 231gn, run: 46433584875, artifact: SOKNA-A23-49-EXACT-RECONSTRUCTED-QA-NOT-INSTALL, file: LOCAL-231GN-UPDATE-QA-NOT-INSTALL.zip, sha: 3858583ff2502a420acfd77e530564081df0aac109184d1023074a187fb38ceb, inner: a41295cff4d9d65a80447dd3dff0a59c140cf468c99af694264e4d66efa55055}
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact
+      - name: Exact outer and inner bytes, isolated unpack
+        env:
+          INPUT_FILE: ${{ matrix.file }}
+          INPUT_SHA: ${{ matrix.sha }}
+          INNER_SHA: ${{ matrix.inner }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,io,os,pathlib,zipfile
+          t=pathlib.Path(os.environ['RUNNER_TEMP']);H=lambda b:hashlib.sha256(b).hexdigest()
+          b=(t/'exact'/os.environ['INPUT_FILE']).read_bytes();assert H(b)==os.environ['INPUT_SHA']
+          with zipfile.ZipFile(io.BytesIO(b)) as z:
+              assert z.testzip() is None
+              w=z.read('artifacts/local/web.zip')
+          assert H(w)==os.environ['INNER_SHA']
+          with zipfile.ZipFile(io.BytesIO(w)) as z:
+              assert z.testzip() is None and all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist());z.extractall(t/'print-qa/local')
+          print('PASS exact outer and inner',H(b),H(w))
+          PY
+      - name: Reproduce actual authenticated HTTP heartbeat and underlying DB exception
+        run: |
+          set -euo pipefail
+          php release-ops/qa_print_heartbeat_repro.php "$RUNNER_TEMP/print-qa/local" | tee "$RUNNER_TEMP/print-qa/results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-PRINT-HEARTBEAT-${{ matrix.origin }}-REPRO-EVIDENCE-ONLY
+          path: |
+            ${{ runner.temp }}/print-qa/receipt.json
+            ${{ runner.temp }}/print-qa/results.txt
+            ${{ runner.temp }}/print-qa/http.log
+          if-no-files-found: warn
+          retention-days: 30
