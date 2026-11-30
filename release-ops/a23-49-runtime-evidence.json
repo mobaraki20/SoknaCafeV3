@@ -102,11 +102,16 @@
       "artifacts": [
         15397400122
       ]
+    },
+    {
+      "run": 46456346479,
+      "status": "HARNESS_FAIL",
+      "scope": "Prior receipts and authenticated hall passed; disposable final outer built SHA256 5fffdb052ff7a47a7d8b858d3136e4b6a9727f0e394232f2b454dd33bbf5ef33. Filename mismatch prevented native execution; not a product failure or accepted gate."
     }
   ],
   "open": [
     "Local admin explanatory copy contradicts hall payable behavior; separate product/UI issue",
-    "Local final exact disposable lab outer gate run 46456346479 started; operator delivery and actual field acceptance remain separate",
+    "Local final exact disposable lab outer gate corrected run 46456746417 started; operator delivery and actual field acceptance remain separate",
     "Public field preflight and independent backup/restore proof",
     "Official Windows Services and prerequisites qualification independent; Recovery Console fresh installation blocker",
     "Original A23-23 parent archive not byte-verified",
@@ -128,9 +133,11 @@
     "confirmed_qa_label_mismatch": true
   },
   "final_lab_gate": {
-    "run": 46456346479,
-    "commit": "2bacea5f7b721e7918f36a0b2e6be5c4df132c83",
+    "run": 46456746417,
+    "commit": "db10ea2e2d0739bcddbbecb368f38afb58c68fe0",
     "status": "STARTED_RESULT_PENDING",
+    "previous_run": 46456346479,
+    "expected_outer_sha256": "5fffdb052ff7a47a7d8b858d3136e4b6a9727f0e394232f2b454dd33bbf5ef33",
     "installable_archive_uploaded": false,
     "delivery_authorized": false
   }
