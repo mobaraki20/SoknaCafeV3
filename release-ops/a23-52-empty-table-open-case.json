@@ -1,0 +1,27 @@
+{
+  "format": "sokna-open-case-register-v1",
+  "id": "HALL-EMPTY-CLOSE-01",
+  "checkpoint": "A23-51",
+  "reported_at": "2026-11-30",
+  "symptom_fa": "میز در سالن فاقد اقلام تاییدشده نشان داده می‌شود اما بستن میز خالی با پیام این حساب هنوز سفارش دارد رد می‌شود.",
+  "installed_version_reported": "231gk",
+  "source_review": {
+    "candidate": "A23-51",
+    "source_sha256": "1baae9cf9e39f2452d087b74c9c0707f9f3f96f10086ebcd6888525c03239d30",
+    "guard": "TableChangeService::closeEmpty rejects any order status other than cancelled; projection only shows positive accounted quantities and pending orders; adjustment can reduce quantity to zero while retaining accounted status.",
+    "cause_on_actual_field": "NOT_VERIFIED",
+    "hypothesis": "all items adjusted to zero; alternatively hidden completed/unknown status or other historical inconsistency"
+  },
+  "status": "OPEN_STATIC_CONTRACT_MISMATCH_REPRO_PENDING",
+  "acceptance": [
+    "genuinely empty and cancelled-only accounts can close without sale or invoice",
+    "zero-quantity adjusted order investigated via canonical adjustment and history",
+    "positive quantity including free/complimentary order must not close as empty",
+    "pending orders, draft, financial history, preparation and follow-up protected",
+    "unknown status fails closed",
+    "session identity and idempotency preserved",
+    "no destructive data cleanup or direct field DB changes"
+  ],
+  "product_changed": false,
+  "production_authorized": false
+}

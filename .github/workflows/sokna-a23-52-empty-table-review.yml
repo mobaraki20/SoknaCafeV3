@@ -1,0 +1,82 @@
+name: A23-52 exact 231gp empty table close review
+on:
+  push:
+    branches: [qa/a23-52-empty-table-review-20261130]
+    paths: ['.github/workflows/sokna-a23-52-empty-table-review.yml', 'release-ops/qa_a23_52_empty_table_review.php']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b5708a9734b4b33bc628bb570c53fa60987e120e
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: a2349
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46480121626
+          name: SOKNA-A23-51-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - name: Verify exact Local pair and both packaged fixes without mutation
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"
+          mkdir -p "$W/receipts"
+          python - <<'PY'
+          import hashlib,io,os,pathlib,zipfile
+          t=pathlib.Path(os.environ['RUNNER_TEMP']);H=lambda b:hashlib.sha256(b).hexdigest()
+          d=t/'candidate';b=(d/'LOCAL-231GP-UPDATE-QA-NOT-INSTALL.zip').read_bytes();c=(d/'LOCAL-231GP-CLEAN-WEB-QA-NOT-INSTALL.zip').read_bytes()
+          assert H(b)=='495187a973ed81a6e4b576e0ba9ff440d27485926e09751001a55df5b070582a' and H(c)=='414588f620056456f2ffb641d7fb43db03b079790b96c5474f34a42b01d75691'
+          with zipfile.ZipFile(io.BytesIO(b)) as z:assert z.testzip() is None and z.read('artifacts/local/web.zip')==c
+          with zipfile.ZipFile(io.BytesIO(c)) as z:
+              assert z.testzip() is None and all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist());z.extractall(t/'cp148-qa/local')
+          PY
+          echo '494e1decba6a421e203b74190b0a4b0afdb679d96307483aae402424c141fe8c  '"$W/local/public/finance/api.php" | sha256sum --check
+          echo 'dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34  '"$W/local/src/Domain/Printing/PrintService.php" | sha256sum --check
+          php -l "$W/local/public/finance/api.php"
+      - name: Real isolated clean schema and finance fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"; export TMPDIR="$W"
+          php qa/cp148/preflight.php
+          php qa/cp160/fixture.php "$W/local" | tee "$W/fixture-results.txt"
+          php a2349/release-ops/qa_a23_52_empty_table_review.php "$W" | tee "$W/empty-review-results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-52-EMPTY-TABLE-REVIEW-EVIDENCE
+          path: |
+            ${{ runner.temp }}/cp148-qa/*-results.txt
+            ${{ runner.temp }}/cp148-qa/receipts/*
+          if-no-files-found: warn
+          retention-days: 30
