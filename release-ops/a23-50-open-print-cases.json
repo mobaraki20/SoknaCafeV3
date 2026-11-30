@@ -1,14 +1,14 @@
 {
   "format": "sokna-open-case-register-v1",
-  "checkpoint": "A23-50",
+  "checkpoint": "A23-51",
   "cases": [
     {
       "id": "PRINT-HALL-CUSTOMER-MANUAL-01",
-      "status": "OPEN_STATIC_CONTRACT_DEFECT_IDENTIFIED_RUNTIME_REPRO_PENDING",
+      "status": "TARGETED_QA_PASS_EXACT_PACKAGE_RUNTIME_PENDING_FIELD_PENDING",
       "reported_at": "2026-11-30",
       "symptom_fa": "در حساب میز، کلیک روی آیکن پرینتر و انتخاب فیش مشتری باعث چاپ نمی‌شود؛ هنگام تسویه با تیک چاپ مشتری، فیش چاپ می‌شود.",
       "owner": "LOCAL_WEB_PRINT_PATH_UNDER_INVESTIGATION",
-      "root_cause": "UNPROVEN",
+      "root_cause": "Missing Local finance API dispatch reproduced with authenticated Chromium and MariaDB; actual installed host not independently instrumented",
       "separate_from": "PRINT-HEARTBEAT-TIMESTAMP",
       "acceptance": [
         "real authenticated hall account printer icon -> customer receipt action creates exactly one correctly routed print job",
@@ -39,14 +39,17 @@
         },
         "field_cause": "UNPROVEN_WITHOUT_AUTHENTICATED_FIELD_OR_EQUIVALENT_RUNTIME_REPRO",
         "fix_in_231go": false
-      }
+      },
+      "fixed_in": "A23-51 / Local 231gp QA",
+      "evidence": "release-ops/a23-51-manual-receipt-evidence.json",
+      "comparison_run": 46479663261
     },
     {
       "id": "PRINT-HEARTBEAT-TIMESTAMP",
-      "status": "EXACT_231GO_PACKAGE_TARGETED_QA_PASS_FIELD_PENDING",
+      "status": "EXACT_231GP_HEARTBEAT_QA_PASS_FIELD_PENDING",
       "evidence_run": 46467136113,
       "field_cause": "NOT_PROVEN_SOLE_CAUSE",
-      "exact_package_runtime_run": 46474240556
+      "exact_package_runtime_run": 46480363152
     }
   ]
 }
