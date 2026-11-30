@@ -12,7 +12,7 @@ $setup=new \Sokna\Local\Setup\BrowserSetupService(dirname($root),$root);
 $status=$setup->installNew(['data_dir'=>dirname($root).'/data','db'=>['host'=>'127.0.0.1','port'=>'3306','name'=>'sokna_print_qa','user'=>'root','pass'=>getenv('QA_DB_PASSWORD')],'admin_user'=>'qa-print','admin_password'=>'synthetic-qa-admin-only','cafe_name'=>'QA print','table_count'=>2]);
 ck($status['success']??false,'real clean setup');
 $cfg=require dirname($root).'/config.php';$core=sokna_local_bootstrap($cfg);$pdo=$core->database();
-ck($core->migrations()->pendingVersions()===[],'complete actual schema');
+$applied=$pdo->query('SELECT version FROM schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);$catalog=array_keys($core->migrations()->catalog());ck(count($catalog)===93&&$applied===$catalog,'93 actual migrations, exact ledger');
 $pdo->exec("SET SESSION sql_mode='STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'");
 $token=bin2hex(random_bytes(32));$pdo->prepare("INSERT INTO print_agents(name,token_hash,token_hint) VALUES('Synthetic agent',?,?)")->execute([hash('sha256',$token),substr($token,-8)]);
 $id=(int)$pdo->lastInsertId();$pdo->prepare("UPDATE print_destinations SET agent_id=?,windows_queue_name='Synthetic queue',active=1")->execute([$id]);
