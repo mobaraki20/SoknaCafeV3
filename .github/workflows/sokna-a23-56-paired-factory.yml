@@ -1,0 +1,77 @@
+name: A23-56 paired exact QA factory - CSS-only source delta
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-56-paired-factory.yml','release-ops/qa_a23_56_paired_producer.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: local
+            predecessor_run: 46483225423
+            predecessor_artifact: SOKNA-A23-52-LOCAL-FACTORY-QA-NOT-INSTALL
+            artifact: SOKNA-A23-56-LOCAL-FACTORY-QA-NOT-INSTALL
+          - component: public
+            predecessor_run: 46510483642
+            predecessor_artifact: SOKNA-A23-55-PUBLIC-FACTORY-QA-NOT-INSTALL
+            artifact: SOKNA-A23-56-PUBLIC-FACTORY-QA-NOT-INSTALL
+    env:
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46537069819
+          name: SOKNA-A23-56-CUMULATIVE-SOURCE-QA-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/source
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ matrix.predecessor_run }}
+          name: ${{ matrix.predecessor_artifact }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior
+      - run: |
+          set -euo pipefail
+          python release-ops/qa_a23_56_paired_producer.py "${{ matrix.component }}" "$RUNNER_TEMP/source" "$RUNNER_TEMP/prior" "$RUNNER_TEMP/output"
+          python -m unittest discover -s release-ops/tests -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ runner.temp }}/output/*
+          if-no-files-found: error
+          retention-days: 30
+  central-local:
+    needs: [build]
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-A23-56-LOCAL-FACTORY-QA-NOT-INSTALL
+    permissions:
+      contents: read
+      actions: read
+  central-public:
+    needs: [build]
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-A23-56-PUBLIC-FACTORY-QA-NOT-INSTALL
+    permissions:
+      contents: read
+      actions: read
