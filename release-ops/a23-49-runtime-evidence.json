@@ -107,11 +107,25 @@
       "run": 46456346479,
       "status": "HARNESS_FAIL",
       "scope": "Prior receipts and authenticated hall passed; disposable final outer built SHA256 5fffdb052ff7a47a7d8b858d3136e4b6a9727f0e394232f2b454dd33bbf5ef33. Filename mismatch prevented native execution; not a product failure or accepted gate."
+    },
+    {
+      "run": 46456746417,
+      "status": "PASS",
+      "scope": "Exact private final Local outer on 3 upgrade origins and 2 interruption recovery scenarios; independent identical-byte reconstruction; no operator delivery or production/field acceptance",
+      "outer_sha256": "5fffdb052ff7a47a7d8b858d3136e4b6a9727f0e394232f2b454dd33bbf5ef33",
+      "artifacts": [
+        15397571183,
+        15397375682,
+        15397103782,
+        15396773954,
+        15396649568,
+        15396047784
+      ]
     }
   ],
   "open": [
     "Local admin explanatory copy contradicts hall payable behavior; separate product/UI issue",
-    "Local final exact disposable lab outer gate corrected run 46456746417 started; operator delivery and actual field acceptance remain separate",
+    "Local final lab gate PASS; operator delivery outer and field preflight/acceptance remain separate",
     "Public field preflight and independent backup/restore proof",
     "Official Windows Services and prerequisites qualification independent; Recovery Console fresh installation blocker",
     "Original A23-23 parent archive not byte-verified",
@@ -135,10 +149,13 @@
   "final_lab_gate": {
     "run": 46456746417,
     "commit": "db10ea2e2d0739bcddbbecb368f38afb58c68fe0",
-    "status": "STARTED_RESULT_PENDING",
+    "status": "PASS_EXACT_LOCAL_FINAL_LAB_OUTER",
     "previous_run": 46456346479,
     "expected_outer_sha256": "5fffdb052ff7a47a7d8b858d3136e4b6a9727f0e394232f2b454dd33bbf5ef33",
     "installable_archive_uploaded": false,
-    "delivery_authorized": false
+    "delivery_authorized": false,
+    "cases": 5,
+    "independent_reconstruction": true,
+    "receipt_artifact": 15396649568
   }
 }
