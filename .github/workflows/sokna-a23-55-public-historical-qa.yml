@@ -1,0 +1,154 @@
+name: A23-55 exact 35jg Public historical three origins and two routes
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-55-public-historical-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public-upgrade:
+    strategy:
+      fail-fast: false
+      matrix:
+        origin: [35ip, 35iy, 35jb]
+        route: [routine, emergency]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      QA_ORIGIN: ${{ matrix.origin }}
+      QA_ROUTE: ${{ matrix.route }}
+      SOKNA_CI_DB_PASS: synthetic-cp116-ci-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ae53ee62504a84b07f8d4ea0b215db0608e34e9d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: a2337-qa
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46433584875
+          name: SOKNA-A23-49-EXACT-RECONSTRUCTED-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46510483642
+          name: SOKNA-A23-55-PUBLIC-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        if: ${{ matrix.origin != '35ip' }}
+        with:
+          run-id: 45774034628
+          name: SOKNA-CP110-EXACT-35IP-COMPONENT-UPDATE-QA
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46063873053
+          name: SOKNA-PUBLIC-35JB-CONTROLLED-OPERATOR-DELIVERY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior35jb
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, zip, mbstring, sodium
+      - name: Exact archived 35ip and previously qualified owner repair
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error -H "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/${{ github.repository }}/actions/artifacts/14907451327/zip" -o "$RUNNER_TEMP/origin.zip"
+          echo '3536c7dcc88cfa2501aa88662214f1f1b6e8934f22e00b714756de7657bd5754  '"$RUNNER_TEMP/origin.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/cc37b-receipts"
+          python3 - <<'PYCODE'
+          import os,pathlib,zipfile,hashlib,json,base64,io
+          P=pathlib.Path; t=P(os.environ['RUNNER_TEMP']);H=lambda b:hashlib.sha256(b).hexdigest();J=lambda x:(json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n').encode();tree=lambda d:H(''.join(n+'\0'+H(v)+'\n' for n,v in sorted(d.items())).encode())
+          with zipfile.ZipFile(t/'origin.zip') as z:raw=z.read('SOKNA-PUBLIC-35IP-CLEAN-WEB.zip')
+          assert H(raw)=='1206dd043d87f8e832b9d3660924c1f288bc8565a6854bd09144c9c80956c040'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              assert z.testzip() is None;old={n:z.read(n) for n in z.namelist() if not n.endswith('/')};z.extractall(t/'old-web')
+          stable={n:v for n,v in old.items() if n=='emergency.php' or n.startswith('src/Emergency/')};managed={n:v for n,v in old.items() if n not in stable};before=tree(managed);assert before=='621b6ebee48ef7876fdd8b0ad8e041628c96e407b1f8a47dc5528307843f603a'
+          clean=t/'prior35jb/SOKNA-PUBLIC-35JB-CONTROLLED-CLEAN.zip';assert H(clean.read_bytes())=='09fd9b7f7b968fa8721a5944c82970f702180c82b77e2b66c37104c87d1b725f'
+          paths=['recovery.php','src/Recovery/StableRecoveryService.php','src/Emergency/PublicUpdateService.php']
+          with zipfile.ZipFile(clean) as z:new={n:z.read(n) for n in paths}
+          after=tree(managed|{n:new[n] for n in paths[:2]});assert after=='0adebb8a0888017289f843be9c9e109bb6710fca114e31fde74da027edd1f584'
+          pins={n:H(b) for n,b in stable.items()};ledger=[P(n).stem for n in sorted(managed) if n.startswith('database/migrations/') and n.endswith('.sql')];assert len(ledger)==11
+          plan={'version':old['VERSION.txt'].decode().strip(),'before':before,'after':after,'stable_before':pins,'stable_after':pins|{paths[2]:H(new[paths[2]])},'patch':{n:{'old':H(old[n]),'new':H(new[n]),'b64':base64.b64encode(new[n]).decode()} for n in paths},'ledger':ledger}
+          helper=P('qa/checkpoint107/repair-template.php').read_text().replace('__PLAN_BASE64__',base64.b64encode(J(plan)).decode()).encode();assert H(helper)=='5f605bb5bfa0c5506d75b7ccc259049ee3df8170217d1d9631f877a6733fba75'
+          (t/'repair37b.php').write_bytes(helper)
+          print('PASS exact prior repair helper reproduced, no new helper or engine modification')
+          PYCODE
+          mysql --protocol=TCP -h127.0.0.1 -uroot -p"$QA_DB_PASSWORD" -e 'CREATE DATABASE sokna_ci_cp107 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+          sed 's/5f5010dadaaae7cede43b20ca1e4fc8618362d66f9d31ca288ab96361779b88d/5f605bb5bfa0c5506d75b7ccc259049ee3df8170217d1d9631f877a6733fba75/g' qa/checkpoint107/db-component-test.php > "$RUNNER_TEMP/repair-test.php"
+          php "$RUNNER_TEMP/repair-test.php" "$RUNNER_TEMP/old-web" "$RUNNER_TEMP/repair37b.php" | tee "$RUNNER_TEMP/cc37b-receipts/repair.txt"
+          # A real previous activation produces the ledger for the 35iy case.
+          if [[ '${{ matrix.origin }}' != '35ip' ]]; then
+            cat > "$RUNNER_TEMP/prior47.php" <<'PHP'
+          <?php
+          declare(strict_types=1);
+          use Sokna\PublicEdge\Update\RoutinePublicUpdateService as Routine;
+          use Sokna\PublicEdge\Core\Migrations;
+          use Sokna\PublicEdge\Health\PublicHealthService;
+          if(getenv('GITHUB_ACTIONS')!=='true'||getenv('QA_DB_PASSWORD')!=='synthetic-cp116-ci-only')exit(2);
+          [$s,$phase,$web,$pkg]=$argv;
+          foreach(['src/Shared/IranTime.php','src/Emergency/PublicUpdateException.php','src/Update/RoutinePublicUpdateService.php','src/Core/Migrations.php','src/Core/SafeErrors.php','src/Health/PublicHealthService.php'] as $n)require $web.'/'.$n;
+          $db=new PDO('mysql:host=127.0.0.1;port=3306;dbname=sokna_ci_cp107;charset=utf8mb4','root',getenv('QA_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+          $storage=$web.'/storage';$m=new Migrations($db,$web.'/database/migrations');$h=new PublicHealthService($db,$web,$storage);$r=new Routine($web,$storage,$web.'/resources/update-trust-v1.json',fn()=>$h->status()['status']===200,fn()=>$m->migrate(),null,fn()=>$m->pendingVersions());
+          $z=new ZipArchive();if($z->open($pkg)!==true)exit(2);$manifest=json_decode($z->getFromName('manifest.json'),true,512,JSON_THROW_ON_ERROR);$z->close();if(($manifest['target_managed_tree_sha256']??'')!=='c71ab6c235f72afdb9762cc5460a63731770c17086dafa290a21398037fabbe6')exit(2);
+          if($phase==='stage'){
+           $r->stageUploadedDeltaZip($pkg,'qa47-prior',true);$r->activateStaged('qa47-prior');
+          }elseif($phase==='commit'){
+           $r->commitActivation('qa47-prior',fn($v)=>$h->status()['body']);
+           $snap=$r->snapshot();if($snap['managed_tree_matches_expected']!==true||$r->managedTreeDigest()!==$manifest['target_managed_tree_sha256']||count($m->verifiedAppliedVersions())!==12)exit(3);
+           echo "PASS previous genuine 35iy activation and authoritative ledger\n";
+          }else exit(2);
+          PHP
+            for phase in stage commit; do
+              php "$RUNNER_TEMP/prior47.php" "$phase" "$RUNNER_TEMP/old-web" "$RUNNER_TEMP/prior/SOKNA-PUBLIC-35IY-35IP-CAFE-QA.zip"
+            done | tee "$RUNNER_TEMP/cc37b-receipts/prior-35iy.txt"
+          fi
+          if [[ '${{ matrix.origin }}' == '35jb' ]]; then
+            echo '936f665e4641b3ccaef1c78ff37caa2c395cdb3c3723328999b40105f5cdabb8  '"$RUNNER_TEMP/prior35jb/SOKNA-PUBLIC-35JB-CONTROLLED-UPDATE.zip" | sha256sum -c -
+            sed 's/c71ab6c235f72afdb9762cc5460a63731770c17086dafa290a21398037fabbe6/e4eca22d180b57ad700ea24361a20f439b5372a8ae15f2e077eb7f0e8026339e/g' "$RUNNER_TEMP/prior47.php" > "$RUNNER_TEMP/priorjb.php"
+            for phase in stage commit; do php "$RUNNER_TEMP/priorjb.php" "$phase" "$RUNNER_TEMP/old-web" "$RUNNER_TEMP/prior35jb/SOKNA-PUBLIC-35JB-CONTROLLED-UPDATE.zip"; done
+          fi
+      - name: Exact candidate and independent restored historical backup
+        env:
+          QA_CONTAINER: ${{ job.services.mariadb.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          L="$RUNNER_TEMP"
+          helper=a2337-qa/release-ops/a2355-owner/historical-public-route.php
+          php "$helper" before | tee "$L/cc37b-receipts/before-log.txt"
+          umask 077
+          docker exec "$QA_CONTAINER" mariadb-dump --user=root --password="$QA_DB_PASSWORD" --single-transaction --skip-comments --hex-blob sokna_ci_cp107 > "$L/before.sql"
+          test -s "$L/before.sql"
+          docker exec "$QA_CONTAINER" mariadb --user=root --password="$QA_DB_PASSWORD" -e 'CREATE DATABASE sokna_cp107_backup CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
+          docker exec -i "$QA_CONTAINER" mariadb --user=root --password="$QA_DB_PASSWORD" sokna_cp107_backup < "$L/before.sql"
+          sha256sum "$L/before.sql" > "$L/cc37b-receipts/backup-sha.txt"
+          php "$helper" stage | tee "$L/cc37b-receipts/stage-log.txt"
+          php "$helper" owner | tee "$L/cc37b-receipts/owner-log.txt"
+          php "$helper" commit | tee "$L/cc37b-receipts/commit-log.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-55-HISTORICAL-PUBLIC-${{ matrix.origin }}-${{ matrix.route }}-EVIDENCE
+          path: ${{ runner.temp }}/cc37b-receipts/*
+          retention-days: 30
