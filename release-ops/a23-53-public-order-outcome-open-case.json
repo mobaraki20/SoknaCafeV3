@@ -4,7 +4,7 @@
   "reported_at": "2026-11-30",
   "checkpoint": "A23-52",
   "symptom_fa": "در رابط سفارش موبایل پیام نتیجه ثبت سفارش قبلی این میز هنوز مشخص نیست؛ درخواست دیگری ارسال نمی‌شود. دکمه بررسی نتیجه موجود است.",
-  "status": "TWO_FILE_QA_CANDIDATE_VM_PASS_BROWSER_AND_BACKEND_PENDING",
+  "status": "QA_CLIENT_FIX_PASS_BROWSER_FIXTURE_REAL_BACKEND_PENDING",
   "field": {
     "reported_public_baseline": "35jb",
     "support_generated_at": "2026-11-30T16:13:27.588Z",
@@ -91,10 +91,27 @@
     "vm_cases": 20,
     "vm_scope": "actual transport JavaScript; synthetic storage and mocked network",
     "browser_local_blocker": "Chromium navigation blocked by administrator; no local browser acceptance",
-    "browser_fixture_pending": true,
+    "browser_fixture_pending": false,
     "actual_backend_pending": true,
     "unknown_authoritative_resolution_pending": true,
     "operator_authorized": false,
-    "production_authorized": false
+    "production_authorized": false,
+    "independent_source_vm_run": 46491474460,
+    "source_artifact": 15413130891,
+    "browser_artifact": 15411228156,
+    "browser_cases": 5,
+    "browser_scope": "Real Chromium with mocked HTTP responses; not real backend integration",
+    "browser_result": "PASS",
+    "recovery_post_count_in_browser": 0,
+    "prior_browser_harness_failures": [
+      {
+        "run": 46491013409,
+        "reason": "async receipt wait predicate accessed undefined before receipt arrival"
+      },
+      {
+        "run": 46491202099,
+        "reason": "Python quoting of updated predicate"
+      }
+    ]
   }
 }
