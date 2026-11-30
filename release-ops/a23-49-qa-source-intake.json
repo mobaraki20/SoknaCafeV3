@@ -1,0 +1,78 @@
+{
+  "format": "sokna-qa-combined-source-intake-v1",
+  "checkpoint": "A23-49",
+  "snapshot_date": "2026-11-28",
+  "source": {
+    "archive": "SOKNA-A23-49-CUMULATIVE-SOURCE-QA-ONLY.zip",
+    "sha256": "51a3251d8bdc715f1806e36da7cf6ccc1c66a82f40d14dd29f07c1a25a122b2b",
+    "product_files": 886,
+    "local_files": 627,
+    "public_files": 259,
+    "local_migrations": 93,
+    "public_migrations": 13
+  },
+  "parent": {
+    "declared_sha256": "a632310a446fb1036c72896a6f9816a250be35a378771cf2070b84378abc6810",
+    "exact_archive_verified": false
+  },
+  "patch": {
+    "file": "A23-49-HALL-PAYABLE-RIAL.patch",
+    "sha256": "8518a72072acf6bf754b86aaa6e57bb574331ce4208456a23416b7d6bec833ab",
+    "reverse_and_forward_verified": true,
+    "paths": {
+      "local/public/assets/staff-app/hall-workspace.js": {
+        "before": "e3b0b72232ee535b28fcb04fa01444513f5884a123ce1bbe2867b2d7691b68aa",
+        "after": "a0bb27c8218b66164679a22023b494428c9436ae7b40a42b44654a5f26cd5e45"
+      },
+      "public/assets/staff-app/hall-workspace.js": {
+        "before": "c43f7eb4a44b8c9d82a51e6bdb4eec7f4230626d71fa593c4ca7aefc3a70e19d",
+        "after": "318d4c2874980d871766cb5d9199bd021b761db15d39ca14ff085217d0bdb330"
+      }
+    }
+  },
+  "metadata_correction": {
+    "status": "PARTIAL_PARENT_ARCHIVE_NOT_AVAILABLE",
+    "supersedes_for_a23_49_parent_delta": {
+      "local/public/assets/staff-app/hall-workspace.js": {
+        "before": "e3b0b72232ee535b28fcb04fa01444513f5884a123ce1bbe2867b2d7691b68aa",
+        "after": "a0bb27c8218b66164679a22023b494428c9436ae7b40a42b44654a5f26cd5e45"
+      },
+      "public/assets/staff-app/hall-workspace.js": {
+        "before": "c43f7eb4a44b8c9d82a51e6bdb4eec7f4230626d71fa593c4ca7aefc3a70e19d",
+        "after": "318d4c2874980d871766cb5d9199bd021b761db15d39ca14ff085217d0bdb330"
+      }
+    },
+    "historical_full_and_incremental_patch_fields_not_current": true,
+    "original_archive_unchanged": true
+  },
+  "factory_bundle": {
+    "archive": "SOKNA-A23-49-FACTORY-CANDIDATES-QA-NOT-INSTALL.zip",
+    "sha256": "de9da29dd59a9af3d9c0acc9c0914830668aeaa15dc8bc52cf36a6f6230f69b6"
+  },
+  "packages": {
+    "LOCAL-231GN-CLEAN-WEB-QA-NOT-INSTALL.zip": {
+      "bytes": 9500313,
+      "sha256": "a41295cff4d9d65a80447dd3dff0a59c140cf468c99af694264e4d66efa55055"
+    },
+    "LOCAL-231GN-UPDATE-QA-NOT-INSTALL.zip": {
+      "bytes": 9449066,
+      "sha256": "3858583ff2502a420acfd77e530564081df0aac109184d1023074a187fb38ceb"
+    },
+    "PUBLIC-35JE-CLEAN-QA-NOT-INSTALL.zip": {
+      "bytes": 1439922,
+      "sha256": "bddbc91a55a9f18f84279d2ca87fe557d27cbf2abc6dacf23c074f162ecefa1f"
+    },
+    "PUBLIC-35JE-PROTECTED-OWNER-QA-NOT-INSTALL.zip": {
+      "bytes": 4020,
+      "sha256": "81b219c331530a839ef39ff9aa5c7bc83083bb55ee44cabc029af03fdfbcfb7a"
+    },
+    "PUBLIC-35JE-UPDATE-QA-NOT-INSTALL.zip": {
+      "bytes": 1431897,
+      "sha256": "6238037c3800d2e663793624589349c7fd49d6f5ff37d790e3159d5328e274c0"
+    }
+  },
+  "source_authority": "QA_WORKING_SOURCE_ONLY",
+  "factory_accepted": false,
+  "delivery_authorized": false,
+  "production_authorized": false
+}

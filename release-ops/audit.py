@@ -12,6 +12,8 @@ import stat
 import sys
 import zipfile
 
+from local_web_tree import check_local_web_tree
+
 MAX_FILES = 10000
 MAX_TOTAL = 3 * 1024**3
 MAX_ONE = 512 * 1024**2
@@ -426,6 +428,8 @@ def audit(path: pathlib.Path, expected_kind="auto", expected_sha=None, baseline_
                 else:
                     issue(result, "UNSUPPORTED_RELEASE_FORMAT_OR_COMPONENT")
                     m, payload, keys = {}, {}, []
+            elif expected_kind == "local-clean":
+                m, payload, keys = check_local_web_tree(z, files, result)
             elif expected_kind == "public-clean" and "VERSION.txt" in files:
                 m, payload, keys = check_public_root_clean(z, files, result)
             else:
@@ -465,7 +469,7 @@ def audit(path: pathlib.Path, expected_kind="auto", expected_sha=None, baseline_
         else:
             gap(result, "CANONICAL_SOURCE_BYTE_EQUIVALENCE_NOT_PROVEN")
         if paired:
-            other_kind = "public-clean" if result["kind"] == "public-update" else "auto"
+            other_kind = {"public-update": "public-clean", "local-update": "local-clean"}.get(result["kind"], "auto")
             other = audit(paired, expected_kind=other_kind, source_dir=None)
             if other["static"] == "FAIL":
                 issue(result, "PAIRED_PACKAGE_INVALID")
