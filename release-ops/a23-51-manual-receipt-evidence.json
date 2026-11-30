@@ -24,7 +24,7 @@
   },
   "case": {
     "id": "PRINT-HALL-CUSTOMER-MANUAL-01",
-    "status": "TARGETED_QA_PASS_FIELD_PENDING",
+    "status": "EXACT_231GP_TARGETED_QA_PASS_FIELD_PENDING",
     "root_cause": "Missing account_preview_print dispatch in Local finance API",
     "prior_case": "release-ops/a23-50-open-print-cases.json",
     "field_physical_print": "NOT_RUN",
@@ -81,6 +81,18 @@
   "exact_package_runtime": {
     "run": 46480363152,
     "commit": "15be9c87e5f7ebcf99b08a8287efb63c073b3291",
-    "status": "STARTED_RESULT_PENDING"
+    "status": "PASS_BOTH_TARGETED_PRINT_FIXES_ON_EXACT_231GP",
+    "manual_artifact": 15407481347,
+    "heartbeat_artifact": 15407421377,
+    "manual_ui_widths": [
+      390,
+      1280
+    ],
+    "manual_claimed_jobs": 2,
+    "settlement_claimed_jobs": 1,
+    "heartbeat_valid_cases": 10,
+    "heartbeat_invalid_cases": 5,
+    "physical_print": false,
+    "full_native_qualification": false
   }
 }
