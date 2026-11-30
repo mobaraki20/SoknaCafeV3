@@ -14,9 +14,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {version: '0.3.18', ref: '586fdf2abeab4d11283f2c65d9130f31f7830ea0'}
-          - {version: '0.3.22', ref: 'de29413c8af53be8fbb95471047e907a32e5b458'}
-          - {version: '0.3.27', ref: 'd4bf92845de03dbf781510deb34d313fe7b09724'}
+          - {version: '0.3.22', ref: '8252ea8ef9328b9b5b695963bfbb420d66e09746'}
+          - {version: '0.3.26', ref: 'b20479ff1777c40817e31d99397647af0bff47e1'}
     steps:
       - uses: actions/checkout@v4
         with:
