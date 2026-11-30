@@ -44,7 +44,8 @@ try{
     elseif($r['state']==='committed'&&$traceMatches&&($value['success']??null)===true&&($value['atomic']??null)===true&&(int)($value['order_id']??0)>0&&(int)($value['draft_id']??0)>0){
      $order=one($p,'SELECT id,client_token,table_id,session_id,created_by_user_id,business_order_number,status FROM orders WHERE id=?',[(int)$value['order_id']]);
      $draft=one($p,'SELECT id,table_id,state,version,finalized_by_user_id,final_order_id FROM table_drafts WHERE id=?',[(int)$value['draft_id']]);
-     $expectedToken='draft-'.(int)$value['draft_id'].'-'.substr(hash('sha256','sokna-table-draft:'.(int)$value['draft_id']),0,32);
+     // StaffQuickOrderService::requestToken prefixes the deterministic draft token.
+     $expectedToken='staff-draft-'.(int)$value['draft_id'].'-'.substr(hash('sha256','sokna-table-draft:'.(int)$value['draft_id']),0,32);
      if($order!==null&&$draft!==null&&$draft['state']==='finalized'&&(int)$draft['final_order_id']===(int)$order['id']&&(int)$draft['table_id']===(int)$table&&(int)$draft['finalized_by_user_id']===(int)$am[1]&&(int)$order['created_by_user_id']===(int)$am[1]&&(int)$draft['version']===(int)($value['draft_version']??0)&&hash_equals($expectedToken,(string)$order['client_token'])&&(int)$order['business_order_number']===(int)($value['order_number']??0)){
       $out['status']='CANONICAL_COMMIT_VERIFIED';$out['proof']='exact_atomic_receipt_and_draft_order_link';$out['original_table_verified']=true;
       $out['order']=['id'=>(int)$order['id'],'number'=>(int)$order['business_order_number'],'current_table_id'=>(int)$order['table_id'],'status'=>safeCode($order['status'])];
