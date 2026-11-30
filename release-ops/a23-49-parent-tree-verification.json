@@ -1,0 +1,28 @@
+{
+  "status": "PASS_EXACT_PARENT_PRODUCT_TREE_NOT_PARENT_ARCHIVE",
+  "source_archive_sha256": "51a3251d8bdc715f1806e36da7cf6ccc1c66a82f40d14dd29f07c1a25a122b2b",
+  "patch_sha256": "8518a72072acf6bf754b86aaa6e57bb574331ce4208456a23416b7d6bec833ab",
+  "parent_archive_expected_sha256": "a632310a446fb1036c72896a6f9816a250be35a378771cf2070b84378abc6810",
+  "parent_archive_exact_verified": false,
+  "parent_tree_reference": "b5708a9734b4b33bc628bb570c53fa60987e120e:qa/a23-29/build-frozen-qa.py",
+  "parent_product_trees": {
+    "local": "041e6fd09737497495e3d7961ade1b5933cd62b2330687585bb3dc565e11e3d0",
+    "public": "8286ca76a9d6e22fe5cd983c1f7ce307eab1848e2eecc4d9f2d3cc07d2c337e2"
+  },
+  "parent_file_count": 886,
+  "unchanged_files": 884,
+  "delta": {
+    "local/public/assets/staff-app/hall-workspace.js": {
+      "before": "e3b0b72232ee535b28fcb04fa01444513f5884a123ce1bbe2867b2d7691b68aa",
+      "after": "a0bb27c8218b66164679a22023b494428c9436ae7b40a42b44654a5f26cd5e45"
+    },
+    "public/assets/staff-app/hall-workspace.js": {
+      "before": "c43f7eb4a44b8c9d82a51e6bdb4eec7f4230626d71fa593c4ca7aefc3a70e19d",
+      "after": "318d4c2874980d871766cb5d9199bd021b761db15d39ca14ff085217d0bdb330"
+    }
+  },
+  "forward_replay_all_product_bytes_equal": true,
+  "original_source_unchanged": true,
+  "production_authorized": false,
+  "delivery_authorized": false
+}
