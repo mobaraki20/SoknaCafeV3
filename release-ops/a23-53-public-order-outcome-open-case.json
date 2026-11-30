@@ -4,7 +4,7 @@
   "reported_at": "2026-11-30",
   "checkpoint": "A23-52",
   "symptom_fa": "در رابط سفارش موبایل پیام نتیجه ثبت سفارش قبلی این میز هنوز مشخص نیست؛ درخواست دیگری ارسال نمی‌شود. دکمه بررسی نتیجه موجود است.",
-  "status": "QA_CLIENT_FIX_PASS_BROWSER_FIXTURE_REAL_BACKEND_PENDING",
+  "status": "A23_54_EXACT_PUBLIC_RUNTIME_AND_FACTORY_PASS_FIELD_AND_RELEASE_PENDING",
   "field": {
     "reported_public_baseline": "35jb",
     "support_generated_at": "2026-11-30T16:13:27.588Z",
@@ -17,7 +17,8 @@
     },
     "prior_failure_is_current_incident": false,
     "current_request_id_known": false,
-    "current_authoritative_receipt_verified": false
+    "current_authoritative_receipt_verified": false,
+    "actual_incident_proven": false
   },
   "source": {
     "checkpoint": "A23-52",
@@ -65,7 +66,7 @@
     "retain Local business authority and do not rewrite or bypass independent Emergency/Windows"
   ],
   "product_changed": true,
-  "public_release_candidate_changed": false,
+  "public_release_candidate_changed": true,
   "local_231gq_qa_status_unchanged": true,
   "field_data_committed": false,
   "production_authorized": false,
@@ -92,7 +93,7 @@
     "vm_scope": "actual transport JavaScript; synthetic storage and mocked network",
     "browser_local_blocker": "Chromium navigation blocked by administrator; no local browser acceptance",
     "browser_fixture_pending": false,
-    "actual_backend_pending": true,
+    "actual_backend_pending": false,
     "unknown_authoritative_resolution_pending": true,
     "operator_authorized": false,
     "production_authorized": false,
@@ -113,5 +114,75 @@
         "reason": "Python quoting of updated predicate"
       }
     ]
+  },
+  "real_backend": {
+    "run": 46493111613,
+    "artifact": 15412357637,
+    "local": "231gq exact",
+    "public": "A23-53 source",
+    "database": "MariaDB 11.4 real",
+    "browser": "Chromium actual PHP HTTP endpoints; controlled fault and loopback TLS boundary adapter, not physical TLS",
+    "tables": 8,
+    "expected_and_observed_orders": 3,
+    "recovery_post_count": 0,
+    "defect": "Worker expired never-claimed queued request without reason; safe client remained fenced"
+  },
+  "a23_54": {
+    "source_sha256": "5dd121c72b9a4efcabc4235d6dd752eab34f6780299fcf5b914ee1690d34bc4c",
+    "patch_sha256": "7f48c1a0a7d854958d0322cd696670b0ed78d37038868ed62c1cceb10bfaf546",
+    "source_files": 886,
+    "cumulative_paths_verified": 37,
+    "local_files_unchanged": 627,
+    "public_migrations": 13,
+    "protected_emergency_pins_unchanged": 6,
+    "change": {
+      "path": "public/src/Realtime/RealtimeService.php",
+      "before": "44c1ed7acadd9859e74c10e297d4073a1bd7571e85eba7d95cc3649199ef46d7",
+      "after": "5039e559a61d98f07a3b5dfaf7d666bbbf427de433b62c1e3ad2a680216d13f4"
+    },
+    "factory": {
+      "run": 46493998225,
+      "artifact": 15413751070,
+      "source_artifact": 15413870676,
+      "final_receipt": 15412684977,
+      "shared_receipt": 15412448890,
+      "regression": "97/97",
+      "version": "3.0.0-g3.6-workspace.35jf-a23-54-qa-20261130",
+      "clean_sha256": "a1f77625c6cc65a6b54c8b793242e57551c232db8219a2f1ba0d542d987b2ada",
+      "update_sha256": "af2d0a9148725811b6619b25aa839bd0c1096095f773958a3e3b201b434c5cf6",
+      "managed_tree_sha256": "26b8b4842573ee5d86453fc95c0fa3dcada9b67b57feca0c97bde12aa18d51ec",
+      "production_authorized": false
+    },
+    "exact_runtime": {
+      "run": 46494343297,
+      "artifact": 15414220887,
+      "status": "PASS",
+      "tables": 10,
+      "expected_and_observed_orders": 3,
+      "recovery_post_count": 0,
+      "worker_reason": "command_expired_before_claim",
+      "legacy_never_claimed_normalized_read_only": true,
+      "mixed_legacy_route_fenced": true,
+      "claimed_unknown_fenced": true,
+      "other_actor_receipt_denied_both_routes": true,
+      "actual_tls_qualification": false
+    },
+    "upgrade": {
+      "run": 46495191203,
+      "origin": "35jb",
+      "routes": [
+        "routine",
+        "emergency"
+      ],
+      "status": "STARTED_RESULT_PENDING",
+      "scope": "cold isolated synthetic QA; not independent production owner executor"
+    }
+  },
+  "authorized_review": {
+    "existing_authenticated_receipt_lookup_tested": true,
+    "other_actor_denied": true,
+    "force_clear_implemented": false,
+    "unknown_authoritative_resolution_pending": true,
+    "rule": "A genuinely ambiguous request requires authoritative Local disposition and transactional fence before release; elapsed time, Public absence or expiry, operator guess and clearing storage are not proof."
   }
 }
