@@ -104,9 +104,12 @@ def main(root,out):
     m["qa_notes"]={"scope":"CONTROLLED_CAFE_OPERATOR_ONLY_FIELD_ACCEPTANCE_PENDING","cafe_production_approved":False,"field_install_verified":False,"operator_install_allowed":False,"qualification_scope":"Historical identical Maintenance Core only; disposable exact positive native qualification, no delivery authorized","maintenance_core_ref":CORE,"source_sha256":LOCAL_SOURCE,"historical_qualification_run":46122947853,"candidate_gate":"PRIVATE_DISPOSABLE_EXACT_NATIVE_TEST_ONLY"}
     local_private=pack({"artifacts/local/web.zip":lc,"release-set.json":J(m)},(2026,11,28,0,0,0))
     assert read(local_private)["artifacts/local/web.zip"]==lc
-    native=json.loads((root/"native/a2352-native-receipt.json").read_text(encoding="utf-8-sig"))
+    native=json.loads((root/"native/delivery/a2352-native-receipt.json").read_text(encoding="utf-8-sig"))
     assert native["status"]=="PENDING_EXACT_FINAL_GATE" and native["delivery_authorized"] is False and native["private_disposable_input"] is True
     assert native["source_frozen_sha256"]==H(lu) and native["local"]["web_sha256"]==H(lc) and native["local"]["target"]==m["targets"]["local"]
+    matrix=json.loads((root/"native/matrix-receipt.json").read_text(encoding="utf-8-sig"))
+    assert matrix["status"]=="PASS" and matrix["candidate_sha256"]==native["local"]["sha256"] and matrix["origin"]=="GK"
+    assert matrix["phase"]=="COMMITTED" and matrix["independent_restore"] is True and matrix["actual_field_host"] is False
     # Public: use prior controlled-stamping technique; never transfer authorization.
     q=json.loads(pouter["manifest.json"])
     assert q["provenance"]["installation_authorized"] is False and q["provenance"]["production_host_qualified"] is False
