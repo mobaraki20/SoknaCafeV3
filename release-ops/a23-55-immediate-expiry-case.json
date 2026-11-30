@@ -1,0 +1,34 @@
+{
+  "format": "sokna-open-case-register-v1",
+  "id": "PUBLIC-STAFF-IMMEDIATE-EXPIRY-01",
+  "checkpoint": "A23-55",
+  "parent": "A23-54",
+  "status": "REPRODUCED_STALE_PAGE_CLOCK_VM_PASS_REAL_BACKEND_PENDING",
+  "field_evidence": {
+    "public_version": "35jb",
+    "support_generated": "2026-11-30T20:17:53.010Z",
+    "expired_before_claim_local_times": [
+      "22:14:40",
+      "22:24:34",
+      "23:05:19"
+    ],
+    "created_and_updated_same_second": true,
+    "request_id_clock_within_one_second_of_server": true,
+    "lan_disabled_at_snapshot": true,
+    "original_wire_created_expires_not_reported": true,
+    "cause_of_specific_incidents_unverified": true
+  },
+  "candidate": {
+    "source_sha256": "d516163f3092f8f2cca25befbf8a4e83f55eebc0def862a05311ada0bf92f5b5",
+    "patch_sha256": "85c0b623f9618c8efdb84eccf4ce23c47d61167a111f308a9edbd4c155fa008d",
+    "local_files_unchanged": 627,
+    "cumulative_paths": 37,
+    "changed_public_files": 2,
+    "vm_cases_pass": 10,
+    "vm_scope": "real transport and locale JS, mocked network and synthetic stale page clock; no backend",
+    "public_factory_pending": true
+  },
+  "legacy_unknown_resolution": "Still requires proof; no forced unlock implemented",
+  "production_authorized": false,
+  "delivery_authorized": false
+}

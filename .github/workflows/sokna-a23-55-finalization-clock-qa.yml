@@ -1,0 +1,101 @@
+name: A23-55 exact source and actual fresh finalization clock QA
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-55-finalization-clock-qa.yml', 'release-ops/qa_a23_55_freeze.py', 'release-ops/qa_a23_55_clock_real.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b5708a9734b4b33bc628bb570c53fa60987e120e
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: a2349
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46493998225
+          name: SOKNA-A23-54-SOURCE-AND-PRESERVATION-QA
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46483225423
+          name: SOKNA-A23-52-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/local-candidate
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Freeze exact new source and use previously accepted Local bytes
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa";mkdir -p "$W/receipts"
+          python a2349/release-ops/qa_a23_55_freeze.py "$RUNNER_TEMP/candidate/SOKNA-A23-54-CUMULATIVE-SOURCE-QA-ONLY.zip" "$RUNNER_TEMP/frozen" "$RUNNER_TEMP/source-proof"
+          echo '6568e1d672283c177e90da3f6a4e8bd7dd55c3caeeea2117320feb45d0c18742  '"$RUNNER_TEMP/local-candidate/LOCAL-231GQ-CLEAN-WEB-QA-NOT-INSTALL.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/local-candidate/LOCAL-231GQ-CLEAN-WEB-QA-NOT-INSTALL.zip" -d "$W/local"
+          cp -a "$RUNNER_TEMP/frozen/source/public" "$W/public"
+          php -l "$W/public/src/Http/PublicHttpKernel.php"
+          node --check "$W/public/assets/staff-app/public-hall-transport.js"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-55-SOURCE-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/source-proof/*
+          retention-days: 30
+          if-no-files-found: error
+      - name: Real isolated Local and Public schema plus order fixtures
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa";export TMPDIR="$W"
+          php qa/cp148/preflight.php
+          php qa/cp160/fixture.php "$W/local"
+          php a2349/release-ops/qa_a23_54_exact_outcome_fixture.php "$W" init
+          php qa/cp160/public-fixture.php "$W/public"
+          php a2349/release-ops/qa_a23_54_exact_outcome_fixture.php "$W" public-init
+      - name: Real authenticated browser and HTTP endpoints with controlled network loss
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa";export TMPDIR="$W" QA_WORK="$W"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18765 -t "$W/local/public" >"$W/local-http.log" 2>&1 & lp=$!
+          PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:18766 -t "$W/public" "$W/public/index.php" >"$W/public-http.log" 2>&1 & pp=$!
+          trap 'kill "$lp" "$pp" 2>/dev/null || true' EXIT
+          sleep 2
+          php qa/cp160/worker.php "$W/local" init
+          npm install --prefix "$W/pw" playwright@1.56.1 --ignore-scripts --no-audit --no-fund
+          node a2349/release-ops/qa_a23_55_clock_real.cjs | tee "$W/results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-55-REAL-FINALIZATION-CLOCK-QA
+          path: |
+            ${{ runner.temp }}/cp148-qa/receipts/a23-55-real-clock.json
+            ${{ runner.temp }}/cp148-qa/results.txt
+          if-no-files-found: warn
+          retention-days: 30
