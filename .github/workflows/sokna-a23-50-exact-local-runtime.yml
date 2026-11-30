@@ -1,0 +1,85 @@
+name: A23-50 exact 231go Local package runtime acceptance
+on:
+  push:
+    branches: [qa/a23-49-print-heartbeat-20261130]
+    paths: ['.github/workflows/sokna-a23-50-exact-local-runtime.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {origin: 231go, run: 46473917904, artifact: SOKNA-A23-50-LOCAL-FACTORY-QA-NOT-INSTALL, file: LOCAL-231GO-UPDATE-QA-NOT-INSTALL.zip, sha: 2e729470cbfcf79444c3c7559a434286aba5a413a4ef26d31565c1984c40b753, inner: bf64131c2e687ad186889e18afad3e53fa925650171402c55cd6d07b048bccc6}
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ matrix.run }}
+          name: ${{ matrix.artifact }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact
+      - name: Exact outer and inner bytes, isolated unpack
+        env:
+          INPUT_FILE: ${{ matrix.file }}
+          INPUT_SHA: ${{ matrix.sha }}
+          INNER_SHA: ${{ matrix.inner }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,io,os,pathlib,zipfile
+          t=pathlib.Path(os.environ['RUNNER_TEMP']);H=lambda b:hashlib.sha256(b).hexdigest()
+          b=(t/'exact'/os.environ['INPUT_FILE']).read_bytes();assert H(b)==os.environ['INPUT_SHA']
+          with zipfile.ZipFile(io.BytesIO(b)) as z:
+              assert z.testzip() is None
+              w=z.read('artifacts/local/web.zip')
+          assert H(w)==os.environ['INNER_SHA']
+          assert w==(t/'exact/LOCAL-231GO-CLEAN-WEB-QA-NOT-INSTALL.zip').read_bytes()
+          with zipfile.ZipFile(io.BytesIO(w)) as z:
+              assert z.testzip() is None and all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist());z.extractall(t/'print-qa/local')
+          print('PASS exact outer and inner',H(b),H(w))
+          PY
+      - name: Verify already packaged fix without any overlay or mutation
+        run: |
+          echo 'dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34  '"$RUNNER_TEMP/print-qa/local/src/Domain/Printing/PrintService.php" | sha256sum --check
+          php -l "$RUNNER_TEMP/print-qa/local/src/Domain/Printing/PrintService.php"
+      - name: Verify actual authenticated HTTP timestamp fix and no print mutation
+        run: |
+          set -euo pipefail
+          php release-ops/qa_print_heartbeat_fix_test.php "$RUNNER_TEMP/print-qa/local" | tee "$RUNNER_TEMP/print-qa/results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-50-EXACT-231GO-HEARTBEAT-RUNTIME-EVIDENCE
+          path: |
+            ${{ runner.temp }}/print-qa/receipt.json
+            ${{ runner.temp }}/print-qa/results.txt
+            ${{ runner.temp }}/print-qa/http.log
+          if-no-files-found: warn
+          retention-days: 30
