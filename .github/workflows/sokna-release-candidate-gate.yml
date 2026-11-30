@@ -39,7 +39,8 @@ jobs:
       - name: Checkout immutable reviewed factory-tools (NOT old producer branch)
         uses: actions/checkout@v4
         with:
-          ref: d01ed17f0fe12ddcdb49e990086d6afaf2c3f445
+          # Immutable reviewed static tools, including Local Clean Web Tree.
+          ref: fcebf6fd4d76228f8ad9f64a494d7f7805830810
           path: factory-tools
           persist-credentials: false
       - name: Check committed producer contract before selecting artifact

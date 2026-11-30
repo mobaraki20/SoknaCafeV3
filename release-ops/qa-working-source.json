@@ -1,0 +1,30 @@
+{
+  "format": "sokna-release-qa-working-pointer-v1",
+  "checkpoint": "A23-49",
+  "source_archive": "SOKNA-A23-49-CUMULATIVE-SOURCE-QA-ONLY.zip",
+  "source_sha256": "51a3251d8bdc715f1806e36da7cf6ccc1c66a82f40d14dd29f07c1a25a122b2b",
+  "source_artifact": {
+    "producer_run": 46433584875,
+    "artifact_id": 15385821754,
+    "artifact": "SOKNA-A23-49-EXACT-RECONSTRUCTED-QA-NOT-INSTALL"
+  },
+  "original_archive_retained_in_owner_library": true,
+  "scope": "QA working source only; reverify latest authoritative handoff before any subsequent build; does not supersede historical R233 track input",
+  "local": {
+    "version": "231gn",
+    "files": 627,
+    "migrations": 93,
+    "central_factory_run": 46460331392
+  },
+  "public": {
+    "version": "35je",
+    "files": 259,
+    "migrations": 13,
+    "central_factory_run": 46460331075
+  },
+  "source_approved_for_delivery": false,
+  "production_authorized": false,
+  "operator_release_authorized": false,
+  "accepted_fix_matrix_complete": false,
+  "main_release_authority_changed": false
+}
