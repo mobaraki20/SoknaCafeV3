@@ -167,12 +167,95 @@
     "field_tls_and_paper_print_pending": true,
     "actual_incident_cause_unverified": true
   },
-  "next": "A23-55 is the current Public QA candidate; 231gq Local retained. Proceed with controlled release source authority and handoff preparations, native installed Maintenance compatibility, then actual preflight and independent backup/restore during authorized installation. Legacy genuinely unknown order disposition still requires canonical proof and durable fencing; no forced unlock. No unnecessary standalone tool repetition.",
+  "next": "No extra field support request for QA preparation. Resolve source approval and actual operator package qualification; during authorized install check actual Maintenance identity/minimum, native preflight, backup and independent restore, Public independent Owner/quiet/readback. Genuine legacy unknown disposition remains unproved; no forced unlock. No component rebuilding or main merge.",
   "ci_scope": {
     "same_run_factory_and_targeted_acceptance": "PASS",
     "historical_R268_attribution_run": 46510974147,
     "historical_R268_attribution_conclusion": "failure",
     "all_repository_ci_green": false,
     "main_unchanged": true
+  },
+  "maintenance_compatibility": {
+    "status": "PASS_EXACT_231GQ_READ_ONLY_VERSION_ADMISSION_CONTRACT",
+    "minimum": "0.3.22",
+    "outer_sha256": "0841e47cb33be3d9a6b25d3127b38af8dea15476287032148e7eeb4acf094bd2",
+    "cases": [
+      {
+        "version": "0.3.18",
+        "ref": "586fdf2abeab4d11283f2c65d9130f31f7830ea0",
+        "run": 46513333468,
+        "artifact": 15424265619,
+        "result": "EXPECTED_REJECTION"
+      },
+      {
+        "version": "0.3.22",
+        "ref": "8252ea8ef9328b9b5b695963bfbb420d66e09746",
+        "run": 46513744391,
+        "artifact": 15422689995,
+        "result": "PASS_VERIFY_ONLY"
+      },
+      {
+        "version": "0.3.26",
+        "ref": "b20479ff1777c40817e31d99397647af0bff47e1",
+        "run": 46513744391,
+        "artifact": 15423054802,
+        "result": "PASS_VERIFY_ONLY"
+      },
+      {
+        "version": "0.3.27",
+        "ref": "d4bf92845de03dbf781510deb34d313fe7b09724",
+        "run": 46513333468,
+        "artifact": 15422704416,
+        "result": "PASS_VERIFY_ONLY"
+      }
+    ],
+    "original_0322_fixture_failure": "Distribution tag points at main without source; source corrected to published provenance commit.",
+    "scope": "Original exact quarantined ZIP; original historical source verifier compiled on disposable Windows, modeled installed identity; no stage, activate, database or production host mutation. Actual installed binaries not verified.",
+    "all_four_receipts_downloaded_and_crosschecked": true,
+    "field": {
+      "receipt_version": "0.3.18",
+      "receipt_date": "2026-11-01",
+      "observed_binary_lastwrite_date": "2026-11-10",
+      "supervisor_size": 97107231,
+      "engine_size": 69397496,
+      "successful_native_activation_date": "2026-11-27",
+      "ready_from_signed_support": true,
+      "actual_binary_version_unverified": true,
+      "repeat_standalone_tool_not_required": true
+    }
+  },
+  "order_disposition_review": {
+    "recent_terminal_sample": 16,
+    "expired_before_claim": 3,
+    "unknown_review_in_sample": 0,
+    "all_three_public_claimed_at_absent": true,
+    "local_sample_not_covering_all_events": true,
+    "proof": "Only no execution through Public queue; cannot infer no Local LAN effect or guarantee prior route from current disabled LAN snapshot.",
+    "legacy_unknown_resolved": false,
+    "force_clear_implemented": false,
+    "canonical_readonly_review_run": 46502991814,
+    "reason": "Pre-ARCH04 processing may have independently committed business effects. No deterministic request-to-order link for legacy rows. Do not clear based on elapsed time, absent row, approximate amount or operator guess."
+  },
+  "handoff": {
+    "status": "QA_HANDOFF_EVIDENCE_PREPARED_OPERATOR_BLOCKED",
+    "archive": "SOKNA-A23-55-HANDOFF-EVIDENCE-QA-ONLY.zip",
+    "archive_sha256": "5433eb848b9a0aff14088b5a5c6a8f0a5a5ec1f62f1f46d6298e973c8079f4e6",
+    "archive_bytes": 32813828,
+    "archive_entries": 15,
+    "source_checkpoint": "A23-55",
+    "local": "231gq",
+    "public": "35jg",
+    "original_packages_reused": 4,
+    "all_four_exact_zip_sha_verified_against_original_factory_decisions": true,
+    "all_886_source_files_compared_except_generated_metadata": true,
+    "cumulative_paths_verified": 37,
+    "local_factory_decision_artifact": 15409037769,
+    "public_factory_decision_artifact": 15423895255,
+    "qa_only": true,
+    "source_approved": false,
+    "production_authorized": false,
+    "delivery_authorized": false,
+    "operator_package_created": false,
+    "raw_support_included": false
   }
 }
