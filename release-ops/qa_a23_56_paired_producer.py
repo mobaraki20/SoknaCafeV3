@@ -105,8 +105,13 @@ def main():
  files={stem+('-CLEAN-WEB' if c=='local' else '-CLEAN')+'-QA-NOT-INSTALL.zip':clean,stem+'-UPDATE-QA-NOT-INSTALL.zip':update}
  for n,b in files.items():(out/n).write_bytes(b)
  packages=[{'file':n,'sha256':H(b),'kind':c+('-clean' if 'CLEAN' in n else '-update'),'component':c,'version':s['version']} for n,b in files.items()]
+ expected={'local':['39401bbfd6a470c27d45b181980061431ebff72e4d28baac22fc2e2b6888617c','3f2fa6baf618b5b21c3fc7fca42addbea3f9349763cb6c523f27b61a4b409577'],'public':['db7aeba8033eba6fbd56f92d6adedcacfd6bdaf00c8e3089d895e56a605ccc99','cea70bb91cea1840ad00d512162fc92b5fb083b1c0ad5b97635319aca85c3313']}
+ assert [p['sha256'] for p in packages]==expected[c], 'PACKAGE_BYTES_CHANGED_AFTER_CONTRACT_FIX'
  art='SOKNA-A23-56-'+c.upper()+'-FACTORY-QA-NOT-INSTALL'
- (out/'candidate-contract.json').write_bytes(J({'schema':'sokna-candidate-contract-v1','component':c,'producer':{'run_id':'same_run','artifact':art},'source_authority':{'approved_checkpoint':'A23-56-QA-WORKING-ONLY','source_sha256':SOURCE},'packages':packages,'production_authorized':False,'delivery_authorized':False}))
+
  receipt={'status':'PASS_EXACT_A23_56_SOURCE_PROJECTION_QA_ONLY','component':c,'source_sha256':SOURCE,'parent_sha256':PARENT,'source_files':len(raw),'raw_tree_sha256':TREE(raw),'managed_tree_sha256':TREE(managed),'functional_changed_paths':[s['css']],'metadata_delta':sorted(n for n in d if d[n]!=raw[n]),'migration_count':len(sql(d)),'previous_sql_unchanged':True,'protected_pins':{n:H(d[n]) for n in sorted(protected)},'packages':packages,'source_approved':False,'operator_package_created':False,'production_authorized':False,'delivery_authorized':False,'exact_new_runtime_qualified':False,'windows_policy':'KEEP','version_registry_reserved':False}
- (out/'producer-receipt.json').write_bytes(J(receipt));print(json.dumps(receipt,indent=2))
+ receipt_bytes=J(receipt)
+ (out/'producer-receipt.json').write_bytes(receipt_bytes)
+ (out/'candidate-contract.json').write_bytes(J({'schema':'sokna-candidate-contract-v1','component':c,'producer':{'run_id':'same_run','artifact':art},'source_authority':{'approved_checkpoint':'A23-56-QA-WORKING-ONLY','source_sha256':SOURCE},'packages':packages,'supporting_files':[{'file':'producer-receipt.json','sha256':H(receipt_bytes)}],'production_authorized':False,'delivery_authorized':False}))
+ print(json.dumps(receipt,indent=2))
 if __name__=='__main__':main()
