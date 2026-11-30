@@ -73,6 +73,8 @@ jobs:
           if($exit-ne1 -or $n.exact_expected_managed_bytes_match -or $n.matching_files-ne625 -or @($n.errors).Count-ne1 -or $n.errors[0].path-ne'bootstrap.php' -or $n.install_authorized -or $n.host_mutated){throw 'NEGATIVE_FAILED'}
           $negative | Set-Content "$T/origin-negative.json" -Encoding utf8NoBOM
           Write-Host 'PASS exact PowerShell 5.1 script detects unchanged and tampered 231gk managed files; no host installation'
+          # The expected negative child exit was asserted above; do not propagate it as a runner error.
+          exit 0
       - uses: actions/upload-artifact@v4
         with:
           name: SOKNA-231GK-READONLY-ORIGIN-CHECK-QA-RECEIPTS
