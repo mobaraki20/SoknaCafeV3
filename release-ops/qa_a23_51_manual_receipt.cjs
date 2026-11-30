@@ -21,7 +21,7 @@ async function post(p,body){return p.evaluate(async body=>{const r=await fetch('
 async function claim(){
  const token=fs.readFileSync(W+'/qa-agent-token','utf8');
  const r=await fetch(L+'/print-agent/v4/api.php?action=claim',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({request_id:'qa-a2351-claim-001',agent_version:'6.2.11',protocol_version:4,limit:10,ready_destination_keys:['customer_receipt']})});
- const body=await r.json();ck(r.ok()&&body.success,'real authenticated agent claim');return body.jobs||[];
+ const body=await r.json();ck(r.status===200&&body.success===true,'real authenticated agent claim');return body.jobs||[];
 }
 (async()=>{
  ck(process.env.GITHUB_ACTIONS==='true'&&process.env.SOKNA_QA_DISPOSABLE==='YES','disposable only');
@@ -68,7 +68,7 @@ async function claim(){
  await p.screenshot({path:W+'/receipts/settlement-result.png'});
  const claimed=await claim();const expected=fixed?3:1;
  ck(claimed.length===expected,'agent claim returns '+expected+' customer jobs');
- const all=[...db(F.hall.partial.session).jobs,...db(F.hall.race.session).jobs,...db(f.session).jobs];ck(all.length===expected&&all.every(j=>j.status==='reserved'),'exact expected queue jobs reserved via real API');
+ const all=[...db(F.hall.partial.session).jobs,...db(F.hall.race.session).jobs,...db(f.session).jobs];ck(all.length===expected&&all.every(j=>j.status==='reserved')&&same(all.map(j=>j.id).sort((a,b)=>a-b),claimed.map(j=>j.job.id).sort((a,b)=>a-b)),'exact expected queue jobs reserved via real API');
  fs.writeFileSync(W+'/receipts/manual-receipt.json',JSON.stringify({status:fixed?'PASS_TARGETED_MANUAL_RECEIPT_QA':'PASS_DEFECT_REPRODUCED',variant:process.env.QA_VARIANT,results,settlement_checkbox:true,agent_claim_count:claimed.length,physical_print:false,production_authorized:false},null,2));
  }catch(e){if(p)await p.screenshot({path:W+'/receipts/fail.png'}).catch(()=>{});throw e;}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
