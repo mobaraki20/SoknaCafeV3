@@ -1,0 +1,46 @@
+name: A23-55 REG-003 targeted source browser behavior QA
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-55-reg003-browser-qa.yml','release-ops/qa_a23_55_reg003_browser.py','release-ops/qa_a23_55_reg003_guest_fixture.php']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [local, public]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46510483642
+          name: SOKNA-A23-55-SOURCE-AND-PRESERVATION-QA
+          path: ${{ runner.temp }}/input
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring
+          coverage: none
+      - run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Pinned source real browser, synthetic data only
+        run: python release-ops/qa_a23_55_reg003_browser.py "$RUNNER_TEMP/input/SOKNA-A23-55-CUMULATIVE-SOURCE-QA-ONLY.zip" "$RUNNER_TEMP/report" "${{ matrix.component }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-55-REG003-BROWSER-${{ matrix.component }}-QA
+          path: ${{ runner.temp }}/report
+          if-no-files-found: warn
+          retention-days: 30
