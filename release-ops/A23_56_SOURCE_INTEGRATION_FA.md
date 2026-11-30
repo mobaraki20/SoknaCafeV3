@@ -1,0 +1,6 @@
+# A23-56 — ادغام اصلاح محدود Toast، QA only
+- A23-55 exact parent: d516163f3092f8f2cca25befbf8a4e83f55eebc0def862a05311ada0bf92f5b5.
+- Run 46536203683: 14/14 cases; 8 actionability checks including Playwright trial click on both dialog buttons and toast close, 6 synthetic pending-order cases with one create and no duplicate toast. All 14 screenshot hashes verified; actual field host=false. No inference of actual backend correctness from mocked traffic.
+- Run 46537069819, artifact 15433888037: PASS_EXACT_SOURCE_INTEGRATION_QA_ONLY. SHA256 9424b2d5d12b9194602bf32602a3935209ff56a8d49b512730213a9f919151b4. 886 files, 884 unchanged, exactly 2 CSS modified; 39 cumulative paths relative to A21. Local 627/93, Public 259/13; SQL, JS, PHP, protected pins and Windows unchanged.
+- Separate working-source pointer a23-56-working-source-pointer.json; historical A23-55, main and official release registers unchanged. Old 231gq/35jh receipts are predecessor evidence only, not A23-56 package approval.
+- Remaining: preserve 27 HOLD; reconcile per-ID REG-003 coverage (including legacy mobile decisions and full reviewed visual scope); derive exact final identity/payload through factory with change-specific validation, no needless repetition of successful unrelated tests; real preflight and field backup/restore. No operator package or production authorization.

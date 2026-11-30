@@ -1,0 +1,51 @@
+{
+  "format": "sokna-working-source-intake-v1",
+  "date": "2026-12-01",
+  "checkpoint": "A23-56",
+  "state": "VERIFIED_WORKING_CANDIDATE_PREPARATION_ONLY",
+  "parent": {
+    "checkpoint": "A23-55",
+    "sha256": "d516163f3092f8f2cca25befbf8a4e83f55eebc0def862a05311ada0bf92f5b5"
+  },
+  "source": {
+    "archive": "SOKNA-A23-56-CUMULATIVE-SOURCE-QA-ONLY.zip",
+    "sha256": "9424b2d5d12b9194602bf32602a3935209ff56a8d49b512730213a9f919151b4",
+    "files": 886,
+    "unchanged_parent_files": 884,
+    "cumulative_paths": 39,
+    "source_integration_run": 46537069819,
+    "artifact_id": 15433888037,
+    "patch_sha256": "94d40270a0005b58626cbf4fa27d5d676ea2aa86cfcce7a9d928e40d10c71b1e"
+  },
+  "local": {
+    "files": 627,
+    "migrations": 93,
+    "raw_tree_sha256": "3f162016e5e5a4205e3813bbc6c922d4c11cce8d61120f817fa8a4b0f2d6fc1b",
+    "new_exact_package_qualified": false,
+    "previous_qa_version": "231gq"
+  },
+  "public": {
+    "files": 259,
+    "migrations": 13,
+    "raw_tree_sha256": "419eb7a38ea571c4e1f4dd2dcfa68b1c5db67a17f1d7bd180a583f67212db839",
+    "new_exact_package_qualified": false,
+    "previous_qa_version": "35jh"
+  },
+  "evidence": {
+    "isolated_browser_run": 46536203683,
+    "toast_actionability_cases_passed": 8,
+    "pending_order_ui_mocked_network_cases_passed": 6,
+    "source_integration_passed": true,
+    "original_27_hold_unchanged": true,
+    "full_reg003_behavior_coverage_claimed": false
+  },
+  "authority": {
+    "source_approved": false,
+    "notes": "Working source only. Historical R233 pointer and REG-003 decision remain intact. No authorization extrapolated from old exact package receipts."
+  },
+  "operator_package_created": false,
+  "controlled_operator_delivery_authorized": false,
+  "production_authorized": false,
+  "automatic_deployment_authorized": false,
+  "windows_policy": "KEEP"
+}
