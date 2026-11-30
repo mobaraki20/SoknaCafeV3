@@ -23,7 +23,6 @@ async function auth(p){
   await route.fulfill({response,body:html});
  });
  await ctx.route(P+'/api/staff/realtime/clock?*',async route=>{if(blockClock)await route.abort('failed');else await route.continue()});
- await ctx.addInitScript(()=>{Object.defineProperty(document,'hidden',{get:()=>true});});
  const p=await ctx.newPage();p.setDefaultTimeout(20000);
  p.on('request',r=>{if(r.method()==='POST'&&new URL(r.url()).pathname==='/public/api/staff/realtime')posts.push(r.postDataJSON())});
  try{
@@ -35,6 +34,8 @@ async function auth(p){
   await p.goto(P+'/staff/operator/');await p.waitForFunction(()=>!!window.SoknaHallTransport?.orderTransport);
   ck(await p.evaluate(()=>Date.now()-Date.parse(window.SoknaLocale.nowInstant()))>500000,'actual locale anchor more than 500 seconds old');
   await p.evaluate(()=>window.SoknaPublicRealtime.model('operations'));
+  await p.waitForFunction(()=>window.SoknaHallTransport.orderTransport.canMutate(),{},{timeout:20000});
+  ck(await p.evaluate(()=>window.SoknaHallTransport.orderTransport.canMutate()),'actual visible Watch revalidates mutation readiness');
   const before=state(),c=F.cases['not-sent'],d=F.cases['worker-expired'];
   blockClock=true;
   const blocked=await p.evaluate(async x=>{try{await window.SoknaHallTransport.orderTransport.finalizeAtomic(x);return {success:true}}catch(e){return {code:e.code,blocked:e.blocked_before_send}}},d.envelope.payload);
