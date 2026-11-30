@@ -1,0 +1,45 @@
+name: A23-56 integrate only qualified dialog toast CSS into cumulative source
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-56-source-integration.yml','release-ops/qa_a23_56_source_integration.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  integrate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46510483642
+          name: SOKNA-A23-55-SOURCE-AND-PRESERVATION-QA
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46536203683
+          name: SOKNA-A23-55-REG003-CANDIDATE-local-QA
+          path: ${{ runner.temp }}/local
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46536203683
+          name: SOKNA-A23-55-REG003-CANDIDATE-public-QA
+          path: ${{ runner.temp }}/public
+      - name: Verify all case and screenshot hashes and integrate exactly two CSS files
+        run: python release-ops/qa_a23_56_source_integration.py "$RUNNER_TEMP/parent/SOKNA-A23-55-CUMULATIVE-SOURCE-QA-ONLY.zip" release-ops/qa_a23_55_dialog_toast_candidate.css "$RUNNER_TEMP/local" "$RUNNER_TEMP/public" "$RUNNER_TEMP/result"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-56-CUMULATIVE-SOURCE-QA-ONLY
+          path: ${{ runner.temp }}/result/*
+          if-no-files-found: error
+          retention-days: 30
