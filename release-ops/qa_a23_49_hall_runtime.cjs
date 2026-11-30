@@ -1,0 +1,69 @@
+const {chromium}=require(process.env.QA_WORK+'/pw/node_modules/playwright'),fs=require('fs');
+const W=process.env.QA_WORK,F=JSON.parse(fs.readFileSync(W+'/cp144-fixture.json')),L='http://127.0.0.1:18765',P='http://127.0.0.1:18766/public';
+function ck(x,m){if(!x)throw Error(m);console.log('PASS '+m)}
+async function auth(p,b){await p.goto(b+(b===L?'/login.php':'/staff/login'));const h=p.locator('[data-login-selection]');await h.waitFor({state:'attached'});let key=b===L?'qa-target':'user:'+F.users.find(x=>x.name==='qa-target').id;
+if(await h.inputValue()!==key){await p.locator('.sc-login-flow-change').click();await p.locator('[data-login-account][data-account-key="'+key+'"]').click();await p.locator('.sc-login-stable-picker').waitFor({state:'hidden'});}
+await p.locator('input[name=password]').fill('synthetic-qa-admin-not-real');await Promise.all([p.waitForNavigation(),p.locator('form[data-login-form] button[type=submit]').click()]);ck(!p.url().includes('/login'),'actual authenticated page');}
+
+const cp=require('child_process');
+const fixture=F.hall.partial;
+const root='[data-operator-workspace]', pay='.sc-hall-summary-row.is-payable strong';
+const fmt=(n,r)=>new Intl.NumberFormat('fa-IR').format(n*(r?10:1))+(r?' ریال':' تومان');
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+function account(){
+ const code='$w=$argv[1]; require $w."/local/bootstrap.php"; $cfg=require $w."/config.php"; if(($cfg["db"]["host"]??"")!=="127.0.0.1"||($cfg["db"]["name"]??"")!=="sokna_cp150")exit(2); $c=sokna_local_bootstrap($cfg);$a=$c->settlements()->account((int)$argv[2]);echo json_encode(["remaining_total"=>$a["remaining_total"],"remaining_discount"=>$a["remaining_discount"],"paid_total"=>$a["paid_total"],"remaining_tax"=>$a["remaining_tax"],"signature"=>$a["signature"]],JSON_THROW_ON_ERROR);';
+ return JSON.parse(cp.execFileSync('php',['-r',code,W,String(fixture.session)],{encoding:'utf8'}));
+}
+async function policy(p,wanted){
+ await p.goto(L+'/admin/');
+ const form=p.locator('[data-settings-form]');
+ const box=form.locator('input[name=final_amount_rial]');
+ await box.waitFor({state:'visible'});
+ await p.waitForFunction(()=>{const f=document.querySelector('[data-settings-form]');return f&&f.elements.cafe_name.value&& !f.elements.final_amount_rial.disabled;});
+ if(await box.isChecked()!==wanted){
+   await box.setChecked(wanted);
+   const response=p.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/admin/api.php'));
+   await form.locator('button[type=submit]').click();
+   const r=await response, body=await r.json();
+   ck(r.ok()&&body.result?.saved===true&&body.result.final_amount_rial===wanted,'actual authenticated settings save '+wanted);
+   await p.waitForFunction(()=>document.querySelector('[data-settings-form]')?.dataset.soknaDirty!=='1');
+ }
+ ck(await box.isChecked()===wanted,'setting checkbox readback '+wanted);
+ // Genuine signed publication over HTTP, using the established worker fixture.
+ console.log(cp.execFileSync('php',['qa/cp160/worker.php',W+'/local','init'],{encoding:'utf8'}));
+}
+(async()=>{
+ if(process.env.GITHUB_ACTIONS!=='true'||process.env.SOKNA_QA_DISPOSABLE!=='YES')throw Error('DISPOSABLE_ONLY');
+ const before=account();ck(before.remaining_total>0&&before.paid_total>0&&before.remaining_discount>0,'real partial payment and discount fixture');
+ const b=await chromium.launch({channel:'chrome',headless:true});
+ const admin=await b.newContext({viewport:{width:1280,height:900},locale:'fa-IR'});
+ const ap=await admin.newPage();await auth(ap,L);
+ const contexts=[], baseline={}, results=[];
+ try{
+ for(const width of [390,1280])for(const base of [L,P]){
+  const ctx=await b.newContext({viewport:{width,height:900},locale:'fa-IR'}),p=await ctx.newPage();p.setDefaultTimeout(20000);
+  await auth(p,base);contexts.push({base,width,p,ctx,label:(base===L?'local':'public')+'-'+width});
+ }
+ for(const [phase,wanted] of [['off',false],['on',true],['back',false]]){
+   await policy(ap,wanted);
+   for(const {base,width,p,label} of contexts){
+    await p.goto(base+(base===L?'/operator/':'/staff/operator/')+'?table_id='+fixture.table);
+    const row=p.locator(pay);
+    await row.waitFor({state:'visible',timeout:30000});
+    await p.waitForFunction(({sel,expected,rial})=>document.querySelector(sel)?.textContent.trim()===expected&&document.querySelector('[data-operator-workspace]')?.dataset.finalAmountRial===rial,{sel:pay,expected:fmt(before.remaining_total,wanted),rial:wanted?'1':'0'},{timeout:30000});
+    const text=await row.innerText();ck(text===fmt(before.remaining_total,wanted),label+' '+phase+' payable '+text);
+    ck(await p.locator('.is-payable span').innerText()==='قابل پرداخت',label+' label');
+    const other=await p.locator('.sc-hall-summary-row:not(.is-payable)').allInnerTexts();
+    if(phase==='off'){baseline[label]=other;ck(other.length>=2,label+' actual other summary rows');}else ck(same(other,baseline[label]),label+' other rows unchanged');
+    const button=p.locator('[data-account-settle]');ck(await button.isEnabled(),label+' real settlement enabled');await button.click();
+    const modal=p.locator('[data-settlement-mount] [role=dialog]');await modal.waitFor({state:'visible'});
+    ck((await modal.innerText()).includes(fmt(before.remaining_total,wanted)),label+' settlement final currency');
+    await p.screenshot({path:W+'/receipts/hall-'+label+'-'+phase+'.png'});
+    await modal.locator('[data-settle-close]').click();await modal.waitFor({state:'hidden'});
+    results.push({label,phase,actual:text,expected:fmt(before.remaining_total,wanted),otherRows:other,settlement:true});
+   }
+   ck(same(before,account()),phase+' unchanged actual settlement data and signature');
+ }
+ fs.writeFileSync(W+'/receipts/a2349-hall-receipt.json',JSON.stringify({status:'PASS',clean_archive_exact:true,real_mariadb:true,real_authenticated_http:true,real_signed_projection:true,rows:results,financial_before:before,financial_after:account(),production_authorized:false},null,2));
+ }catch(e){for(const {p,label} of contexts)await p.screenshot({path:W+'/receipts/fail-'+label+'.png'}).catch(()=>{});throw e;}finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

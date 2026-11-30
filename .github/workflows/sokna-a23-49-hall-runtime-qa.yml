@@ -1,0 +1,106 @@
+name: A23-49 exact authenticated hall currency acceptance
+on:
+  push:
+    branches: [qa/a23-49-factory-intake-20261130]
+    paths: [.github/workflows/sokna-a23-49-hall-runtime-qa.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b5708a9734b4b33bc628bb570c53fa60987e120e
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: a2349
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, zip, gd, mbstring, curl, sodium
+          coverage: none
+      - name: Download exact released A21 package candidates
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46433584875
+          name: SOKNA-A23-49-EXACT-RECONSTRUCTED-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidate
+      - name: Verify four exact hashes and unpack accepted web archives
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/cp148-qa/receipts"
+          python3 - <<'PY'
+          import os,pathlib,zipfile,hashlib
+          t=pathlib.Path(os.environ['RUNNER_TEMP']);d=t/'candidate';w=t/'cp148-qa'
+          files={'LOCAL-231GN-UPDATE-QA-NOT-INSTALL.zip':'3858583ff2502a420acfd77e530564081df0aac109184d1023074a187fb38ceb','LOCAL-231GN-CLEAN-WEB-QA-NOT-INSTALL.zip':'a41295cff4d9d65a80447dd3dff0a59c140cf468c99af694264e4d66efa55055','PUBLIC-35JE-UPDATE-QA-NOT-INSTALL.zip':'6238037c3800d2e663793624589349c7fd49d6f5ff37d790e3159d5328e274c0','PUBLIC-35JE-CLEAN-QA-NOT-INSTALL.zip':'bddbc91a55a9f18f84279d2ca87fe557d27cbf2abc6dacf23c074f162ecefa1f'}
+          for name,h in files.items():
+              p=d/name;assert hashlib.sha256(p.read_bytes()).hexdigest()==h
+              print('PASS exact accepted archive',name,h)
+          for host,name in [('local','LOCAL-231GN-CLEAN-WEB-QA-NOT-INSTALL.zip'),('public','PUBLIC-35JE-CLEAN-QA-NOT-INSTALL.zip')]:
+              with zipfile.ZipFile(d/name) as z:
+                  assert z.testzip() is None and all(not pathlib.PurePosixPath(n).is_absolute() and '..' not in pathlib.PurePosixPath(n).parts for n in z.namelist());z.extractall(w/host)
+          PY
+      - name: Run real Local clean install and A10 grouped critical DB acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"
+          export TMPDIR="$W"
+          php qa/cp148/preflight.php
+          php qa/cp160/fixture.php "$W/local" | tee "$W/fixture-results.txt"
+      - name: Run real Public clean schema and reapply
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"
+          test -f "$W/cp144-fixture.json"
+          export TMPDIR="$W"
+          php qa/cp160/public-fixture.php "$W/public" | tee "$W/public-results.txt"
+          php -r 'require $argv[1]."/bootstrap.php";$cfg=require $argv[1]."/config.php";if(($cfg["db"]["host"]??"")!=="127.0.0.1"||($cfg["db"]["name"]??"")!=="sokna_cp150_public")exit(2);$core=sokna_public_bootstrap($cfg);$m=$core->migrations();if($m->pendingVersions()!==[]||$m->migrate()!==[]||$m->migrate()!==[])exit(3);echo "PASS Public clean schema and twice reapply no-op\n";' "$W/public" | tee -a "$W/public-results.txt"
+      - name: Real authenticated Local and Public full pages, grouped Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/cp148-qa"
+          test -f "$W/cp144-fixture.json"
+          export TMPDIR="$W" RUNNER_TEMP="$W"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18765 -t "$W/local/public" >"$W/local-http.log" 2>&1 & lp=$!
+          PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:18766 -t "$W/public" "$W/public/index.php" >"$W/public-http.log" 2>&1 & pp=$!
+          trap 'kill "$lp" "$pp" 2>/dev/null || true' EXIT
+          sleep 2
+          php qa/cp160/worker.php "$W/local" init | tee "$W/sync-results.txt"
+          export QA_WORK="$W"
+          npm install --prefix "$W/pw" playwright@1.56.1 --ignore-scripts --no-audit --no-fund
+          node a2349/release-ops/qa_a23_49_hall_runtime.cjs | tee "$W/ui-results.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-49-HALL-RUNTIME-QA-EVIDENCE
+          path: |
+            ${{ runner.temp }}/cp148-qa/*-results.txt
+            ${{ runner.temp }}/cp148-qa/*-http.log
+            ${{ runner.temp }}/cp148-qa/screenshots/*.png
+            ${{ runner.temp }}/cp148-qa/receipts/*
+          retention-days: 7
+          if-no-files-found: warn
