@@ -1,0 +1,68 @@
+name: A23-49 immutable component artifact transport for central factory
+on:
+  push:
+    branches: [qa/a23-49-factory-intake-20261130]
+    paths: ['.github/workflows/sokna-a23-49-component-intake-transport.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  copy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-49-EXACT-RECONSTRUCTED-QA-NOT-INSTALL
+          run-id: 46433584875
+          github-token: ${{ github.token }}
+          path: original
+      - name: Verify original source and all five package pins; copy only original component ZIP bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,pathlib,shutil,zipfile,os
+          P=pathlib.Path;H=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          r=json.loads(P('release-ops/a23-49-qa-source-intake.json').read_text())
+          o=P('original')
+          assert H(o/r['source']['archive'])==r['source']['sha256']
+          assert r['production_authorized'] is False and r['delivery_authorized'] is False
+          evidence=json.loads((o/'replay-receipt.json').read_text())
+          assert evidence['exact_source'] and evidence['exact_packages'] and not evidence['production_authorized']
+          copies={}
+          for n,v in r['packages'].items():
+              f=o/n
+              assert f.is_file() and not f.is_symlink() and H(f)==v['sha256'] and f.stat().st_size==v['bytes']
+              with zipfile.ZipFile(f) as z:assert z.testzip() is None
+              if 'PROTECTED-OWNER' in n:continue
+              c='local' if n.startswith('LOCAL-') else 'public'
+              out=P('transport')/c/n;out.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copyfile(f,out);assert H(out)==H(f);copies[n]=H(out)
+          assert len(copies)==4
+          for c in ('local','public'):assert len(list((P('transport')/c).iterdir()))==2
+          receipt={'status':'PASS_EXACT_BYTE_TRANSPORT_ONLY','original_producer_run_id':46433584875,'original_producer_artifact_id':15385821754,'transport_run_id':os.environ['GITHUB_RUN_ID'],'source_sha256':r['source']['sha256'],'copied':copies,'protected_owner_separate':True,'rebuilt':False,'production_authorized':False,'delivery_authorized':False}
+          P('transport/receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
+          print(json.dumps(receipt,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-49-LOCAL-EXACT-CENTRAL-INTAKE-QA-NOT-INSTALL
+          path: transport/local/*
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-49-PUBLIC-EXACT-CENTRAL-INTAKE-QA-NOT-INSTALL
+          path: transport/public/*
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-49-TRANSPORT-PROVENANCE-RECEIPT-ONLY
+          path: transport/receipt.json
+          retention-days: 90
+          if-no-files-found: error
