@@ -76,7 +76,7 @@ async function policy(p,wanted){
     // locator reads may span two asynchronous renders. No acceptance during loading.
     const expectedOther=[];
     if(before.remaining_discount>0){
-      expectedOther.push({label:before.receipt_count>0?'جمع اقلام پرداخت‌نشده':'جمع اقلام',amount:fmt(before.remaining_subtotal,false)});
+      expectedOther.push({label:base===L?(before.paid_total>0?'مانده اقلام':'جمع اقلام'):(before.receipt_count>0?'جمع اقلام پرداخت‌نشده':'جمع اقلام'),amount:fmt(before.remaining_subtotal,false)});
       expectedOther.push({label:'تخفیف '+(before.discount_type==='percent'?new Intl.NumberFormat('fa-IR').format(before.discount_value)+'٪':'مبلغ'),amount:'− '+fmt(before.remaining_discount,false)});
     }
     if(before.remaining_tax>0)expectedOther.push({label:'مالیات',amount:'+ '+fmt(before.remaining_tax,false)});
