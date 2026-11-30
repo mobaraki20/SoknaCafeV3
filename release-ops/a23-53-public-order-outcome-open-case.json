@@ -170,12 +170,33 @@
     "upgrade": {
       "run": 46495191203,
       "origin": "35jb",
+      "status": "PASS_BOTH_COLD_ROUTES",
       "routes": [
-        "routine",
-        "emergency"
+        {
+          "name": "routine",
+          "job": 142118078626,
+          "artifact": 15414445601,
+          "status": "PASS"
+        },
+        {
+          "name": "emergency",
+          "job": 142118079462,
+          "artifact": 15414980894,
+          "status": "PASS"
+        }
       ],
-      "status": "STARTED_RESULT_PENDING",
-      "scope": "cold isolated synthetic QA; not independent production owner executor"
+      "independent_database_restore": true,
+      "existing_rows_preserved": true,
+      "all_product_files": 259,
+      "verified_migrations": 13,
+      "protected_pins": 6,
+      "scope": "isolated historical exact 35jb origin; cold lab owner step with pinned prior transition bytes; no actual host or operator executor qualification",
+      "operator_owner_executor_qualified": false,
+      "other_origin_exact_35jf_qualification_pending": [
+        "35ip",
+        "35iy",
+        "35jc"
+      ]
     }
   },
   "authorized_review": {
