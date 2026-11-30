@@ -48,7 +48,8 @@ async function policy(p,wanted){
  for(const [phase,wanted] of [['off',false],['on',true],['back',false]]){
    await policy(ap,wanted);
    for(const {base,width,p,label} of contexts){
-    await p.goto(base+(base===L?'/operator/':'/staff/operator/')+'?table_id='+fixture.table);
+    await p.goto(base+(base===L?'/operator/':'/staff/operator/'));
+    await p.locator('[data-table-id="'+fixture.table+'"]').click({timeout:30000});
     const row=p.locator(pay);
     await row.waitFor({state:'visible',timeout:30000});
     await p.waitForFunction(({sel,expected,rial})=>document.querySelector(sel)?.textContent.trim()===expected&&document.querySelector('[data-operator-workspace]')?.dataset.finalAmountRial===rial,{sel:pay,expected:fmt(before.remaining_total,wanted),rial:wanted?'1':'0'},{timeout:30000});
