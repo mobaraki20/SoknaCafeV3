@@ -1,0 +1,73 @@
+{
+  "schema": "sokna-r146-scoped-source-integration-v1",
+  "status": "PASS_SOURCE_ONLY_CORRECTION_INTEGRATED_NO_FACTORY_OR_RELEASE_AUTHORIZATION",
+  "parent_sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed",
+  "source_sha256": "78d78a372e835a01b0208d71a422cad5081b08afdde1817f43945a2f0b23f07f",
+  "archive": "SOKNA-A23-59-R146-CORRECTED-SOURCE-QA-ONLY.zip",
+  "source_bytes": 10974739,
+  "product_files": 886,
+  "unchanged": 884,
+  "local_unchanged": 627,
+  "public_unchanged": 257,
+  "delta": {
+    "public/assets/staff-app/public-health.js": {
+      "before": "5fe0ecff504e007d21f33c32d8b49a15d33eaefec9f1c8382e27dff27f8b24c7",
+      "after": "5ce0e92002b5c0362c36ae0f72a38b6413d99c5b5434672e52e89fe1ecbaf295",
+      "criterion": "R148-N06/R146",
+      "replacements": [
+        [
+          "p.state==='committed'?'success':'warning','آزمایش مسیر برگشت'",
+          "{tone:p.state==='committed'?'success':'warning',title:'آزمایش مسیر برگشت'}"
+        ],
+        [
+          "'warning','سلامت ارتباط'",
+          "{tone:'warning',title:'سلامت ارتباط'}"
+        ]
+      ]
+    },
+    "public/assets/staff-app/public-hall-transport.js": {
+      "before": "6492b09fc3d3b8b582cb784a4bdee73ea9ea14aefe4c1c2e76ab39ffb515d3f6",
+      "after": "562b33da50c3a8b9160fe94727ec124fff4c4b3bfab5b8aecdc844c6fd01f417",
+      "criterion": "R148-N06/R146",
+      "replacements": [
+        [
+          "'warning','همگام‌سازی'",
+          "{tone:'warning',title:'همگام‌سازی'}"
+        ]
+      ]
+    }
+  },
+  "original_105_sql_and_added_migration_unchanged": true,
+  "protected_unchanged": true,
+  "a21_lineage_paths": 43,
+  "test_receipt_sha256": "7bb5fbf7e2d6394e9e09891a1d011fee5de7869db23c745463b775639f916c8a",
+  "integration_receipt_sha256": "425f221f1506419c00029c1188b671f72fe1ea97784c4b5f9760a3d8162f87e7",
+  "evidence_archive": {
+    "file": "SOKNA-A23-59-R146-CONFIRMED-CORRECTION-EVIDENCE-QA-ONLY.zip",
+    "sha256": "9236887d2dabc278e0fc7eb648381e92237a27ddae035230aa6495d789cc6d1e",
+    "bytes": 645049,
+    "entries": 33
+  },
+  "direct_contract": {
+    "typescript_version": "5.8.3",
+    "files_scanned": 94,
+    "baseline": {
+      "matches": 45,
+      "invalid": 3,
+      "review": 0,
+      "receipt_sha256": "288e0a6b24e9085a3917584cb1ab053aacd863d19303412150ebd8fcf6d44ba6"
+    },
+    "candidate": {
+      "matches": 48,
+      "invalid": 0,
+      "review": 0,
+      "receipt_sha256": "6daa999afc4f8dc8cc2a9ecafd5033c9911971682cdb3d9365f940378adf489f"
+    }
+  },
+  "source_approved": false,
+  "factory_accepted": false,
+  "production_authorized": false,
+  "delivery_authorized": false,
+  "operator_package_created": false,
+  "windows_policy": "KEEP"
+}

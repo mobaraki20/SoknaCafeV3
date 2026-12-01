@@ -192,5 +192,17 @@
   "production_authorized": false,
   "new_product_tests": 0,
   "product_changes": 0,
-  "new_release_gates": 0
+  "new_release_gates": 0,
+  "confirmed_original_r146_correction": {
+    "record": "release-ops/a23-59-r146-correction-source-candidate.json",
+    "decision": "release-ops/A23_59_R146_CONFIRMED_CORRECTION_FA.md",
+    "parent_sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed",
+    "source_candidate_sha256": "78d78a372e835a01b0208d71a422cad5081b08afdde1817f43945a2f0b23f07f",
+    "source_candidate_not_factory_accepted": true,
+    "local_component_unchanged": true,
+    "public_changed_files": 2,
+    "scope": "original R148 N06 warning/title direct contract only",
+    "reproduced_defect": true,
+    "existing_conditions_unchanged": true
+  }
 }
