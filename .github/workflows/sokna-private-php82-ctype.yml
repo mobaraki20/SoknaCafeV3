@@ -1,0 +1,30 @@
+name: Private PHP 8.2 ctype runtime dependency
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-private-php82-ctype.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch PHP 8.2 common extension from Debian
+        run: |
+          set -euo pipefail
+          docker run --rm debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update >&2
+            apt-get install -y --no-install-recommends php8.2-common >&2
+            cat /usr/lib/php/20220829/ctype.so
+          ' > ctype.so
+          file ctype.so
+          sha256sum ctype.so > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-PRIVATE-PHP82-CTYPE-ONLY
+          path: |
+            ctype.so
+            SHA256SUMS
+          retention-days: 7
