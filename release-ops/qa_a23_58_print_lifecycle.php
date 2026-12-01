@@ -12,7 +12,8 @@ if($pdo->query('SELECT DATABASE()')->fetchColumn()!=='sokna_print_qa')throw new 
 if((int)$pdo->query('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE()')->fetchColumn()!==0)throw new RuntimeException('Expected empty disposable database');
 foreach(['0001_m2_platform_core.sql','0025_g4_print_template_packages.sql'] as $name){
  $sql=file_get_contents($root.'/database/migrations/'.$name);
- foreach(explode(';',$sql) as $stmt)if(trim(preg_replace('/^--.*$/m','',$stmt))!=='')$pdo->exec($stmt);
+ $sql=preg_replace('/^--.*$/m','',$sql);
+ foreach(explode(';',$sql) as $stmt)if(trim($stmt)!=='')$pdo->exec($stmt);
 }
 $pdo->exec("INSERT INTO users(id,username,password_hash,display_name,role) VALUES(1,'qa-admin','not-a-login','Synthetic admin','admin')");
 $pdo->exec("INSERT INTO settings(setting_key,setting_value) VALUES('cafe.name','کافه آزمایشی')");
