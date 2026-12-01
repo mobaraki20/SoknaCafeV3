@@ -1,6 +1,6 @@
 {
   "schema": "sokna-public-host-preflight-continuity-v1",
-  "status": "FIELD_QUALIFICATION_STOPPED_CPANEL_API",
+  "status": "NATIVE_DB_RESTORE_PASS_LIVE_TRANSITION_STILL_UNQUALIFIED",
   "candidate": "35jm",
   "support_timestamp": "2026-11-30T20:17:53.010Z",
   "observed_origin": "35jb",
@@ -234,5 +234,35 @@
     "writer_quiescence_verified": false,
     "production_install_authorized": false,
     "limitations": "Actual SQL parsed locally into an in-memory SQLite logical reconstruction; not native MariaDB restore/DDL/type/collation validation. MariaDB server and client binaries unavailable, package retrieval failed. No raw database contents, credentials or rows exported. No new request for user to rerun prior checks."
+  },
+  "native_actual_backup_restore": {
+    "status": "PASS_NATIVE_MARIADB_BACKUP_RESTORE_AND_EXACT_ADDITIVE_DDL",
+    "backup_sha256": "588cb09c072eeadcd3d6f9476f90d7f84290aafded923ea306035b5b00a96832",
+    "native_version": "10.6.28-MariaDB-ubu2204",
+    "networking_disabled": true,
+    "tables": 28,
+    "rows": 1254,
+    "check_table_ok": 28,
+    "foreign_key_constraints_checked": 19,
+    "origin_migrations_exact": 12,
+    "migration": "database/migrations/0013_verified_takeover_binding.sql",
+    "migration_sha256": "7e45d02136b770159e67e57ea031fbb0d4f6b02876ca0f71f8d872f2f3e5bc02",
+    "all_preexisting_column_data_unchanged": true,
+    "added_column_nullable_unsigned_bigint": true,
+    "all_existing_binding_epochs_null": true,
+    "native_restore_verified": true,
+    "scope": "Private native engine with exact restored SQL, standalone exact migration DDL; not production installer, no migration ledger advancement, no live host quiescence proof.",
+    "live_install_authorized": false,
+    "runtime_retrieval": {
+      "run": 46762546357,
+      "artifact": 15546868884,
+      "digest": "eeb7ed911c3ebcdf88aa90ef6c10f325faaeb62f665e6bafe7d268200f6c79c3",
+      "dependency_run": 46762770177,
+      "dependency_artifact": 15548098868,
+      "dependency_digest": "fb899211be2cc53a9df7c8155e9532a2d34f269ac87b1442f6471758be8b0e18",
+      "image_digest": "75079c0fb96894284d00d035bc4bef94234814f6f6c28b79877bc69d3285d760",
+      "bootstrap_note": "Private installer copy skipped resolveip presence check only with --force; DNS not used. Original server and migration bytes unchanged."
+    },
+    "no_business_data_exported": true
   }
 }
