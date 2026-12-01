@@ -1,0 +1,57 @@
+name: A23-57 actual Windows preview renderer from exact Local packages
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-57-print-preview.yml','release-ops/qa_a23_57_preview_payloads.php','release-ops/qa_a23_57_preview_render.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d4bf92845de03dbf781510deb34d313fe7b09724
+          path: agent-src
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46538395703
+          github-token: ${{ github.token }}
+          name: SOKNA-A23-56-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/prior
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46600844435
+          github-token: ${{ github.token }}
+          name: SOKNA-A23-57-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/current
+      - name: Build exact unchanged Worker source for disposable preview only
+        shell: pwsh
+        run: dotnet publish agent-src/windows/print-agent/source/src/Sokna.PrintAgent.Worker/Sokna.PrintAgent.Worker.csproj -c Release -o "$env:RUNNER_TEMP/worker" --no-self-contained --nologo
+      - name: Exact PHP-generated draft/reference parity in real Worker PNG and PDF preview
+        shell: pwsh
+        run: python release-ops/qa_a23_57_preview_render.py "$env:RUNNER_TEMP/prior/LOCAL-231GR-CLEAN-WEB-QA-NOT-INSTALL.zip" "$env:RUNNER_TEMP/current/LOCAL-231GS-CLEAN-WEB-QA-NOT-INSTALL.zip" "$env:RUNNER_TEMP/worker/Sokna.PrintAgent.Worker.exe" agent-src "$env:RUNNER_TEMP/preview-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-57-WINDOWS-PREVIEW-ONLY-EVIDENCE
+          path: ${{ runner.temp }}/preview-evidence/*
+          if-no-files-found: warn
+          retention-days: 30
