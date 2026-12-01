@@ -1,0 +1,56 @@
+{
+  "schema": "sokna-reg003-authority-visual-continuity-summary-v1",
+  "source_sha256": "80125bc7ed20030bd860e13c848fa69946189cab6ee16c0b6b41c4809b5b946c",
+  "candidate": "231gv / 35jm",
+  "product_changes": 0,
+  "rebuilds": 0,
+  "new_product_tests": 0,
+  "original_132_register_equal_r325_r326": true,
+  "original_42_scope_roles": {
+    "preserve_standard": 11,
+    "approved_design_not_prior_completed_fix": 9,
+    "historical_field": 4,
+    "approved_or_reported_scope": 15,
+    "explicit_no_change": 1,
+    "code_fix_criterion_retained": 1,
+    "visual_gate": 1
+  },
+  "reg002_55_historical_reported_complete_source_lab": 12,
+  "reg002_55_historical_reported_partial": 4,
+  "r142": {
+    "criteria_preserved": 9,
+    "exact_assets": 7,
+    "old_screenshot_count": 55
+  },
+  "n19_08": {
+    "original_status": "CODE_FIXED_VERIFIED",
+    "successful_run": 46542211387,
+    "artifacts": [
+      15437520288,
+      15435904619
+    ],
+    "note_transmission_cases": 6,
+    "exact_js_occurrences": 6,
+    "css_changed": 2,
+    "scope": "original code criterion retained; mock atomic transport, no backend or fresh visual acceptance"
+  },
+  "last_tone_visual": {
+    "reviewed_before_after": 20,
+    "candidate": 10,
+    "exact_latest_asset_pins": 12,
+    "scope": "toast only; synthetic shell, not authenticated financial page",
+    "complete_visual_gate": false
+  },
+  "archive": {
+    "name": "SOKNA-231GV-35JM-AUTHORITY-VISUAL-CONTINUITY-QA-ONLY.zip",
+    "sha256": "e72519ebf5144e0ef0e67a71b65614c1d8b60d689cdb49494feade9ab710271d",
+    "bytes": 151971,
+    "record_sha256": "73a0e4d2ab02ed13937db45e7297b8a7368a7b4bbec6c469f1fa34dc1b510a3d"
+  },
+  "complete_approved_fix_denominator": false,
+  "original_conditions_unchanged": true,
+  "source_approved": false,
+  "operator_authorized": false,
+  "production_authorized": false,
+  "windows": "KEEP"
+}
