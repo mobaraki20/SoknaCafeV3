@@ -1,0 +1,39 @@
+name: Private PHP CLI runtime for exact installer rehearsal
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-private-php-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Bundle runner PHP and dependency libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -v
+          php -r 'foreach(["pdo_mysql","zip","openssl","posix","json","zlib"] as $e) if(!extension_loaded($e)) exit(2);'
+          mkdir -p runtime/bin runtime/ext runtime/lib
+          cp -L "$(command -v php)" runtime/bin/php
+          ext="$(php -r 'echo ini_get("extension_dir");')"
+          for e in pdo mysqlnd pdo_mysql zip posix; do
+            if [ -f "$ext/$e.so" ]; then cp -L "$ext/$e.so" runtime/ext/; fi
+          done
+          for p in runtime/bin/php runtime/ext/*.so; do
+            ldd "$p" | awk '/=> \/ / {print $3} /=> \// {print $3} /^ *\// {print $1}' | sort -u | while read -r lib; do
+              [ -f "$lib" ] && cp -L "$lib" runtime/lib/ || true
+            done
+          done
+          php -v > runtime/VERSION.txt
+          tar -czf runtime.tar.gz runtime
+          sha256sum runtime.tar.gz > runtime.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-PRIVATE-PHP-RUNTIME-ONLY
+          path: |
+            runtime.tar.gz
+            runtime.sha256
+          retention-days: 7
