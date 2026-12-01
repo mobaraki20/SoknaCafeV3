@@ -477,5 +477,115 @@
     "operator_package_created": false,
     "production_authorized": false,
     "delivery_authorized": false
+  },
+  "owner_current_product_first": {
+    "record": "release-ops/a23-59-current-product-first.json",
+    "schema": "sokna-owner-current-product-first-release-scope-v1",
+    "date": "2026-12-01",
+    "candidate": "231gv / 35jm",
+    "source_sha256": "80125bc7ed20030bd860e13c848fa69946189cab6ee16c0b6b41c4809b5b946c",
+    "owner_direction": "Review actual historical requests against current system as if REG003 did not exist; identify genuinely unimplemented work, not missing historical paperwork. Preserve healthy product.",
+    "original_reg003": {
+      "historical_record_preserved": true,
+      "full_pass_not_claimed": true,
+      "standalone_historical_documentation_completeness_is_current_release_blocker": false,
+      "scope_superseded_by_owner_direction": true
+    },
+    "review_scope": "Seven technical remainders in original 27 HOLD projection, not an exhaustive fresh audit of every historical request or all possible business events",
+    "items": [
+      {
+        "id": "OVERLAY-R146",
+        "implementation": "PRESENT_AND_SCOPED_CORRECTIONS_VERIFIED",
+        "anchors": [
+          "local/public/assets/ui-dialogs.js:79-100",
+          "public/assets/ui-dialogs.js:79-100",
+          "public/assets/staff-app/public-health.js",
+          "public/assets/staff-app/public-hall-transport.js",
+          "local/public/assets/hall-settlement-v32.js",
+          "public/assets/hall-settlement-v32.js"
+        ],
+        "scope": "Common toast error normalization, allowed tones, dedupe and priority, dialog actions; prior scoped engine, waiter, and eight corrected call arguments. Not a complete all-event guarantee."
+      },
+      {
+        "id": "MUI-040",
+        "implementation": "PRESENT_IN_CURRENT_CODE",
+        "anchors": [
+          "local/src/Domain/Orders/StaffQuickOrderService.php:55-131",
+          "local/src/Domain/Orders/OrderCommitService.php:36-107",
+          "local/src/Domain/Orders/OrderStaffActionService.php:644",
+          "local/src/Core/Bootstrap.php:448-461"
+        ],
+        "scope": "Active expected-session lock, append new accounted order, paid quantity floor. No new DB scenario run."
+      },
+      {
+        "id": "INVST-001",
+        "implementation": "PRESENT_IN_CURRENT_CODE",
+        "anchors": [
+          "local/src/Domain/Inventory/InventoryCountService.php:151-164",
+          "local/src/Domain/Inventory/InventoryCountService.php:191-245",
+          "local/src/Domain/Inventory/InventoryOrderService.php:550-577",
+          "local/src/Domain/Inventory/InventoryService.php:183"
+        ],
+        "scope": "Per-line snapshot at count, additive count adjustment actual minus observed stock, movement ledger, snapshot costing and delta consumption/reversal; no new DB scenario."
+      },
+      {
+        "id": "GUEST-02/GUEST-03",
+        "implementation": "PRESENT_IN_CURRENT_CODE",
+        "anchors": [
+          "local/src/Domain/Orders/TableChangeService.php:214-228",
+          "local/src/Domain/Orders/TableChangeService.php:304-309",
+          "local/src/Domain/Orders/TableChangeService.php:365-369",
+          "local/src/Domain/PublicEdge/PublicProjectionBuilder.php:370",
+          "local/public/operator/api.php:24",
+          "local/src/Relay/HallStaffRealtimeAdapter.php:47"
+        ],
+        "scope": "Locks active calls, transfers table/session, rejects conflict and builds live projection; previous guest waiter UI receipts; physical two-device roundtrip not newly verified."
+      },
+      {
+        "id": "FIN-02/REPORT-001",
+        "implementation": "PRESENT_IN_CURRENT_CODE",
+        "anchors": [
+          "local/src/Domain/Reporting/ReportingService.php:552-614",
+          "local/public/reports/api.php:134",
+          "public/src/Remote/PublicDashboardFinance.php:70-131",
+          "public/assets/reports-workspace.js:525-551"
+        ],
+        "scope": "Net/gross/tax/discount with signed reversals and distinct sales/cash dates; stale or partial coverage shown independently. Not a new positive-tax or complete finance test."
+      },
+      {
+        "id": "OPS-01/INV-01..03",
+        "implementation": "PRESENT_IN_CURRENT_CODE",
+        "anchors": [
+          "public/assets/scds/remote-staff.js:167-169",
+          "public/src/Deferred/DeferredService.php:62-145",
+          "local/src/Relay/DeferredDispatchService.php:22",
+          "local/src/Relay/SupplyDeferredAdapter.php:36-75",
+          "local/src/Relay/SupplyDeferredAdapter.php:151-171",
+          "local/src/Domain/Supply/SupplyService.php:399-469"
+        ],
+        "scope": "Deferred purchase receipt, capability/authority checks, dedupe and pending-group conflict, replay, review, immutable terminal receipts; no new end-to-end outage test."
+      },
+      {
+        "id": "MAINT-002",
+        "implementation": "PRESENT_WITH_PRIOR_SCOPED_UI_QA",
+        "anchors": [
+          "local/public/system/index.php:61-64",
+          "local/public/assets/system-diagnostics.js:155-221"
+        ],
+        "scope": "Read-only same-operation refresh, explicit retry protection, fresh target verification and safe release of terminal pre-mutation lock. Prior scoped 10/10; no live host or fresh full-page acceptance."
+      }
+    ],
+    "unimplemented_features_identified_in_review": 0,
+    "new_product_defects_proven": 0,
+    "new_product_tests": 0,
+    "product_changes": 0,
+    "rebuilds": 0,
+    "windows_policy": "KEEP",
+    "release_next": "Existing controlled operator qualification route for exact frozen candidate. Maintain independently applicable host/source identity, backups, compatibility, package payload verification and independent operator authorization. Do not equate implementation review with all-context behavior acceptance.",
+    "source_approved": false,
+    "operator_package_created": false,
+    "production_authorized": false,
+    "delivery_authorized": false,
+    "full_reg003_pass": false
   }
 }
