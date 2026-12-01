@@ -1,0 +1,11 @@
+--- a/local/src/Domain/Printing/PrintTemplatePackageService.php
++++ b/local/src/Domain/Printing/PrintTemplatePackageService.php
+@@ -201,7 +201,7 @@
+         ]);
+         // preview() enforces agent pairing, destination kind and output format; it makes no write.
+         $result=$this->preview($basePackageId,$destinationKey,$actor,$outputFormat);
+-        $fixture=$this->fixture((string)$base['document_kind']);
++        $fixture=json_decode($result['preview']['payload_json'],true,32,JSON_THROW_ON_ERROR);
+         $fixture['template']=$draft['template'];
+         $result['preview']['payload_json']=self::json($fixture);
+         $result['preview']['session_id']='draft-'.bin2hex(random_bytes(8));
