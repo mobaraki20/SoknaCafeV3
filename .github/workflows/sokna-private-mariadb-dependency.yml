@@ -1,0 +1,29 @@
+name: Private MariaDB runtime dependency retrieval
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-private-mariadb-dependency.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch missing library from exact upstream image
+        shell: bash
+        run: |
+          set -euo pipefail
+          image=mariadb@sha256:75079c0fb96894284d00d035bc4bef94234814f6f6c28b79877bc69d3285d760
+          docker pull "$image"
+          docker run --rm --entrypoint /bin/bash "$image" -c 'set -eu; p=$(find /lib /usr/lib -name liburing.so.2 -print -quit); test -n "$p"; cat "$p"' > liburing.so.2
+          test -s liburing.so.2
+          file liburing.so.2
+          sha256sum liburing.so.2 > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-PRIVATE-MARIADB-LIBURING-ONLY
+          path: |
+            liburing.so.2
+            SHA256SUMS
+          retention-days: 7
