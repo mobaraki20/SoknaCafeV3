@@ -1,6 +1,6 @@
 {
   "schema": "sokna-public-host-preflight-continuity-v1",
-  "status": "OFFLINE_RELEASE_INPUTS_FROZEN_FIELD_TRANSITION_DEFERRED",
+  "status": "LIVE_READ_ONLY_PREFLIGHT_AND_ONLINE_BACKUP_PASS_INSTALL_DEFERRED",
   "candidate": "35jm",
   "support_timestamp": "2026-11-30T20:17:53.010Z",
   "observed_origin": "35jb",
@@ -134,5 +134,44 @@
     "public_update_delivery_authorized": false,
     "full_four_package_delivery_complete": false,
     "windows": "KEEP"
+  },
+  "live_field_evidence": {
+    "status": "LIVE_READ_ONLY_PREFLIGHT_AND_ONLINE_BACKUP_PASS_INSTALL_DEFERRED",
+    "preflight": {
+      "timestamp": "2026-12-01T21:44:02Z",
+      "report_sha256": "277f79b6f0609154d551f8e4ece8ab61546c0c453bdb93b5a8124e609f0eb6d7",
+      "php": "8.2.36 CLI via cPanel cron",
+      "matched_product_files": 258,
+      "mismatches": 0,
+      "owner_old_pin_matches": true,
+      "lifecycle_lock_exists": true,
+      "owner_writable": true,
+      "ledger_count": 12,
+      "unresolved_update": false,
+      "table_count": 28,
+      "pending_takeovers": 0,
+      "pending_reenrollments": 0,
+      "storage_outside_public_html": false
+    },
+    "backup": {
+      "timestamp": "2026-12-01T21:49:02Z",
+      "report_sha256": "752c4ec8205337da0d2be6fb9fd34abbafc948b85241f57da3dd8fbb422ca84d",
+      "file_count": 1736,
+      "table_count": 28,
+      "archive_hash_match": true,
+      "live_inventory_unchanged": true,
+      "dump_exit_code": 0,
+      "independent_restore_verified": false,
+      "writer_quiescence_verified": false
+    },
+    "transfer_archive": {
+      "name": "SOKNA-35JM-EXACT-ONE-FILE-TRANSFER-NOT-INSTALL.zip",
+      "sha256": "49658f59f104ea4afcaa4de17485484aac8cc15124d76ff59fe662ce99ae009e"
+    },
+    "owner_refuses_manual_restore_db_creation": true,
+    "confirmed_old_to_new_dependency": "Target complete() writes installation_takeovers.binding_epoch from migration 0013; do not preinstall owner file on live schema 12.",
+    "next": "No manual actions now. Only resume when owner authorizes a maintenance window and an independently restorable backup; automation must establish writer quiescence and use exact approved sequence. Cannot perform live execution or verify host-side backups remotely. Do not send further speculative tools or repeat completed preflight/online backup experiments. Preserve operational Public.",
+    "installation_authorized": false,
+    "product_changes": 0
   }
 }
