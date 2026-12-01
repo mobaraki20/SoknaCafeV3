@@ -1,0 +1,43 @@
+name: Private offline MariaDB runtime retrieval (no business data)
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-private-mariadb-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Acquire official MariaDB 10.6 runtime only
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker pull mariadb:10.6
+          docker image inspect mariadb:10.6 --format '{{json .RepoDigests}}' > image-digests.json
+          docker run --rm --entrypoint /bin/bash mariadb:10.6 -c '
+            set -eu
+            mariadbd --version >&2
+            mkdir /tmp/runtime
+            for x in /usr/sbin/mariadbd /usr/bin/mariadb /usr/bin/mariadb-dump /usr/bin/my_print_defaults /usr/bin/mariadb-install-db /bin/bash; do
+              [ -f "$x" ]
+              cp -L --parents "$x" /tmp/runtime
+              ldd "$x" 2>/dev/null | awk "/=> \\// {print \\$3} /^ *\\// {print \\$1}" | while read -r lib; do cp -L --parents "$lib" /tmp/runtime; done
+            done
+            cp -a --parents /usr/share/mysql /tmp/runtime
+            if [ -d /usr/lib/mysql/plugin ]; then cp -a --parents /usr/lib/mysql/plugin /tmp/runtime; fi
+            if [ -d /usr/lib/x86_64-linux-gnu/mariadb*/plugin ]; then cp -a --parents /usr/lib/x86_64-linux-gnu/mariadb*/plugin /tmp/runtime; fi
+            mariadbd --version > /tmp/runtime/VERSION.txt
+            tar -C /tmp/runtime -czf - .
+          ' > runtime.tar.gz
+          sha256sum runtime.tar.gz > runtime.sha256
+          tar -tzf runtime.tar.gz | grep -E "mariadbd$|/mariadb$|mysql_system_tables.sql$"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-PRIVATE-MARIADB-RUNTIME-ONLY
+          path: |
+            runtime.tar.gz
+            runtime.sha256
+            image-digests.json
+          retention-days: 7
