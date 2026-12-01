@@ -1,6 +1,6 @@
 {
   "schema": "sokna-public-host-preflight-continuity-v1",
-  "status": "FIELD_PREFLIGHT_STOPPED_URL_CORRECTED_RETRY_PENDING",
+  "status": "FIELD_GATE_MODE_STOP_CORRECTED_NONROOT_REHEARSAL_COMMITTED_RETRY_PENDING",
   "candidate": "35jm",
   "support_timestamp": "2026-11-30T20:17:53.010Z",
   "observed_origin": "35jb",
@@ -303,6 +303,40 @@
     "changes": "Exact configured URL allowlist corrected; separate v2 private directory and report; same controller lock; initial retry admitted only on known preflight-only previous failure. No product payload/owner/catalog changes.",
     "validation": "PHP 8.2 lint and focused exact URL / previous-result rejection tests passed. Original payload and owner byte-identical. Prior full lab rehearsal reused, no new full rehearsal or actual field success claimed.",
     "result_path": "/home/soknagro/sokna-35jm-install-v2-result.json",
+    "field_installation_verified": false
+  },
+  "field_install_attempt_v2": {
+    "status": "STOPPED",
+    "phase": "preflight",
+    "error": "GATE_MODE",
+    "report_sha256": "8cc90505b2d4b357629aabb2a962acaede45d969ea024023fce3fa603eafd7a0",
+    "finished_at": "2026-12-01T23:17:07+00:00",
+    "production_database_may_have_changed": false,
+    "published": false,
+    "gate_still_active": false,
+    "original_path": null,
+    "root_cause": "GATE_MODE conflates inability to chgrp temporary gate to original root group and chmod failure. Unassignable group reproduced under nonroot fixture; host's exact subcause not proven.",
+    "corrected_installer_sha256": "94cb75ece61acb8b304608bc6d9b83d95bf68575513699eab481a5f25226a0b8",
+    "corrected_installer_bytes": 2027167,
+    "changes": "Gate uses current owner/group, mode 0755 verified. Inventory metadata preflight rejects unpreservable group-specific POSIX access before site isolation. Copy preserves bytes, uid, mode; permits different gid only if group and other permission bits identical, with explicit fallback count; original remains intact. No special modes accepted. Both prior no-mutation stop receipts required, distinct v3 paths, same lock. Exact embedded catalog/update/owner unchanged.",
+    "focused_tests": "PHP lint plus nonroot unassignable group, maintenance gate, byte+mode copy, no unauthorized chgrp, group-specific fail-closed passed.",
+    "nonroot_full_rehearsal": {
+      "status": "COMMITTED",
+      "completed_at": "2026-12-01T23:21:36Z",
+      "groups_examined": 2,
+      "equivalent_permission_group_fallbacks": 1,
+      "known_public_routes_gated": true,
+      "app_db_connections_drained": true,
+      "original_file_preimage_preserved": true,
+      "fresh_dump_verified_complete": true,
+      "new_backup_exact_native_restore_verified": false,
+      "all_259_target_pins_verified": true,
+      "migration_count": 13,
+      "business_data_preserved": true,
+      "health_verified": true,
+      "scope": "Private real MariaDB restored from uploaded original backup, PHP 8.2, nonroot account with foreign group on original root, src directory and protected owner file; loopback PHP router; synthetic origin filesystem and host-specific substitutions. Native prior SQL restore already verified. POSIX mode equivalence only; actual cPanel routing, ACL, metadata and field success remain unverified."
+    },
+    "result_path": "/home/soknagro/sokna-35jm-install-v3-result.json",
     "field_installation_verified": false
   }
 }
