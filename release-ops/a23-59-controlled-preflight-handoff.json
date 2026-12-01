@@ -1,0 +1,68 @@
+{
+  "schema": "sokna-controlled-partial-handoff-v1",
+  "status": "EXACT_BYTES_CONTROLLED_HANDOFF_FOR_OPERATOR_PREFLIGHT",
+  "date": "2026-12-01",
+  "source_sha256": "80125bc7ed20030bd860e13c848fa69946189cab6ee16c0b6b41c4809b5b946c",
+  "source_files": 886,
+  "migrations": 106,
+  "product_changes": 0,
+  "windows": "KEEP",
+  "packages": {
+    "LOCAL-231GV-CONTROLLED-UPDATE.zip": {
+      "sha256": "08cfc3b08fc4e246bcd503ab9c1dffa8a2f6ddbceb7809f40c329b13dbddd6ab",
+      "bytes": 9451475
+    },
+    "LOCAL-231GV-CLEAN-WEB.zip": {
+      "sha256": "848ee3e7dd9cd63138cec4b21e06eb26e5eaeb9d1c38252992ff73acaa7eaaa9",
+      "bytes": 9502502
+    },
+    "PUBLIC-35JM-CLEAN.zip": {
+      "sha256": "8012c0e4d527993ca973e25eae53097b1905f0b67cab3c8b47e61fdf671fcfc8",
+      "bytes": 1443491
+    }
+  },
+  "local": {
+    "factory_run": 46661973534,
+    "exact_envelope_run": 46673209295,
+    "artifact": 15502201502,
+    "receipts": [
+      15502131597,
+      15502905988,
+      15501816918
+    ],
+    "all_three_pass": true,
+    "normal_phase": "COMMITTED",
+    "interrupted_phases": "RECOVERED_TO_PREVIOUS_SLOT",
+    "only_qualified_origin": "231gk",
+    "origin_tree": "b8019526c9fcbbe65bc5cf564769e62ca9175b956dfaee8cade6097f60309b52",
+    "maintenance_source_ref": "d4bf92845de03dbf781510deb34d313fe7b09724",
+    "installed_binary_verified": false,
+    "clean_artifact": 15501741399
+  },
+  "public": {
+    "factory_run": 46661973674,
+    "clean_artifact": 15501931272,
+    "clean_root_and_nested_pass": true,
+    "update_run": 46662511057,
+    "update_sha256": "8772e96e03293f5d149ce120522c0a4cf38e7c2a9251bd96e01c46c5dc9215ac",
+    "update_included": false,
+    "update_delivery_authorized": false,
+    "blocker": "Protected owner transition is QA-only. Both exact disposable routes passed; no production installer approved. Establish supported operational owner procedure with actual host preflight; do not remove QA restrictions or repackage product."
+  },
+  "clean_run": 46672882155,
+  "bundle": {
+    "file": "SOKNA-231GV-35JM-CONTROLLED-PREFLIGHT-HANDOFF.zip",
+    "sha256": "cf62276c4b20a06510620f37558c592b2eb77efb09b11943e70519ed87f617bf",
+    "bytes": 20335490,
+    "receipt_sha256": "657e00ae2ec788871483989109a802c3fcc6a61ea4b8d910df38bd47a82c3755",
+    "resume_sha256": "2ee0de680d96cc351b6a5d90352770b12c8a0b0199dd87cfc076739cf97a83b0",
+    "verifier_sha256": "7d71c56a2e57b2be051c78c2cf9bc83d09169af745c0beeddb5973569a5cbc4a"
+  },
+  "controlled_handoff_for_preflight": true,
+  "field_install_authorized": false,
+  "production_host_accepted": false,
+  "automatic_deployment_authorized": false,
+  "full_four_package_delivery_complete": false,
+  "requires_verified_backup_and_exact_host_preflight": true,
+  "old_REG003_paperwork_not_gate": true
+}
