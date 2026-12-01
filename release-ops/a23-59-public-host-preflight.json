@@ -1,6 +1,6 @@
 {
   "schema": "sokna-public-host-preflight-continuity-v1",
-  "status": "LIVE_READ_ONLY_PREFLIGHT_AND_ONLINE_BACKUP_PASS_INSTALL_DEFERRED",
+  "status": "FIELD_QUALIFICATION_STOPPED_CPANEL_API",
   "candidate": "35jm",
   "support_timestamp": "2026-11-30T20:17:53.010Z",
   "observed_origin": "35jb",
@@ -173,5 +173,21 @@
     "next": "No manual actions now. Only resume when owner authorizes a maintenance window and an independently restorable backup; automation must establish writer quiescence and use exact approved sequence. Cannot perform live execution or verify host-side backups remotely. Do not send further speculative tools or repeat completed preflight/online backup experiments. Preserve operational Public.",
     "installation_authorized": false,
     "product_changes": 0
+  },
+  "cpanel_qualification": {
+    "status": "STOPPED",
+    "checked_at": "2026-12-01T22:16:02+00:00",
+    "report_sha256": "2766678e03e8c81a5694ac608efc690c06aa8927b0c9bb94dfae539e099fbd4f",
+    "stop_phase": "cpanel_provision",
+    "stop_code": "CPANEL_API_COMMAND_FAILED",
+    "live_product_modified": false,
+    "independent_database_restore_verified": false,
+    "independent_file_restore_verified": false,
+    "external_writer_quiescence_verified": false,
+    "temporary_resources_cleanup_complete": false,
+    "temporary_database_creation_unconfirmed": "soknagro_sr244b1",
+    "live_installation_authorized": false,
+    "backup_retained": true,
+    "next": "No speculative retries. Remove qualification cron if still active. Temporary database existence unconfirmed; never delete existing production database. Do not claim completion. No deployment until supported restore and isolation path is established."
   }
 }
