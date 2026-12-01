@@ -1,6 +1,6 @@
 {
   "schema": "sokna-public-host-preflight-continuity-v1",
-  "status": "PRIVATE_CONTROLLED_INSTALL_REHEARSAL_COMMITTED_FIELD_ATTEMPT_PENDING",
+  "status": "FIELD_PREFLIGHT_STOPPED_URL_CORRECTED_RETRY_PENDING",
   "candidate": "35jm",
   "support_timestamp": "2026-11-30T20:17:53.010Z",
   "observed_origin": "35jb",
@@ -285,6 +285,24 @@
     "health_verified": true,
     "prior_commit_failure": "Missing ctype in private PHP runtime; corrected dependency and preflight; resumed exact transaction, then independent full clean rehearsal passed.",
     "scope": "Loopback PHP test router, original clean code with synthetic storage and restored actual database. Host-specific path, user, URL, dump binary and file-archive hash substitutions. Not real cPanel verification. No actual production change or completed installation claimed. Operator may attempt controlled one-shot path with fresh live preconditions; stop on mismatch; hold maintenance after uncertain schema change. No raw business data exported.",
+    "field_installation_verified": false
+  },
+  "field_install_attempt": {
+    "status": "STOPPED",
+    "phase": "preflight",
+    "error": "PUBLIC_BASE_URL_INVALID",
+    "report_sha256": "068602279e1f39a3624ead52f99de9fb19817b11189a9255d1a7337a315d6642",
+    "finished_at": "2026-12-01T23:11:02+00:00",
+    "production_database_may_have_changed": false,
+    "published": false,
+    "gate_still_active": false,
+    "original_path": null,
+    "root_cause": "Installer hardcoded wrong host soknaspace.ir. Actual prior support deployment base is https://www.soknagroup.ir/public.",
+    "corrected_installer_sha256": "46caf9088335481332302cdae5e247daf5f41f903782ab5717e0071ce4f5d2d2",
+    "corrected_installer_bytes": 2025764,
+    "changes": "Exact configured URL allowlist corrected; separate v2 private directory and report; same controller lock; initial retry admitted only on known preflight-only previous failure. No product payload/owner/catalog changes.",
+    "validation": "PHP 8.2 lint and focused exact URL / previous-result rejection tests passed. Original payload and owner byte-identical. Prior full lab rehearsal reused, no new full rehearsal or actual field success claimed.",
+    "result_path": "/home/soknagro/sokna-35jm-install-v2-result.json",
     "field_installation_verified": false
   }
 }
