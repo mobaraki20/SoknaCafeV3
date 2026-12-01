@@ -198,11 +198,92 @@
     "decision": "release-ops/A23_59_R146_CONFIRMED_CORRECTION_FA.md",
     "parent_sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed",
     "source_candidate_sha256": "78d78a372e835a01b0208d71a422cad5081b08afdde1817f43945a2f0b23f07f",
-    "source_candidate_not_factory_accepted": true,
+    "source_candidate_not_factory_accepted": false,
     "local_component_unchanged": true,
     "public_changed_files": 2,
     "scope": "original R148 N06 warning/title direct contract only",
     "reproduced_defect": true,
-    "existing_conditions_unchanged": true
+    "existing_conditions_unchanged": true,
+    "factory_runtime_qa_accepted": true
+  },
+  "current_corrected_candidate": {
+    "status": "FROZEN_CORRECTED_PUBLIC_FACTORY_RUNTIME_QA_ACCEPTED_RETAINED_LOCAL_OPERATOR_BLOCKED",
+    "source_sha256": "78d78a372e835a01b0208d71a422cad5081b08afdde1817f43945a2f0b23f07f",
+    "local": {
+      "version": "231gu",
+      "factory_run": 46636059703,
+      "runtime_run": 46636890057,
+      "clean_sha256": "b8b7bef7a8bf72f837d6a001d11f4140cafb557ab60d501af656984b3b617f87",
+      "update_sha256": "cb513bca4c01fbc7aa58d3c2760730c4f75ba3afde748aaf43c40f9f886f723c",
+      "source_tree_sha256": "70aae208fae3bf56f6f986e6a98ce79ab6c38a9a33e684a2dd0420d7ca104882",
+      "source_archive_at_producer": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed",
+      "retained_exact": true,
+      "rebuild": false,
+      "actual_installed_binary_verified": false
+    },
+    "public": {
+      "version": "35jl",
+      "factory_run": 46657326258,
+      "producer_artifact": 15492681530,
+      "source_artifact": 15492546879,
+      "final_receipt_artifact": 15493080944,
+      "shared_receipt_artifact": 15490854442,
+      "clean_sha256": "d5a90faac5c7f279f4fc13e823a8bad8ca595d6bfc3398e209e76334766f19b7",
+      "update_sha256": "ea18125f376ff53a4c3ca40076dda359d13c92da3229f41b005b6324755abced",
+      "managed_tree_sha256": "2c9fcc015b96012d6281ba53dad39e5bb0a9f44409dd43dd8c067f8b68609e3b",
+      "runtime_run": 46657642555,
+      "routine_artifact": 15492567190,
+      "emergency_artifact": 15492836560,
+      "both_routes_pass": true,
+      "baseline": "35jb",
+      "backup_restore_verified_disposable": true,
+      "field_host_tested": false
+    },
+    "independent_continuity": {
+      "receipt_sha256": "9d021be4d2f8162133ec07f1753c182d726ef7684f08d6e92afdbc6ab6659471",
+      "contract_sha256": "bdd60ac20933dcf71c9f4e537dd385605fc938d88177a3ac56871d2e87401608",
+      "script_sha256": "5310419bae637b6578d4e2e2d5fd352e43b42dcefed43bb2d4e63a1d6973df31",
+      "negative_controls_sha256": "d787d127e827013905de6cf0c048f66753ad759cfbfcff82abaf362e6ddf7fea",
+      "negative_cases_rejected": 6,
+      "source_paths": 886,
+      "declared_paths": 43,
+      "removed": 0,
+      "sql": 106,
+      "public_protected": 6,
+      "prior_matrix_rows": 42,
+      "owner_occurrences_matched": 69,
+      "baseline_artifact": 15254366335,
+      "combined_receipt_sha256": "8adf0427c2071b6a6e220d4849138bd76809d3e64f37cf51c8fc4331f7e281e1"
+    },
+    "original_reg003": {
+      "gate_result": "BLOCKED",
+      "decision_sha256": "8145b78e051ace46b4335659ad629166e4944b6320720fee79d0b87413119ea6",
+      "report_sha256": "1f29070b25a50101103ffd395917a572afcc02542e343560eb93b9b029dd819f",
+      "pending": [
+        "r146_toast_dialog_behavior_audited",
+        "approved_fix_matrix_verified",
+        "visual_regression_source_verified",
+        "source_package_identity_verified"
+      ],
+      "qa_identity_pass": true,
+      "operator_identity_not_created": true,
+      "host_comparison_diagnostic_only": true,
+      "remaining_full_event_context_not_direct_call_contract": true,
+      "approved_fix_denominator_not_proven": true,
+      "visual_all_required_issues_not_proven": true
+    },
+    "evidence_archive": {
+      "file": "SOKNA-A23-59-R146-FACTORY-CONTINUITY-EVIDENCE-QA-ONLY.zip",
+      "sha256": "ac035d749c95bea199086209b68e4b40d1cc334d65a2bf210f95863a1502926d",
+      "bytes": 52378
+    },
+    "factory_accepted": true,
+    "source_approved": false,
+    "full_reg003_pass": false,
+    "operator_package_created": false,
+    "production_authorized": false,
+    "delivery_authorized": false,
+    "windows_policy": "KEEP",
+    "new_product_changes_this_stage": 0
   }
 }
