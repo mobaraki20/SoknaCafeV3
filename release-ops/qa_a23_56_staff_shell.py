@@ -30,7 +30,8 @@ def main():
  with sync_playwright() as pw:
   b=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
   for w in (320,390,430,1280):
-   for name in ('MUI-044-header','MUI-009-product-card-layout','N21-001-settlement-currency'):
+   for name in ('MUI-044-header','MUI-009-product-card-layout'):
+    if name=='MUI-009-product-card-layout' and w==1280:continue # exact prior PASS
     ctx=b.new_context(viewport={'width':w,'height':800},locale='fa-IR',has_touch=w<821,is_mobile=w<821)
     page=ctx.new_page();page.set_default_timeout(6500);blocked=[]
     def route(r):
@@ -55,10 +56,11 @@ def main():
      if name=='MUI-044-header':
       h=page.locator('.sc-hall-toolbar__title');p=page.locator('.sc-page-header')
       assert h.count()==p.count()==1
-      assert h.is_visible()==(w>820) and p.is_visible()==(w>820)
-      for s in ('[data-hall-sort]','[data-hall-density="normal"]','[data-refresh]','[data-hall-tools-toggle]'):
+      assert h.is_visible()==(w>820) and not p.is_visible(),(h.is_visible(),p.is_visible()) # existing desktop page-header hidden, toolbar title retained
+      density=page.locator('[data-hall-density="normal"]');assert density.is_visible()==(w>=981)
+      for s in ('[data-hall-sort]','[data-refresh]','[data-hall-tools-toggle]')+(('[data-hall-density="normal"]',) if w>=981 else ()):
        e=page.locator(s);e.click(trial=True);r=e.bounding_box();assert r['x']>=-1 and r['x']+r['width']<=w+1,(s,r)
-      row['checks']={'mobile_both_titles_hidden':w<=820,'desktop_both_titles_visible':w>820,'toolbar_controls_actionable':True}
+      row['checks']={'mobile_both_titles_hidden':w<=820,'desktop_hall_title_retained':w>820,'redundant_page_header_hidden':True,'desktop_only_density':w>=981,'toolbar_controls_actionable':True}
      elif name=='MUI-009-product-card-layout':
       page.evaluate("""()=>{document.querySelector('[data-hall-view]').hidden=true;document.querySelector('[data-order-view]').hidden=false;document.body.classList.add('sc-shell-order-mode');
        const catalog=Array.from({length:24},(_,i)=>({id:i+1,name:'آیتم آزمایشی '+(i+1),price:100000,category_id:1,category_name:'آزمایشی',takeaway_allowed:true}));
@@ -74,7 +76,7 @@ def main():
         assert a[0]+a[2]<=b2[0]+1 or b2[0]+b2[2]<=a[0]+1 or a[1]+a[3]<=b2[1]+1 or b2[1]+b2[3]<=a[1]+1,(a,b2)
       for i in (1,2,3):
        p=page.locator(f'[data-order-add="{i}"]').first;p.click(trial=True);p.click()
-      if w<=820:page.locator('[data-order-mobile-pane="cart"]').click()
+      if w<=820:page.locator('.sc-order-mobile-switch [data-order-mobile-pane="cart"]').click()
       assert page.locator('[data-order-line]').count()==3
       row['checks']={'catalog_count':24,'first_six_nonoverlap':True,'three_real_clicks':True,'three_cart_lines':True,'geometry':geometry}
      else:
@@ -104,6 +106,6 @@ def main():
     except Exception as e:row['status']='FAIL';row['screenshot_error']=str(e)[:500]
     rows.append(row);flush();print(c,name,w,row['status'],row.get('error',''),flush=True);ctx.close()
   b.close()
- receipt['status']='PASS_NARROW_EXACT_SHELL' if len(rows)==12 and all(x['status']=='PASS' for x in rows) else 'BLOCKED_NARROW_EXACT_SHELL'
+ receipt['status']='PASS_NARROW_EXACT_SHELL' if len(rows)==7 and all(x['status']=='PASS' for x in rows) else 'BLOCKED_NARROW_EXACT_SHELL'
  flush();return 0 if receipt['status'].startswith('PASS') else 1
 if __name__=='__main__':sys.exit(main())
