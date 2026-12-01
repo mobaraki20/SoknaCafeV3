@@ -164,3 +164,7 @@ python3 release-ops/source_gate.py --source /path/to/EXACT-SOURCE.zip --componen
 - سازنده‌های بعدی باید گیت `.github/workflows/sokna-release-candidate-gate.yml` را فراخوانی کنند و در رسید، `built_inside_factory` و `factory_validated_exact_bytes` را جدا گزارش کنند. ابزار `release-ops/candidate_admission.py` اتصال فراداده سازنده، Artifact، SHA و ساختار را fail-closed بررسی می‌کند.
 - آزمون ساختاری این گیت، سورس واقعیِ تأییدشده، Migration/DB-forward، نصب Windows/host و چاپ فیزیکی را **خودبه‌خود تأیید نمی‌کند**؛ تا زمان پیوست‌شدن آزمون مالک هر مؤلفه و پذیرش میدانی همان SHA، `operator release BLOCKED` است.
 - دستور استفاده و مثال قرارداد: [UNIFIED_CANDIDATE_INTAKE_RUNBOOK_FA.md](UNIFIED_CANDIDATE_INTAKE_RUNBOOK_FA.md). مسیر ویژهٔ R265/R266 فقط استثنای سازگاری Emergency مبدأ 35ic است.
+
+
+## ادامه صرفاً انتشار — ۱ دسامبر ۲۰۲۶
+پیش از هر QA یا ساخت بسته در کاندید جاری، [تصمیم تثبیت و تطبیق شواهد A23-59](A23_59_RELEASE_ONLY_RECONCILIATION_FA.md) را بخوان. پذیرش‌های قبلی با دامنه و هویت معتبر مقدم بر برچسب‌های قدیمی هستند. نقص مدرک را نقص محصول فرض نکن؛ هیچ توسعه، بازسازی، تغییر Windows یا گیت جدید برای جبران مدرک ناقص مجاز نیست. فقط وابستگی مؤثر تغییرکرده یا رگرسیون بازتولیدشده در دامنه انتشار بررسی شود. اصل گیت REG-003 و احراز دقیق بسته نهایی و حفاظت داده ثابت‌اند.

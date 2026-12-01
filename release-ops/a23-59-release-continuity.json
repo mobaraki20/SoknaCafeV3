@@ -1,0 +1,196 @@
+{
+  "schema": "sokna-release-continuity-projection-v1",
+  "date": "2026-12-01",
+  "checkpoint": "A23-59",
+  "source_sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed",
+  "source_approved": false,
+  "scope": "Existing 231gk/35jb update priority; no scope expansion or gate waiver; preserve A21 accepted criteria",
+  "authority": {
+    "reg003": "https://drive.google.com/open?id=10BFEGLCs2DVb4yJC9bh0poldfHI9hEH6",
+    "stage50B": "https://drive.google.com/open?id=1ab8KrRW6fbOe35AT9kwE2oHsBm0U34CR",
+    "stage52": "https://drive.google.com/open?id=1bppvuzqj6MmUU_2BFnWIaIwOzFkBBTGt",
+    "a21_latest": "https://drive.google.com/open?id=1o_nxF1BfDmCLqrCD26-U6fCFydh3awW5",
+    "a21_21_cases": "https://drive.google.com/open?id=1szbj64KiXwKT2e08o82FFZnIbBrGKBLY"
+  },
+  "historical_essentials": [
+    {
+      "id": "SYS-L520",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46035057016,
+        46122453416,
+        46122947853,
+        46636890057,
+        46636890040
+      ],
+      "scope": "Exact A23-59 existing-origin normal native and dual Public route QA PASS. Installed binary/host and final operator identity separate.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    },
+    {
+      "id": "SYS-L521",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46035057016,
+        46047859562,
+        46122947853,
+        46636890057
+      ],
+      "scope": "Exact A23-59 GK interruption recovery at APACHE_STOPPED and POINTER_SWITCHED PASS; prior late response/readback preserved. No replay of successful installation tests.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    },
+    {
+      "id": "SYS-L523",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46051883882,
+        46061159826,
+        46064469872,
+        46127057760,
+        46139096748,
+        46140127761,
+        46153925992
+      ],
+      "scope": "A21 Windows CLI acceptance and subsequent scratch/restore-identity/independent restore evidence retained; BusinessBackupService and authority dependency changed since A21. Only reconcile exact changed recovery dependencies against later receipts; not a new whole restore backlog.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    },
+    {
+      "id": "SYS-L524",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46053021698,
+        46141940371,
+        46142364836,
+        46153719588
+      ],
+      "scope": "Prior peer/fence, guarded transfer, signed guest ACK and browser evidence retained. Later authority/sync dependency changes require narrow evidence linkage, not general peer testing.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    },
+    {
+      "id": "SYS-L544",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46064469872,
+        46127057760,
+        46140127761,
+        46153925992
+      ],
+      "scope": "A21 CLI seed/media proof supersedes old partial label; preserve. Same changed recovery dependency linkage as SYS-L523, shared evidence not duplicate tests.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    },
+    {
+      "id": "SYS-L545",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46035057016,
+        46025224471,
+        46064469872,
+        46138865463,
+        46153925992,
+        46154517151
+      ],
+      "scope": "Prior multipart, restore and subsequent Windows/Vault evidence retained; link only affected dependency proofs.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    },
+    {
+      "id": "SYS-L546",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46035057016,
+        46025224471,
+        46064469872,
+        46139096748,
+        46153925992
+      ],
+      "scope": "Prior corrupt ciphertext/recovery rejection and later scratch/restore evidence retained; link only affected dependency proofs.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    },
+    {
+      "id": "GUEST-L346",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46022644947,
+        46064469872,
+        46126999449
+      ],
+      "scope": "A21 actual child kill before/after commit PASS. Local GuestContent/identity/bootstrap.php and all SQL: 99 exact prior files; Bootstrap.php only changed TableChangeService wiring. Preserve original cleanup scope; no rerun absent affected dependency or reproduced failure.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    },
+    {
+      "id": "FIN-L220",
+      "latest_historical_status": "QA_PASS_IN_TESTED_SCOPE_A21_20261128",
+      "runs": [
+        46124830652
+      ],
+      "scope": "Original FINANCE=0 VERIFY=0 REPORTS=0 REPRINT=0; unrelated UI=1 retained. 106 Local Finance/Tax/Expenses/migration files exact. Finance API diff adds only separately routed account_preview_print branch; no existing financial action removed. Preserve original explicit-date/expense/tax scope, no blanket acceptance of later Hall/print/field or untested forms.",
+      "new_product_defect_proven": false,
+      "reopen_whole_case": false
+    }
+  ],
+  "exact_comparison": {
+    "a21_factory_artifact": 15254366335,
+    "a21_factory_sha256": "76a867499464817047e0f04c1e772ee3d7d54c759e3fee29a64251f1e819412b",
+    "a2359_handoff_sha256": "4c26c8cd067b2001ab825ee2818fd7c55120fd1fd8fef65028b48b7429a955d0",
+    "source_paths": 886,
+    "declared_functional_delta": 42,
+    "removed": 0,
+    "added": 2,
+    "prior_clean_to_current_source_identical": 837,
+    "prior_clean_to_current_clean_identical": 836,
+    "prior_clean_to_current_clean_metadata_differences": 8,
+    "local_regenerated_managed_inventory_explains_extra_metadata": true,
+    "local_update_inner_web_exact_clean": true,
+    "public_update_payload_exact_clean_except_six_protected": true,
+    "original_105_sql_preserved": true,
+    "new_public_migration": 1,
+    "guest_gc_99_exact": true,
+    "finance_tax_expenses_sql_106_exact": true
+  },
+  "remaining_original_reg003": [
+    {
+      "id": "r146_toast_dialog_behavior_audited",
+      "status": "PARTIAL_EVIDENCE_NOT_NEW_PRODUCT_DEFECT",
+      "next": "Reconcile original approved event contexts with prior exact dispatcher, guest and diagnostics receipts. No new broad event sweep."
+    },
+    {
+      "id": "approved_fix_matrix_verified",
+      "status": "EVIDENCE_RECONCILIATION_REQUIRED",
+      "next": "Use latest per-ID acceptance; map approved scope and actually affected dependencies. No reimplementation from old labels."
+    },
+    {
+      "id": "visual_regression_source_verified",
+      "status": "EVIDENCE_RECONCILIATION_REQUIRED",
+      "next": "Use reviewed images already recorded; only identify original approved criteria lacking relevant evidence."
+    },
+    {
+      "id": "source_package_identity_verified",
+      "status": "QA_EXACT_PASS_OPERATOR_NOT_CREATED",
+      "next": "Use established controlled operator procedure for final exact identity only after applicable source acceptance; never rename QA as operator."
+    }
+  ],
+  "release_scope_separation": {
+    "original_hold_count": 27,
+    "historical_hold_closed": 19,
+    "merged": 1,
+    "residual": 7,
+    "residual_is_new_release_backlog": false,
+    "field_acceptance_separate": true,
+    "fresh_install_separate_from_existing_update": true,
+    "windows": "KEEP"
+  },
+  "factory_accepted": true,
+  "full_reg003_pass": false,
+  "operator_package_created": false,
+  "delivery_authorized": false,
+  "production_authorized": false,
+  "new_product_tests": 0,
+  "product_changes": 0,
+  "new_release_gates": 0
+}

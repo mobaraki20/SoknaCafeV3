@@ -27,7 +27,8 @@
     "Do not reopen closed original criterion absent reproduced regression, affected dependency change requiring scoped validation, or explicit changed requirement.",
     "Field acceptance is separate from source closure. No new host tool/support prerequisite.",
     "Use existing live issue IDs and residual criteria, no duplicate backlog or new gate.",
-    "Missing evidence is not a new product decision; do not ask owner to retest or decide technical QA."
+    "Missing evidence is not a new product decision; do not ask owner to retest or decide technical QA.",
+    "2026-12-01 owner release-only freeze: latest A21 evidence supersedes Stage 50B/52 pending labels. See current release-only reconciliation. No product mutation or repeated broad QA to close documentation gaps."
   ],
   "counts": {
     "closed_source": 11,
@@ -298,9 +299,11 @@
     "source_approved": false,
     "operator_package_created": false,
     "production_authorized": false,
-    "delivery_authorized": false
+    "delivery_authorized": false,
+    "current_continuity_record": "release-ops/a23-59-release-continuity.json",
+    "factory_qa_accepted": true
   },
   "windows": "KEEP",
   "parent_frozen_qa_source_sha256": "ff5a6d9607a3e729f0cdb923efd9478fe28f9e4c52272cad15774260fc22a7ef",
-  "source_state": "INTEGRATED_SOURCE_ONLY_SUCCESSOR_NOT_FACTORY_QUALIFIED"
+  "source_state": "FROZEN_EXACT_FACTORY_AND_TARGETED_RUNTIME_QA_ACCEPTED_OPERATOR_BLOCKED"
 }

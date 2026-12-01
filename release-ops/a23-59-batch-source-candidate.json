@@ -107,5 +107,12 @@
     "bytes": 32686902,
     "members": 27,
     "receipt_sha256": "1fa1cd57dd4d8b831567082f88df2ccc6eea12331f57052ff0b60e635d645b81"
+  },
+  "release_only_continuity": {
+    "record": "release-ops/a23-59-release-continuity.json",
+    "decision": "release-ops/A23_59_RELEASE_ONLY_RECONCILIATION_FA.md",
+    "latest_historical_essentials_accepted_in_original_scope": 9,
+    "do_not_reopen_prior_pass_without_specific_cause": true,
+    "source_frozen": true
   }
 }
