@@ -1,6 +1,6 @@
 {
   "schema": "sokna-public-host-preflight-continuity-v1",
-  "status": "NATIVE_DB_RESTORE_PASS_LIVE_TRANSITION_STILL_UNQUALIFIED",
+  "status": "PRIVATE_CONTROLLED_INSTALL_REHEARSAL_COMMITTED_FIELD_ATTEMPT_PENDING",
   "candidate": "35jm",
   "support_timestamp": "2026-11-30T20:17:53.010Z",
   "observed_origin": "35jb",
@@ -264,5 +264,27 @@
       "bootstrap_note": "Private installer copy skipped resolveip presence check only with --force; DNS not used. Original server and migration bytes unchanged."
     },
     "no_business_data_exported": true
+  },
+  "controlled_install_lab": {
+    "status": "COMMITTED",
+    "installer": "sokna-35jm-install.php",
+    "installer_sha256": "1e6f691b07f3f00915a3c6e4e25b684da21fc48e336e7150b8ef4f00142c81c2",
+    "installer_bytes": 2025207,
+    "completed_at": "2026-12-01T23:06:52Z",
+    "php": "8.2.36",
+    "mariadb": "10.6.28",
+    "actual_backup_restored": true,
+    "fresh_lab_dump_restore_verified": true,
+    "all_28_table_fingerprints_match": true,
+    "rows": 1254,
+    "known_routes_gated_in_lab": true,
+    "app_db_sessions_drained_in_lab": true,
+    "atomic_protected_file_transfer": true,
+    "all_259_target_pins_verified": true,
+    "ledger_count": 13,
+    "health_verified": true,
+    "prior_commit_failure": "Missing ctype in private PHP runtime; corrected dependency and preflight; resumed exact transaction, then independent full clean rehearsal passed.",
+    "scope": "Loopback PHP test router, original clean code with synthetic storage and restored actual database. Host-specific path, user, URL, dump binary and file-archive hash substitutions. Not real cPanel verification. No actual production change or completed installation claimed. Operator may attempt controlled one-shot path with fresh live preconditions; stop on mismatch; hold maintenance after uncertain schema change. No raw business data exported.",
+    "field_installation_verified": false
   }
 }
