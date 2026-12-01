@@ -1,0 +1,23 @@
+
+/* Desktop Hall toolbar: keep the approved title and authorized controls reachable
+   when the account rail and navigation leave a narrow tables column. */
+@media (min-width:821px){
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-toolbar{
+    flex-wrap:wrap;height:auto;block-size:auto;min-block-size:62px;flex:0 0 auto;
+    padding:8px 13px;min-inline-size:0;max-inline-size:100%;
+  }
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-toolbar__title{
+    flex:0 0 auto;min-inline-size:max-content;max-inline-size:100%;
+  }
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-toolbar__grow{flex:1 1 0;min-inline-size:0}
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-zones:not(:empty){
+    flex:0 1 auto;min-inline-size:min(160px,100%);max-inline-size:100%;
+  }
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-zones:empty{display:none}
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-display-controls{
+    flex:0 0 auto;max-inline-size:100%;flex-wrap:wrap;
+  }
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-acceptance-button,
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-refresh,
+  body[data-page="operator"] [data-operator-workspace] .sc-hall-tools{flex:0 0 auto}
+}
