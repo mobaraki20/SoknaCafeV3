@@ -1,7 +1,7 @@
 {
   "schema": "sokna-working-source-intake-v1",
   "checkpoint": "A23-59",
-  "state": "BATCH_SOURCE_INTEGRATED_NOT_FACTORY_QUALIFIED",
+  "state": "FROZEN_EXACT_FACTORY_AND_TARGETED_RUNTIME_QA_ACCEPTED_OPERATOR_BLOCKED",
   "source": {
     "archive": "SOKNA-A23-59-BATCH-SOURCE-QA-ONLY.zip",
     "sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed",
@@ -45,9 +45,67 @@
   "original_hold_sha256": "aa3a1a7439b866d5ad4c32d2bac6d6717396d92cdde9e5965d45854fa75aada4",
   "windows": "KEEP",
   "source_approved": false,
-  "factory_accepted": false,
+  "factory_accepted": true,
   "full_reg003_pass": false,
   "operator_package_created": false,
   "production_authorized": false,
-  "delivery_authorized": false
+  "delivery_authorized": false,
+  "factory_scope": "same-run static exact QA only; not source or production approval",
+  "factory": {
+    "local": {
+      "run": 46636059703,
+      "artifact": 15479929299,
+      "shared_receipt": 15481731734,
+      "final_receipt": 15479944656,
+      "clean_sha256": "b8b7bef7a8bf72f837d6a001d11f4140cafb557ab60d501af656984b3b617f87",
+      "update_sha256": "cb513bca4c01fbc7aa58d3c2760730c4f75ba3afde748aaf43c40f9f886f723c",
+      "managed_tree_sha256": "1d343ead2e1c8592f9ca92bb594038842520c9a763a1e871732ade30ec20c767"
+    },
+    "public": {
+      "run": 46636059930,
+      "artifact": 15480644540,
+      "shared_receipt": 15480879371,
+      "final_receipt": 15479979574,
+      "clean_sha256": "bd32b98c2bfc63c79cd46b1374e4aca3fda212e74dbbba7b8a61e85750c309c7",
+      "update_sha256": "9e63253c3940f5a40be59285adc955bc81e86dd8740d975bd04ebc5c07a06ba1",
+      "managed_tree_sha256": "3bbc6742c15e68e67e3ff8ee4f2c6c345983c9c4f875a6cf4ec83ac2136412ea"
+    }
+  },
+  "runtime": {
+    "local": {
+      "run": 46636890057,
+      "passes": 3,
+      "artifacts": [
+        15483770700,
+        15482380771,
+        15481937409
+      ],
+      "private_native_outer_sha256": "dfef7c852d760778b85e3ccf185c119749337ea3a757a21df9c18d3feba3bcff",
+      "installed_binary_verified": false
+    },
+    "public": {
+      "run": 46636890040,
+      "passes": 2,
+      "artifacts": [
+        15483385089,
+        15481179412
+      ],
+      "field_host_tested": false
+    }
+  },
+  "lineage": {
+    "a21_factory_artifact": 15254366335,
+    "receipt_sha256": "e204c4f4a0b4025d5a797c65e6feb2da76c142b9d8dd424ce8c956c6b00412fe",
+    "functional_declared_paths": 42,
+    "removed": 0,
+    "added": 2,
+    "scope": "Exact A21 original Clean packages vs A23-59 source. Original hashes before/after matched; no unexpected product changes; not comprehensive behavior proof."
+  },
+  "handoff": {
+    "archive": "SOKNA-A23-59-CAFE-FACTORY-QA-NOT-INSTALL.zip",
+    "sha256": "4c26c8cd067b2001ab825ee2818fd7c55120fd1fd8fef65028b48b7429a955d0",
+    "bytes": 32686902,
+    "members": 27,
+    "receipt_sha256": "1fa1cd57dd4d8b831567082f88df2ccc6eea12331f57052ff0b60e635d645b81"
+  }
 }
