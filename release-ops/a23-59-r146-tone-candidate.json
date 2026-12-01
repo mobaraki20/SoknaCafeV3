@@ -32,10 +32,87 @@
   "corrected_cases_pass": 10,
   "financial_mutation": false,
   "source_approved": false,
-  "factory_accepted": false,
+  "factory_accepted": true,
   "full_reg003_pass": false,
   "operator_package_created": false,
   "production_authorized": false,
   "delivery_authorized": false,
-  "windows_policy": "KEEP"
+  "windows_policy": "KEEP",
+  "latest_factory_runtime_qa": {
+    "status": "FROZEN_EXACT_231GV_35JM_FACTORY_AND_TARGETED_RUNTIME_QA_ACCEPTED_OPERATOR_BLOCKED",
+    "source_sha256": "80125bc7ed20030bd860e13c848fa69946189cab6ee16c0b6b41c4809b5b946c",
+    "local": {
+      "version": "231gv",
+      "factory_run": 46661973534,
+      "producer_artifact": 15496255164,
+      "source_artifact": 15495555962,
+      "final_receipt_artifact": 15496170416,
+      "shared_receipt_artifact": 15496165083,
+      "clean_sha256": "848ee3e7dd9cd63138cec4b21e06eb26e5eaeb9d1c38252992ff73acaa7eaaa9",
+      "update_sha256": "b004379f6db233aa5f2c1c89c4d36b40534eba1130dd0bae10c9493e1ee7d0f7",
+      "managed_tree_sha256": "24701277dfff27f89f7f2bc03729330fa31911ad397280459aaf3ccffbefeccf",
+      "runtime_run": 46662511254,
+      "runtime_pass": 3,
+      "artifacts": [
+        15494163586,
+        15495796315,
+        15495911357
+      ],
+      "private_disposable_outer_sha256": "cea0a6af8664493e0040b94060b759c43a231217cbdd8786216cbea69b503180",
+      "actual_installed_binary_verified": false
+    },
+    "public": {
+      "version": "35jm",
+      "factory_run": 46661973674,
+      "producer_artifact": 15495495629,
+      "source_artifact": 15495056160,
+      "final_receipt_artifact": 15495745768,
+      "shared_receipt_artifact": 15495151005,
+      "clean_sha256": "8012c0e4d527993ca973e25eae53097b1905f0b67cab3c8b47e61fdf671fcfc8",
+      "update_sha256": "8772e96e03293f5d149ce120522c0a4cf38e7c2a9251bd96e01c46c5dc9215ac",
+      "managed_tree_sha256": "e9599d1a86f2f6617fd5423dff43ba4230dbdec538af0a19d38b3af10be8d20e",
+      "runtime_run": 46662511057,
+      "runtime_pass": 2,
+      "artifacts": [
+        15494213185,
+        15494223364
+      ],
+      "field_host_tested": false
+    },
+    "continuity_receipt_sha256": "1172e94f24fe6d2c04f4a5d1e0f39dd3fab640b4e13f72d5895eced36f8f0b53",
+    "source_files": 886,
+    "declared_paths": 45,
+    "removed": 0,
+    "migrations": 106,
+    "protected_pins": 6,
+    "prior_matrix_owner_occurrences_exact": 69,
+    "guard": {
+      "sha256": "025906c905209f3ea37cd1948bbeace26974798e9024bae3f2253ff7e57ba379",
+      "baseline_receipt_sha256": "afbbdf3134dba6e09713294e0a5f5da8d591f49c98e5d41ee3e650c26ef6a924",
+      "candidate_receipt_sha256": "3f52915a67813282f805bc52a762921dac14ba107104ac63c6a18516cc56b368",
+      "before_invalid_literal": 5,
+      "after_invalid_literal": 0,
+      "direct_calls": 48,
+      "js_files": 94
+    },
+    "evidence_archive": {
+      "file": "SOKNA-A23-59-R146-TONE-FINAL-QA-EVIDENCE-NOT-INSTALL.zip",
+      "sha256": "e4edbda256ee66b4990eb8f6ad33a807b998bdfff285530ddc1fc49d4929a4fa",
+      "bytes": 256137,
+      "entries": 39
+    },
+    "remaining_original_reg003": [
+      "r146_toast_dialog_behavior_audited",
+      "approved_fix_matrix_verified",
+      "visual_regression_source_verified",
+      "source_package_identity_verified"
+    ],
+    "factory_accepted": true,
+    "source_approved": false,
+    "full_reg003_pass": false,
+    "operator_package_created": false,
+    "production_authorized": false,
+    "delivery_authorized": false,
+    "windows_policy": "KEEP"
+  }
 }
