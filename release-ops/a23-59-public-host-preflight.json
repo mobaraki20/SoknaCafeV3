@@ -213,5 +213,26 @@
     "rebuilds": 0,
     "new_runtime_tests": 0,
     "rule": "Use existing receipts. No new speculative Cron or installer, no live replacement. The QA package and target file are quarantined. No claim of operational release. Do not retry failed cPanel provisioning without specifically established remedy."
+  },
+  "offline_actual_backup_logical_check": {
+    "status": "PASS_OFFLINE_LOGICAL_DATA_RECONSTRUCTION_ONLY",
+    "backup_sha256": "588cb09c072eeadcd3d6f9476f90d7f84290aafded923ea306035b5b00a96832",
+    "bytes": 20587133,
+    "tables": 28,
+    "rows": 1254,
+    "insert_statements": 43,
+    "tables_with_data": 23,
+    "primary_key_checks": 28,
+    "unique_key_checks": 5,
+    "foreign_key_checks": 19,
+    "json_values_checked": 812,
+    "schema_migrations_match": 12,
+    "target_additive_migration": "0013_verified_takeover_binding",
+    "logical_add_column_row_counts_preserved": true,
+    "sqlite_integrity_ok": true,
+    "mariadb_actual_restore_verified": false,
+    "writer_quiescence_verified": false,
+    "production_install_authorized": false,
+    "limitations": "Actual SQL parsed locally into an in-memory SQLite logical reconstruction; not native MariaDB restore/DDL/type/collation validation. MariaDB server and client binaries unavailable, package retrieval failed. No raw database contents, credentials or rows exported. No new request for user to rerun prior checks."
   }
 }
