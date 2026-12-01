@@ -2,7 +2,7 @@
   "schema": "sokna-current-historical-disposition-v1",
   "date": "2026-12-01",
   "scope": "Current follow-up projection of original 27 HOLD rows, not a new backlog or release gate",
-  "source_sha256": "ff5a6d9607a3e729f0cdb923efd9478fe28f9e4c52272cad15774260fc22a7ef",
+  "source_sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed",
   "original_hold_sha256": "aa3a1a7439b866d5ad4c32d2bac6d6717396d92cdde9e5965d45854fa75aada4",
   "original_archive_preserved": true,
   "authority": {
@@ -15,7 +15,12 @@
       "field": 8,
       "deferred": 12
     },
-    "warning": "These are a separate historical denominator, not asserted as current A23-58 acceptance or summed with the 27."
+    "warning": "These are a separate historical denominator, not asserted as current A23-58 acceptance or summed with the 27.",
+    "release_priority_50B": {
+      "document": "https://drive.google.com/open?id=1ab8KrRW6fbOe35AT9kwE2oHsBm0U34CR",
+      "essential_scope": "2 installation/release, 6 recovery, 1 financial; separate from historical 27",
+      "rule": "Do not transform seven remaining historical followups into independent essential release blockers. Crosswalk only against latest explicit release-priority authority and original REG003 conditions. Do not waive unresolved original conditions."
+    }
   },
   "rules": [
     "Latest explicit owner decision prevails over earlier report; preserve original guards and evidence.",
@@ -25,11 +30,10 @@
     "Missing evidence is not a new product decision; do not ask owner to retest or decide technical QA."
   ],
   "counts": {
-    "closed_source": 9,
-    "technical_remainder": 8,
+    "closed_source": 11,
+    "technical_remainder": 7,
     "closed_historical": 4,
     "closed_owner_decision": 2,
-    "patch_ready": 1,
     "closed_field_separate": 2,
     "merged_duplicate": 1
   },
@@ -84,11 +88,18 @@
     },
     {
       "id": "MUI-042",
-      "status": "technical_remainder",
-      "resolution": "نقص واقعی تاریخچه Back تأیید شد: در Local و Public در ۳۹۰/۴۳۰، Back اول تسویه را می‌بندد اما Back دوم به صفحه قبلی خارج از سالن می‌رود. دو مورد ۳۲۰ به علت آماده‌نبودن اسکریپت fixture نامعتبر بودند.",
-      "evidence": "hall-settlement-v32.js, hall-workspace.js; prior R144/settlement scope; six scoped overlay/actionability/inert and synthetic popstate cases passed; receipt SHA256 245e550af8df536a449fe51dbf668b68a3bcd294652ba5c9dfebf1eba787e17d; native baseline run 46632089586, local artifact 15480170485 and public 15478134897; candidate replaces only account history replace with push after settlement closes",
-      "remaining": "پذیرش اصلاح محدود تاریخچه در مرورگر واقعی و ادغام دسته‌ای همراه MUI-047؛ نه تغییر طراحی یا سرویس.",
-      "field_accepted": false
+      "status": "closed_source",
+      "resolution": "اصلاح تاریخچه مرورگر در هر دو مؤلفه پذیرفته و در سورس تجمعی A23-59 ادغام شد. سه Back متوالی در عرض‌های ۳۲۰/۳۹۰/۴۳۰ درست عمل کردند.",
+      "evidence": "hall-settlement-v32.js, hall-workspace.js; prior R144/settlement scope; six scoped overlay/actionability/inert and synthetic popstate cases passed; receipt SHA256 245e550af8df536a449fe51dbf668b68a3bcd294652ba5c9dfebf1eba787e17d; native baseline run 46632089586, local artifact 15480170485 and public 15478134897; candidate replaces only account history replace with push after settlement closes; 46632624352; artifacts 15480970519 and 15481165470; receipts ebd70c6a7bb732e8c6390b93ad066e14feab5512d7bc3c27192b660ba13a9117 and 644d3cd02d2037641e81cfd3de9beaed8b40acadd8167d2167ca69d792ca53bb",
+      "remaining": "هیچ در دامنه ایراد اصلی؛ پذیرش بسته نهایی و میدان مستقل است.",
+      "field_accepted": false,
+      "previous_disposition": {
+        "status": "technical_remainder",
+        "resolution": "نقص واقعی تاریخچه Back تأیید شد: در Local و Public در ۳۹۰/۴۳۰، Back اول تسویه را می‌بندد اما Back دوم به صفحه قبلی خارج از سالن می‌رود. دو مورد ۳۲۰ به علت آماده‌نبودن اسکریپت fixture نامعتبر بودند.",
+        "remaining": "پذیرش اصلاح محدود تاریخچه در مرورگر واقعی و ادغام دسته‌ای همراه MUI-047؛ نه تغییر طراحی یا سرویس.",
+        "evidence": "hall-settlement-v32.js, hall-workspace.js; prior R144/settlement scope; six scoped overlay/actionability/inert and synthetic popstate cases passed; receipt SHA256 245e550af8df536a449fe51dbf668b68a3bcd294652ba5c9dfebf1eba787e17d; native baseline run 46632089586, local artifact 15480170485 and public 15478134897; candidate replaces only account history replace with push after settlement closes"
+      },
+      "closure_source_sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed"
     },
     {
       "id": "MUI-044",
@@ -127,11 +138,18 @@
     },
     {
       "id": "MUI-047",
-      "status": "patch_ready",
-      "resolution": "متن قدیمی «ذخیره در Local» در هر دو فایل واقعی پیدا شد. اصلاح فارسی هم‌راستا با واژگان موجود، دو فایل، lint و شش حالت هندسه و trial click موفق؛ هنوز در سورس ثابت ادغام نشده.",
-      "evidence": "MUI-047-COPY-RECEIPT sha256 1e3ce4b9a0abce799c7de65af75ad00c820d731d4f05434d04e52c538027bd3a",
-      "remaining": "ادغام دقیق patch در دسته اصلاحات تاییدشده بعدی و گیت مرتبط؛ نه انتشار نسخه جدا برای متن.",
-      "field_accepted": false
+      "status": "closed_source",
+      "resolution": "عبارت «ذخیره در سیستم اصلی کافه» جایگزین متن قبلی شد و هر دو فایل دقیق آزموده‌شده در سورس تجمعی A23-59 ادغام شدند.",
+      "evidence": "MUI-047-COPY-RECEIPT sha256 1e3ce4b9a0abce799c7de65af75ad00c820d731d4f05434d04e52c538027bd3a; MUI-047-COPY-RECEIPT 1e3ce4b9a0abce799c7de65af75ad00c820d731d4f05434d04e52c538027bd3a",
+      "remaining": "هیچ در دامنه ایراد اصلی؛ پذیرش بسته نهایی و میدان مستقل است.",
+      "field_accepted": false,
+      "previous_disposition": {
+        "status": "patch_ready",
+        "resolution": "متن قدیمی «ذخیره در Local» در هر دو فایل واقعی پیدا شد. اصلاح فارسی هم‌راستا با واژگان موجود، دو فایل، lint و شش حالت هندسه و trial click موفق؛ هنوز در سورس ثابت ادغام نشده.",
+        "remaining": "ادغام دقیق patch در دسته اصلاحات تاییدشده بعدی و گیت مرتبط؛ نه انتشار نسخه جدا برای متن.",
+        "evidence": "MUI-047-COPY-RECEIPT sha256 1e3ce4b9a0abce799c7de65af75ad00c820d731d4f05434d04e52c538027bd3a"
+      },
+      "closure_source_sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed"
     },
     {
       "id": "MUI-048",
@@ -282,5 +300,7 @@
     "production_authorized": false,
     "delivery_authorized": false
   },
-  "windows": "KEEP"
+  "windows": "KEEP",
+  "parent_frozen_qa_source_sha256": "ff5a6d9607a3e729f0cdb923efd9478fe28f9e4c52272cad15774260fc22a7ef",
+  "source_state": "INTEGRATED_SOURCE_ONLY_SUCCESSOR_NOT_FACTORY_QUALIFIED"
 }

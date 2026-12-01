@@ -1,0 +1,53 @@
+{
+  "schema": "sokna-working-source-intake-v1",
+  "checkpoint": "A23-59",
+  "state": "BATCH_SOURCE_INTEGRATED_NOT_FACTORY_QUALIFIED",
+  "source": {
+    "archive": "SOKNA-A23-59-BATCH-SOURCE-QA-ONLY.zip",
+    "sha256": "fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed",
+    "product_files": 886,
+    "unchanged_parent_files": 882,
+    "cumulative_paths": 42,
+    "sql_unchanged": 106
+  },
+  "parent_sha256": "ff5a6d9607a3e729f0cdb923efd9478fe28f9e4c52272cad15774260fc22a7ef",
+  "delta": {
+    "local/public/assets/staff-app/hall-workspace.js": {
+      "before": "a0bb27c8218b66164679a22023b494428c9436ae7b40a42b44654a5f26cd5e45",
+      "after": "4114a1658a9c8d2ac1de4fb02892b2f428d15c0e124c59424086b895dac40f36",
+      "criterion": "MUI-042"
+    },
+    "public/assets/staff-app/hall-workspace.js": {
+      "before": "318d4c2874980d871766cb5d9199bd021b761db15d39ca14ff085217d0bdb330",
+      "after": "eec47dc3e8dd85a80b1c49fc228d1a41473ddecbae2219ceedcfa56872095287",
+      "criterion": "MUI-042"
+    },
+    "local/resources/shared-staff-ui/hall-workspace.php": {
+      "before": "ac1cbe4e8a487bba2eed14de0cae75b9ee937f473855668017da7fb587e976f2",
+      "after": "c56253c4d841b5a93f837c187ac2a09a802cf2bba67f32153519fe87ae1c5626",
+      "criterion": "MUI-047"
+    },
+    "public/resources/shared-staff-ui/hall-workspace.php": {
+      "before": "ac1cbe4e8a487bba2eed14de0cae75b9ee937f473855668017da7fb587e976f2",
+      "after": "c56253c4d841b5a93f837c187ac2a09a802cf2bba67f32153519fe87ae1c5626",
+      "criterion": "MUI-047"
+    }
+  },
+  "existing_evidence": {
+    "mui042_run": 46632624352,
+    "local_artifact": 15480970519,
+    "public_artifact": 15481165470,
+    "mui047_receipt_sha256": "1e3ce4b9a0abce799c7de65af75ad00c820d731d4f05434d04e52c538027bd3a",
+    "candidate_evidence_bytes_verified": true,
+    "syntax_checked": true,
+    "no_repeated_browser_tests": true
+  },
+  "original_hold_sha256": "aa3a1a7439b866d5ad4c32d2bac6d6717396d92cdde9e5965d45854fa75aada4",
+  "windows": "KEEP",
+  "source_approved": false,
+  "factory_accepted": false,
+  "full_reg003_pass": false,
+  "operator_package_created": false,
+  "production_authorized": false,
+  "delivery_authorized": false
+}
