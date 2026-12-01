@@ -25,8 +25,8 @@
     "Missing evidence is not a new product decision; do not ask owner to retest or decide technical QA."
   ],
   "counts": {
-    "closed_source": 8,
-    "technical_remainder": 9,
+    "closed_source": 9,
+    "technical_remainder": 8,
     "closed_historical": 4,
     "closed_owner_decision": 2,
     "patch_ready": 1,
@@ -86,8 +86,8 @@
       "id": "MUI-042",
       "status": "technical_remainder",
       "resolution": "قرارداد Back و بی‌اثرکردن پس‌زمینه موجود است؛ شاهد مستقیم مسیر تو در تو کافی نیست.",
-      "evidence": "hall-settlement-v32.js, hall-workspace.js; prior R144/settlement scope",
-      "remaining": "فقط سناریوی Back پنجره تسویه تو در تو؛ نه بازطراحی عمومی یا تغییر z-index حدسی.",
+      "evidence": "hall-settlement-v32.js, hall-workspace.js; prior R144/settlement scope; six scoped overlay/actionability/inert and synthetic popstate cases passed; receipt SHA256 245e550af8df536a449fe51dbf668b68a3bcd294652ba5c9dfebf1eba787e17d",
+      "remaining": "فقط native browser history Back، نه تکرار آزمون هندسه یا بازطراحی. رفتار رویداد شبیه‌سازی‌شده پذیرفته شد.",
       "field_accepted": false
     },
     {
@@ -194,10 +194,10 @@
     },
     {
       "id": "HALL-04/HALL-05",
-      "status": "technical_remainder",
-      "resolution": "کد حفظ پیش‌نویس و sequence موجود است؛ عدم تکرار گزارش قدیمی بدون شاهد. سناریوی پاسخ دیرهنگام میز قبلی نیاز به شاهد متمرکز دارد.",
-      "evidence": "current guardLeave/loadDraft sequencing; original historical cases",
-      "remaining": "تطبیق آخرین شاهد معتبر یا یک بررسی متمرکز race میز؛ هیچ تغییر UI حدسی.",
+      "status": "closed_source",
+      "resolution": "هشت سناریوی مستقیم UI موفق: شکست ذخیره و تأیید متعلق به میز دیگر مانع خروج و حذف سبد می‌شوند؛ تأیید معتبر همان میز خروج را مجاز می‌کند؛ پاسخ دیرهنگام Draft قبلی جایگزین سبد میز جدید نمی‌شود. تطبیق دقیق فایل‌های فعال با بسته Clean کارخانه.",
+      "evidence": "current guardLeave/loadDraft sequencing; original historical cases; DRAFT-CLOSURE-RECEIPT SHA256 9ac9cdc92e3cf10cd04aea9e5ac1f50251da06708bf2acbcbb217fd98cb56661",
+      "remaining": "هیچ در دامنه دو ایراد UI؛ persistence واقعی دیتابیس و پذیرش میدانی مستقل‌اند.",
       "field_accepted": false
     },
     {
