@@ -1,0 +1,31 @@
+name: Private PHP 8.2 libzip dependency
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-private-php82-libzip.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Fetch exact bookworm libzip ABI 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update >&2
+            apt-get install -y --no-install-recommends libzip4 >&2
+            cat /usr/lib/x86_64-linux-gnu/libzip.so.4
+          ' > libzip.so.4
+          file libzip.so.4
+          sha256sum libzip.so.4 > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-PRIVATE-PHP82-LIBZIP-ONLY
+          path: |
+            libzip.so.4
+            SHA256SUMS
+          retention-days: 7
