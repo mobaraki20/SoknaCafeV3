@@ -85,9 +85,9 @@
     {
       "id": "MUI-042",
       "status": "technical_remainder",
-      "resolution": "قرارداد Back و بی‌اثرکردن پس‌زمینه موجود است؛ شاهد مستقیم مسیر تو در تو کافی نیست.",
-      "evidence": "hall-settlement-v32.js, hall-workspace.js; prior R144/settlement scope; six scoped overlay/actionability/inert and synthetic popstate cases passed; receipt SHA256 245e550af8df536a449fe51dbf668b68a3bcd294652ba5c9dfebf1eba787e17d",
-      "remaining": "فقط native browser history Back، نه تکرار آزمون هندسه یا بازطراحی. رفتار رویداد شبیه‌سازی‌شده پذیرفته شد.",
+      "resolution": "نقص واقعی تاریخچه Back تأیید شد: در Local و Public در ۳۹۰/۴۳۰، Back اول تسویه را می‌بندد اما Back دوم به صفحه قبلی خارج از سالن می‌رود. دو مورد ۳۲۰ به علت آماده‌نبودن اسکریپت fixture نامعتبر بودند.",
+      "evidence": "hall-settlement-v32.js, hall-workspace.js; prior R144/settlement scope; six scoped overlay/actionability/inert and synthetic popstate cases passed; receipt SHA256 245e550af8df536a449fe51dbf668b68a3bcd294652ba5c9dfebf1eba787e17d; native baseline run 46632089586, local artifact 15480170485 and public 15478134897; candidate replaces only account history replace with push after settlement closes",
+      "remaining": "پذیرش اصلاح محدود تاریخچه در مرورگر واقعی و ادغام دسته‌ای همراه MUI-047؛ نه تغییر طراحی یا سرویس.",
       "field_accepted": false
     },
     {

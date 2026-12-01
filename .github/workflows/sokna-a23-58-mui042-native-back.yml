@@ -1,4 +1,4 @@
-name: A23-58 MUI-042 actual browser Back criterion
+name: A23-58 MUI-042 isolated native Back repair
 on:
   push:
     branches: [qa/a23-55-finalization-clock-20261201]

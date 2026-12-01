@@ -1,0 +1,28 @@
+--- a/local/public/assets/staff-app/hall-workspace.js
++++ b/local/public/assets/staff-app/hall-workspace.js
+@@ -123,8 +123,9 @@
+     // Back must close the topmost settlement before the underlying account.
+     if(root.querySelector('[data-settlement-mount] .sui-settlement-overlay')){
+       window.SoknaHallSettlement?.close?.();
+-      const stillOpen=Boolean(root.querySelector('[data-settlement-mount] .sui-settlement-overlay'));
+-      markMobileStep('account',{replace:!stillOpen});
++      // Native Back consumed the account entry while closing settlement.
++      // Restore that entry so the next Back returns to the Hall, not the previous page.
++      markMobileStep('account');
+       return;
+     }
+     const dialog=[...root.querySelectorAll('dialog[open]')].at(-1);
+--- a/public/assets/staff-app/hall-workspace.js
++++ b/public/assets/staff-app/hall-workspace.js
+@@ -123,8 +123,9 @@
+     // Back must close the topmost settlement before the underlying account.
+     if(root.querySelector('[data-settlement-mount] .sui-settlement-overlay')){
+       window.SoknaHallSettlement?.close?.();
+-      const stillOpen=Boolean(root.querySelector('[data-settlement-mount] .sui-settlement-overlay'));
+-      markMobileStep('account',{replace:!stillOpen});
++      // Native Back consumed the account entry while closing settlement.
++      // Restore that entry so the next Back returns to the Hall, not the previous page.
++      markMobileStep('account');
+       return;
+     }
+     const dialog=[...root.querySelectorAll('dialog[open]')].at(-1);

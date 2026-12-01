@@ -21,6 +21,15 @@ def main():
   assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
   tree={n.split('/',2)[2]:z.read(n) for n in z.namelist() if n.startswith(f'source/{c}/')}
  assert len(tree)==(627 if c=='local' else 259)
+ # Isolated candidate: exact two-line replacement in the served asset, no source or package mutation.
+ target=pre+'assets/staff-app/hall-workspace.js'
+ pins={'local':('a0bb27c8218b66164679a22023b494428c9436ae7b40a42b44654a5f26cd5e45','4114a1658a9c8d2ac1de4fb02892b2f428d15c0e124c59424086b895dac40f36'),'public':('318d4c2874980d871766cb5d9199bd021b761db15d39ca14ff085217d0bdb330','eec47dc3e8dd85a80b1c49fc228d1a41473ddecbae2219ceedcfa56872095287')}
+ before,after=pins[c]
+ assert H(tree[target])==before
+ orig="      const stillOpen=Boolean(root.querySelector('[data-settlement-mount] .sui-settlement-overlay'));\n      markMobileStep('account',{replace:!stillOpen});"
+ fixed="      // Native Back consumed the account entry while closing settlement.\n      // Restore that entry so the next Back returns to the Hall, not the previous page.\n      markMobileStep('account');"
+ text=tree[target].decode();assert text.count(orig)==1
+ tree[target]=text.replace(orig,fixed).encode();assert H(tree[target])==after
  root=out.parent/'exact-source'
  for n,v in tree.items():
   assert n and not P(n).is_absolute() and '..' not in P(n).parts and '\\' not in n
@@ -31,7 +40,7 @@ def main():
  html=html.replace('</body>','<script>'+FIXTURE+'</script>'+''.join('<script src="/assets/'+n+'"></script>' for n in js)+'</body>')
  assert 'qaCalls' in html
  results=[];assets={}
- receipt={'status':'INCOMPLETE','component':c,'source_sha256':SOURCE,'cases':results,'asset_hashes':assets,'scope':'actual rendered shell, exact Hall and settlement JS, real Chromium history and storage, synthetic read-only account, no physical device or financial write','production_authorized':False}
+ receipt={'status':'INCOMPLETE','component':c,'source_sha256':SOURCE,'cases':results,'asset_hashes':assets,'candidate_asset':target,'baseline_asset_sha256':before,'candidate_asset_sha256':after,'scope':'isolated exact one-location Hall JS correction; actual PHP shell and active assets; real Chromium history and storage; synthetic read-only account; no field or financial write','production_authorized':False}
  def flush():(out/'receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+'\n')
  with sync_playwright() as pw:
   b=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
@@ -53,6 +62,7 @@ def main():
    page.route('**/*',route);row={'width':w,'status':'FAIL','checks':{}}
    try:
     page.goto('http://qa.invalid/start');page.get_by_role('link').click()
+    page.wait_for_function("typeof window.SoknaSharedHall?.refresh==='function'")
     page.evaluate('()=>SoknaSharedHall.refresh()')
     page.locator('[data-table-id="1"]').first.click();settle=page.locator('[data-account-settle]');settle.wait_for()
     settle.click();dialog=page.locator('.sui-settlement-dialog');dialog.wait_for()
@@ -72,7 +82,10 @@ def main():
     assert urlparse(page.url).path=='/fixture','second native Back left Hall route'
     page.wait_for_function("document.querySelector('[data-operator-workspace]')&&!document.querySelector('[data-operator-workspace]').classList.contains('is-mobile-account-open')")
     assert page.evaluate("qaCalls.every(x=>x[0]!=='WRITE'&&x[2]==='GET')") and not errors
-    row['checks']['second_native_back_returns_hall']=True;row['status']='PASS'
+    row['checks']['second_native_back_returns_hall']=True
+    page.go_back(wait_until='domcontentloaded',timeout=5000)
+    assert urlparse(page.url).path=='/start','third Back did not return to prior page'
+    row['checks']['third_native_back_returns_previous_page']=True;row['status']='PASS'
    except Exception as e:row['error']=str(e)[:2000];row['page_errors']=errors;row['last_url']=page.url
    p=out/f'{c}-{w}.png'
    try:page.screenshot(path=str(p));row['screenshot_sha256']=H(p.read_bytes())
