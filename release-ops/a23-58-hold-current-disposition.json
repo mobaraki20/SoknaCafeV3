@@ -28,7 +28,7 @@
     "closed_source": 8,
     "technical_remainder": 9,
     "closed_historical": 4,
-    "owner_decision": 2,
+    "closed_owner_decision": 2,
     "patch_ready": 1,
     "closed_field_separate": 2,
     "merged_duplicate": 1
@@ -108,11 +108,22 @@
     },
     {
       "id": "MUI-046",
-      "status": "owner_decision",
-      "resolution": "سلسله مراتب فعلی: ثبت موقت و بازگشت اصلی؛ رهاکردن تغییرات خطر؛ ادامه ویرایش خنثی. تایید صریح نهایی در اسناد بررسی‌شده پیدا نشد.",
-      "evidence": "original unapproved design; current guardLeave / SoknaUI.choose",
-      "remaining": "فقط تایید همین سیاست یا تعیین ترتیب متفاوت؛ پیش از تصمیم هیچ بازطراحی.",
-      "field_accepted": false
+      "status": "closed_owner_decision",
+      "resolution": "مالک صریحاً طراحی فعلی را تایید کرد: ثبت موقت و بازگشت اصلی، رهاکردن تغییرات هشدار، ادامه ویرایش خنثی.",
+      "evidence": "original unapproved design; current guardLeave / SoknaUI.choose; explicit owner confirmation 2026-12-01 in current project conversation",
+      "remaining": "هیچ تصمیم طراحی یا اصلاح جدید؛ بازکردن فقط با درخواست صریح یا رگرسیون مستند.",
+      "field_accepted": false,
+      "previous_disposition": {
+        "status": "owner_decision",
+        "resolution": "سلسله مراتب فعلی: ثبت موقت و بازگشت اصلی؛ رهاکردن تغییرات خطر؛ ادامه ویرایش خنثی. تایید صریح نهایی در اسناد بررسی‌شده پیدا نشد.",
+        "evidence": "original unapproved design; current guardLeave / SoknaUI.choose",
+        "remaining": "فقط تایید همین سیاست یا تعیین ترتیب متفاوت؛ پیش از تصمیم هیچ بازطراحی."
+      },
+      "owner_decision": {
+        "date": "2026-12-01",
+        "explicit": true,
+        "text": "ترتیب و اولویت فعلی تأیید شود"
+      }
     },
     {
       "id": "MUI-047",
@@ -148,11 +159,22 @@
     },
     {
       "id": "PHOTO-36",
-      "status": "owner_decision",
-      "resolution": "۱۶ انتساب قطعی، ۲۰ تصویر ذخیره‌شده بدون انتساب قطعی در ثبت تاریخی؛ انتشار رسانه کامل در Support موجود، ولی این اثبات صحت انتساب همه نیست. حدس‌زدن ممنوع.",
-      "evidence": "R137 / historical PHOTO-36; unchanged photo bundle manifest; archived 2026-11-30 support",
-      "remaining": "تصمیم دامنه: ۲۰ تصویر بدون انتساب قطعی در کتابخانه بمانند یا تکمیل انتساب همه الزام فعلی است؟",
-      "field_accepted": false
+      "status": "closed_owner_decision",
+      "resolution": "مالک صریحاً حفظ تصاویر بدون انتساب قطعی در کتابخانه و اختتام پرونده را تصویب کرد؛ انتساب اجباری یا حدسی ممنوع.",
+      "evidence": "R137 / historical PHOTO-36; unchanged photo bundle manifest; archived 2026-11-30 support; explicit owner confirmation 2026-12-01 in current project conversation",
+      "remaining": "هیچ؛ تصاویر و انتساب‌های فعلی حفظ شوند.",
+      "field_accepted": false,
+      "previous_disposition": {
+        "status": "owner_decision",
+        "resolution": "۱۶ انتساب قطعی، ۲۰ تصویر ذخیره‌شده بدون انتساب قطعی در ثبت تاریخی؛ انتشار رسانه کامل در Support موجود، ولی این اثبات صحت انتساب همه نیست. حدس‌زدن ممنوع.",
+        "evidence": "R137 / historical PHOTO-36; unchanged photo bundle manifest; archived 2026-11-30 support",
+        "remaining": "تصمیم دامنه: ۲۰ تصویر بدون انتساب قطعی در کتابخانه بمانند یا تکمیل انتساب همه الزام فعلی است؟"
+      },
+      "owner_decision": {
+        "date": "2026-12-01",
+        "explicit": true,
+        "text": "تصاویر بدون انتساب قطعی در کتابخانه باقی بمانند و پرونده بسته شود"
+      }
     },
     {
       "id": "TEA-001",
