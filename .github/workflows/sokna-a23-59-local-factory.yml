@@ -1,0 +1,60 @@
+name: A23-59 exact local QA factory - batch Back and copy corrections
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-59-local-factory.yml','release-ops/qa_a23_59_paired_producer.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46607171060
+          name: SOKNA-A23-58-EXACT-SOURCE-QA-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46607171060
+          name: SOKNA-A23-58-LOCAL-FACTORY-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior
+      - run: |
+          set -euo pipefail
+          python release-ops/qa_a23_59_paired_producer.py reproduce-source "$RUNNER_TEMP/parent/SOKNA-A23-58-CUMULATIVE-SOURCE-QA-ONLY.zip" "$RUNNER_TEMP/source"
+          python release-ops/qa_a23_59_paired_producer.py local "$RUNNER_TEMP/source" "$RUNNER_TEMP/prior" "$RUNNER_TEMP/output"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-59-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/output/*
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-59-EXACT-SOURCE-QA-ONLY
+          path: ${{ runner.temp }}/source/*
+          if-no-files-found: error
+          retention-days: 30
+  central:
+    needs: [build]
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-A23-59-LOCAL-FACTORY-QA-NOT-INSTALL
+    permissions:
+      contents: read
+      actions: read
