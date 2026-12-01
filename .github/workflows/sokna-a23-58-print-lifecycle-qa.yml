@@ -1,0 +1,60 @@
+name: A23-58 existing N21-015 template lifecycle on disposable MariaDB
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-a23-58-print-lifecycle-qa.yml','release-ops/qa_a23_58_print_lifecycle.php']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-ci-only
+          MARIADB_DATABASE: sokna_print_qa
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, mbstring
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46607171060
+          name: SOKNA-A23-58-EXACT-SOURCE-QA-ONLY
+          path: ${{ runner.temp }}/input
+      - name: Pin source and extract only exact selected files
+        run: |
+          python - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          p=root/'input/SOKNA-A23-58-CUMULATIVE-SOURCE-QA-ONLY.zip'
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='ff5a6d9607a3e729f0cdb923efd9478fe28f9e4c52272cad15774260fc22a7ef'
+          with zipfile.ZipFile(p) as z:
+              for n in ('src/Domain/Printing/PrintTemplatePackageService.php','src/Domain/Printing/PrintException.php','database/migrations/0001_m2_platform_core.sql','database/migrations/0025_g4_print_template_packages.sql'):
+                  f=root/'source'/n
+                  f.parent.mkdir(parents=True,exist_ok=True)
+                  f.write_bytes(z.read('source/local/'+n))
+          PY
+      - name: Real isolated database lifecycle
+        run: |
+          mkdir -p "$RUNNER_TEMP/evidence"
+          php release-ops/qa_a23_58_print_lifecycle.php "$RUNNER_TEMP/source" "$RUNNER_TEMP/evidence/receipt.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-58-N21-015-PRINT-LIFECYCLE-EVIDENCE
+          path: ${{ runner.temp }}/evidence/receipt.json
+          if-no-files-found: warn
+          retention-days: 30
