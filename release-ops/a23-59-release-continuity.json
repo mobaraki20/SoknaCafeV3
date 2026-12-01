@@ -660,7 +660,7 @@
   "latest_public_host_preflight": {
     "record": "release-ops/a23-59-public-host-preflight.json",
     "schema": "sokna-public-host-preflight-continuity-v1",
-    "status": "ORIGIN_EVIDENCE_MATCHED_FIELD_ADMISSION_PENDING",
+    "status": "PANEL_ONLY_OWNER_ACCESS_PROVIDER_CAPABILITY_UNCONFIRMED",
     "candidate": "35jm",
     "support_timestamp": "2026-11-30T20:17:53.010Z",
     "observed_origin": "35jb",
@@ -696,6 +696,18 @@
       "sha256": "9cce6b6f6fdbbb9e0ff958d8b4f0eaf7cfcedc410c6b06d61a6091712b61be35",
       "guide": "PUBLIC-35JM-HOST-PREFLIGHT-FA.md",
       "guide_sha256": "081eabdd89a274b1d31b36ea398e58c651e81da96ffa90fea57051033f50b4af"
+    },
+    "panel_only_decision": {
+      "status": "PANEL_ONLY_OWNER_ACCESS_PROVIDER_CAPABILITY_UNCONFIRMED",
+      "owner_confirmed_no_ssh_or_terminal": true,
+      "provider_managed_maintenance_possible_not_verified": true,
+      "existing_panel_owner_transition_qualified": false,
+      "scope": "Do not presume panel file manager, ordinary maintenance mode or database export alone meets the owner-transition safety contract. No QA restriction removal, browser-accessible temporary executor, manual protected file replacement or clean overwrite.",
+      "next": "Obtain one capability confirmation from authorized hosting support: controlled maintenance window with all relevant writers quiesced, independent file/database backup and restore, and supported administrator execution/readback of the authorized version-bound transition. If provider cannot provide it, evaluate a supported panel-native update design as a separate narrow engineering task; no automatic production permission.",
+      "new_product_changes": 0,
+      "rebuilds": 0,
+      "field_install_authorized": false,
+      "public_update_delivery_authorized": false
     }
   }
 }
