@@ -189,5 +189,29 @@
     "live_installation_authorized": false,
     "backup_retained": true,
     "next": "No speculative retries. Remove qualification cron if still active. Temporary database existence unconfirmed; never delete existing production database. Do not claim completion. No deployment until supported restore and isolation path is established."
+  },
+  "manual_transition_preparation": {
+    "status": "EXACT_MANUAL_SEQUENCE_PREPARED_INSTALL_NOT_AUTHORIZED",
+    "kit": "SOKNA-35JM-MANUAL-TRANSITION-PREFLIGHT-NOT-INSTALL.zip",
+    "kit_sha256": "cf75a3e52b9071c4a608add9bcd3746c481da7846931dc17ea5d96679c4b5c2a",
+    "kit_receipt_sha256": "7a8e026aaafabd43fe80b216045b19d2247c438949e79f7ba506031cd1388386",
+    "update_sha256": "8772e96e03293f5d149ce120522c0a4cf38e7c2a9251bd96e01c46c5dc9215ac",
+    "managed_payload_clean_parity": 253,
+    "protected_pins_verified_reference_archives": 6,
+    "owner_target_sha256": "948ac3beb554f5309950164eca5390342ad21681f9aa68631d7b31f0debcab45",
+    "origin_ui_labels": [
+      "بررسی و آماده‌سازی بسته",
+      "فعال‌سازی رو‌به‌جلو",
+      "بررسی تازه و Commit نسخه"
+    ],
+    "emergency_stage_owner_commit_sequence_confirmed": true,
+    "manual_cpanel_overwrite_atomic_lifecycle_lock_qualified": false,
+    "independent_database_restore_verified": false,
+    "external_writer_quiescence_verified": false,
+    "installation_authorized": false,
+    "source_or_product_changes": 0,
+    "rebuilds": 0,
+    "new_runtime_tests": 0,
+    "rule": "Use existing receipts. No new speculative Cron or installer, no live replacement. The QA package and target file are quarantined. No claim of operational release. Do not retry failed cPanel provisioning without specifically established remedy."
   }
 }
