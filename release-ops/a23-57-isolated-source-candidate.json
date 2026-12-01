@@ -1,0 +1,48 @@
+{
+  "format": "sokna-working-source-intake-v1",
+  "date": "2026-12-01",
+  "checkpoint": "A23-57",
+  "state": "ISOLATED_SOURCE_ONLY_CANDIDATE_NOT_PROMOTED",
+  "working_baseline": "A23-56",
+  "parent_sha256": "9424b2d5d12b9194602bf32602a3935209ff56a8d49b512730213a9f919151b4",
+  "source": {
+    "archive": "SOKNA-A23-57-CANDIDATE-SOURCE-QA-ONLY.zip",
+    "sha256": "e33e9242e94bc3baf90b222e4513cf07457d6466d946f2fa1279fec149ffeb09",
+    "product_files": 886,
+    "unchanged_parent_files": 885,
+    "cumulative_paths": 40,
+    "build_scope": "local deterministic Python 3.13.5 source-only build; not same-run factory or native acceptance",
+    "patch_sha256": "f8a59339cfdbcd6581b0ae5cd9297f929b69e711ef153c07e3a8ac353541eee7"
+  },
+  "local_delta": {
+    "path": "src/Domain/Printing/PrintTemplatePackageService.php",
+    "before": "ae3ee2cc9787b0a0a322faf359517918539877ff688698301a35f6fabbe85588",
+    "after": "9909584355f097a07526969e1bc627b905c4af526ed6cc28850c4d7098f5a970"
+  },
+  "evidence": {
+    "baseline_missing_title_reproductions": 8,
+    "candidate_cases_pass": 11,
+    "php_cli_version": "8.4.24",
+    "synthetic_read_only_pdo": true,
+    "actual_print_agent_tested": false,
+    "actual_field_host_tested": false,
+    "shell_unique_criteria_pass": 22,
+    "shell_unique_criteria_total": 24,
+    "shell_desktop_1280_open": true,
+    "screenshot_hash_checks": 38,
+    "asset_hash_checks": 76,
+    "review_evidence_archive": "SOKNA-A23-57-CANDIDATE-REVIEW-EVIDENCE-QA-ONLY.zip",
+    "review_evidence_sha256": "040ce644dc15f963f191209cb81c5fe7360d55726c5e2518340e45803f7350a6"
+  },
+  "public_raw_source_unchanged": true,
+  "sql_unchanged": true,
+  "windows_policy": "KEEP",
+  "hold_original_sha256": "aa3a1a7439b866d5ad4c32d2bac6d6717396d92cdde9e5965d45854fa75aada4",
+  "source_approved": false,
+  "working_baseline_promoted": false,
+  "factory_accepted": false,
+  "full_reg003_pass": false,
+  "operator_package_created": false,
+  "production_authorized": false,
+  "delivery_authorized": false
+}
