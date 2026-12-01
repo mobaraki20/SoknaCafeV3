@@ -285,5 +285,13 @@
     "delivery_authorized": false,
     "windows_policy": "KEEP",
     "new_product_changes_this_stage": 0
+  },
+  "confirmed_settlement_tone_correction": {
+    "record": "release-ops/a23-59-r146-tone-candidate.json",
+    "source_sha256": "80125bc7ed20030bd860e13c848fa69946189cab6ee16c0b6b41c4809b5b946c",
+    "source_only": true,
+    "factory_accepted": false,
+    "scope": "five invalid literal toast tones; all financial guards unchanged",
+    "original_conditions_unchanged": true
   }
 }

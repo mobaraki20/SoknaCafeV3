@@ -1,0 +1,41 @@
+{
+  "schema": "sokna-r146-scoped-tone-correction-v1",
+  "status": "REPRODUCED_AND_CORRECTED_SOURCE_ONLY_QA",
+  "source_sha256": "80125bc7ed20030bd860e13c848fa69946189cab6ee16c0b6b41c4809b5b946c",
+  "parent_sha256": "78d78a372e835a01b0208d71a422cad5081b08afdde1817f43945a2f0b23f07f",
+  "manifest_sha256": "713400b74828805ea20501dcbcdc09cb711669d563375788bc75ce0a511a92d0",
+  "source_bytes": 10974855,
+  "source_archive": "SOKNA-A23-59-R146-TONE-CORRECTED-SOURCE-QA-ONLY.zip",
+  "source_files": 886,
+  "unchanged": 884,
+  "declared_paths": 45,
+  "delta": {
+    "local/public/assets/hall-settlement-v32.js": {
+      "before": "5c99c693b8bd49cd573c641f6e42971b1272e272f74bad7844111f8beed5563b",
+      "after": "ecb6583d16a9fba7cb24817284fc203f931a85988b172ee2553ad4ea2d0c3edb",
+      "criterion": "R148-N06/R146",
+      "count": 4
+    },
+    "public/assets/hall-settlement-v32.js": {
+      "before": "9de35f0d927d41b8d51bc735793fdba063d7aaf894b8977b7aec59a0a79c26f1",
+      "after": "4a606ec7dc06f56121040e93cf4e26bef675ba305dde73f7e852f504c9676841",
+      "criterion": "R148-N06/R146",
+      "count": 1
+    }
+  },
+  "trees": {
+    "local": "3142371470126fd05dc5a75c9171b4d48f8807438c9e1f8f41d0af61331b7b54",
+    "public": "a9dd8e25ca3e4e504813b8a71b78b8392aa272bbadc86af909bf3b6415b834a4"
+  },
+  "test_receipt_sha256": "a8968f2bb8e6c0294ee95c52dca3ec7bc0434bf785b4093033a048494d63c5bf",
+  "baseline_cases_wrong_tone": 10,
+  "corrected_cases_pass": 10,
+  "financial_mutation": false,
+  "source_approved": false,
+  "factory_accepted": false,
+  "full_reg003_pass": false,
+  "operator_package_created": false,
+  "production_authorized": false,
+  "delivery_authorized": false,
+  "windows_policy": "KEEP"
+}

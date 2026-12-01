@@ -26,8 +26,15 @@ function scan(dir) {
       function visit(n) {
         if(ts.isCallExpression(n) && property(n.expression)==='toast' && isUI(n.expression.expression)) {
           const args=n.arguments;
+          const badTone=(expr)=>{
+            if(ts.isStringLiteral(expr)||ts.isNoSubstitutionTemplateLiteral(expr)) return !['success','info','warning','danger'].includes(expr.text);
+            if(ts.isConditionalExpression(expr)) return badTone(expr.whenTrue)||badTone(expr.whenFalse);
+            if(ts.isParenthesizedExpression(expr)) return badTone(expr.expression);
+            return false; // Runtime/dynamic values are not certified by this static check.
+          };
+          const invalidLiteralTone=Boolean(args[1] && ts.isObjectLiteralExpression(args[1]) && args[1].properties.some(p=>ts.isPropertyAssignment(p) && (p.name.getText(sf)==='tone'||p.name.getText(sf)==="'tone'"||p.name.getText(sf)==='"tone"') && badTone(p.initializer)));
           const definiteMismatch=args.length>2 || (args[1] && (ts.isStringLiteral(args[1]) || ts.isNumericLiteral(args[1]) || args[1].kind===ts.SyntaxKind.TrueKeyword || args[1].kind===ts.SyntaxKind.FalseKeyword || args[1].kind===ts.SyntaxKind.NullKeyword));
-          const state=definiteMismatch?'INVALID_POSITIONAL_CONTRACT':args.length===1 || (args.length===2 && ts.isObjectLiteralExpression(args[1]))?'MATCHES_DIRECT_CONTRACT':'REVIEW_DYNAMIC_OR_MISSING_ARGUMENT';
+          const state=invalidLiteralTone?'INVALID_LITERAL_TOAST_TONE':definiteMismatch?'INVALID_POSITIONAL_CONTRACT':args.length===1 || (args.length===2 && ts.isObjectLiteralExpression(args[1]))?'MATCHES_DIRECT_CONTRACT':'REVIEW_DYNAMIC_OR_MISSING_ARGUMENT';
           findings.push({path:path.relative(root,p).split(path.sep).join('/'),line:sf.getLineAndCharacterOfPosition(n.getStart(sf)).line+1,file_sha256:crypto.createHash('sha256').update(raw).digest('hex'),args:args.length,status:state});
         }
         ts.forEachChild(n,visit);
@@ -37,6 +44,6 @@ function scan(dir) {
   }
 }
 scan(root);
-const report={schema:'sokna-r146-direct-toast-contract-v1',scope:'Direct SoknaUI.toast calls only; no claim of complete event coverage, dynamic behavior or release acceptance',typescript_version:ts.version,js_files_scanned:scanned,counts:Object.fromEntries(['MATCHES_DIRECT_CONTRACT','INVALID_POSITIONAL_CONTRACT','REVIEW_DYNAMIC_OR_MISSING_ARGUMENT'].map(k=>[k,findings.filter(x=>x.status===k).length])),findings};
+const report={schema:'sokna-r146-direct-toast-contract-v1',scope:'Direct SoknaUI.toast calls only; no claim of complete event coverage, dynamic behavior or release acceptance',typescript_version:ts.version,js_files_scanned:scanned,counts:Object.fromEntries(['MATCHES_DIRECT_CONTRACT','INVALID_POSITIONAL_CONTRACT','INVALID_LITERAL_TOAST_TONE','REVIEW_DYNAMIC_OR_MISSING_ARGUMENT'].map(k=>[k,findings.filter(x=>x.status===k).length])),findings};
 console.log(JSON.stringify(report,null,2));
 if(!findings.length || findings.some(x=>x.status!=='MATCHES_DIRECT_CONTRACT')) process.exitCode=2;
