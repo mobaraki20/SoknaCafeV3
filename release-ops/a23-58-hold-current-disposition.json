@@ -1,0 +1,264 @@
+{
+  "schema": "sokna-current-historical-disposition-v1",
+  "date": "2026-12-01",
+  "scope": "Current follow-up projection of original 27 HOLD rows, not a new backlog or release gate",
+  "source_sha256": "ff5a6d9607a3e729f0cdb923efd9478fe28f9e4c52272cad15774260fc22a7ef",
+  "original_hold_sha256": "aa3a1a7439b866d5ad4c32d2bac6d6717396d92cdde9e5965d45854fa75aada4",
+  "original_archive_preserved": true,
+  "authority": {
+    "latest_historical_closure": "https://drive.google.com/open?id=1bppvuzqj6MmUU_2BFnWIaIwOzFkBBTGt",
+    "stage45": "https://drive.google.com/open?id=1hVLER3bP-N7COYLbjrnvBR-CjhcejRTP",
+    "stage50B": "https://drive.google.com/open?id=1ab8KrRW6fbOe35AT9kwE2oHsBm0U34CR",
+    "latest_historical_counts": {
+      "closed": 206,
+      "essential": 9,
+      "field": 8,
+      "deferred": 12
+    },
+    "warning": "These are a separate historical denominator, not asserted as current A23-58 acceptance or summed with the 27."
+  },
+  "rules": [
+    "Latest explicit owner decision prevails over earlier report; preserve original guards and evidence.",
+    "Do not reopen closed original criterion absent reproduced regression, affected dependency change requiring scoped validation, or explicit changed requirement.",
+    "Field acceptance is separate from source closure. No new host tool/support prerequisite.",
+    "Use existing live issue IDs and residual criteria, no duplicate backlog or new gate.",
+    "Missing evidence is not a new product decision; do not ask owner to retest or decide technical QA."
+  ],
+  "counts": {
+    "closed_source": 8,
+    "technical_remainder": 9,
+    "closed_historical": 4,
+    "owner_decision": 2,
+    "patch_ready": 1,
+    "closed_field_separate": 2,
+    "merged_duplicate": 1
+  },
+  "items": [
+    {
+      "id": "REG-001",
+      "status": "closed_source",
+      "resolution": "تقارن پنجره و دسترسی به اقدام‌ها در A23-55/56 تأیید شد؛ منشأ اختلاف R155 تشخیص تاریخی است، نه الزام بازسازی.",
+      "evidence": "A23-56 dialog/toast fix and 14/14 evidence; REG003 host comparison diagnostic",
+      "remaining": "هیچ؛ اختلاف R155 فقط با رگرسیون واقعی باز شود.",
+      "field_accepted": false
+    },
+    {
+      "id": "OVERLAY-R146",
+      "status": "technical_remainder",
+      "resolution": "موتور مشترک اعلان و دیالوگ پذیرفته شده؛ نگاشت فراخوانی‌های تجاری و مسیر مستقل مهمان هنوز کامل نیست.",
+      "evidence": "A23-58 R146 exact dispatcher 8/8; prior AST event inventory",
+      "remaining": "فقط تکمیل پوشش رویدادهای اصلی R146؛ بدون تکرار آزمون مشترک یا بررسی همه ۵۰۲ موقعیت به‌عنوان باگ.",
+      "field_accepted": false
+    },
+    {
+      "id": "OVERLAY-R142",
+      "status": "closed_source",
+      "resolution": "۹ معیار رفتاری اصلی پذیرفته شده؛ نسخه‌های قدیمی روی سورس جاری کپی نشوند.",
+      "evidence": "46624009672; 18f54408dc27b16a76a3e97019f95dc8cda651ba",
+      "remaining": "هیچ؛ پذیرش فیزیکی جدا.",
+      "field_accepted": false
+    },
+    {
+      "id": "ATLAS-R128",
+      "status": "closed_historical",
+      "resolution": "طراحی رد شده؛ بازگردانی ممنوع مگر تصمیم صریح جدید.",
+      "evidence": "REG003 atlas_decision_explicit; original rejection",
+      "remaining": "هیچ.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-040",
+      "status": "technical_remainder",
+      "resolution": "تصمیم قطعی: مصرف تازه با سفارش تازه، اصلاح مقدار فقط برای اشتباه و قفل سهم پرداخت‌شده؛ نیاز به تصمیم مجدد نیست.",
+      "evidence": "2026-11-19 ISSUE-REGISTER, NEW-QUANTITY; R293/R294; current StaffQuickOrderService",
+      "remaining": "فقط شاهد مانده سناریوی افزودن پس از تسویه جزئی در پرونده مالی موجود؛ نه بازکردن سیاست.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-041",
+      "status": "closed_source",
+      "resolution": "نمایش خطای صریح نزدیک نوار اقدام و حفظ اقلام در چهار عرض هر دو مؤلفه تأیید.",
+      "evidence": "46541677636; 46542211387; 8/8 scoped error checks",
+      "remaining": "هیچ در معیار خطای صریح؛ پیامد نامعلوم ثبت پرونده مستقل است.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-042",
+      "status": "technical_remainder",
+      "resolution": "قرارداد Back و بی‌اثرکردن پس‌زمینه موجود است؛ شاهد مستقیم مسیر تو در تو کافی نیست.",
+      "evidence": "hall-settlement-v32.js, hall-workspace.js; prior R144/settlement scope",
+      "remaining": "فقط سناریوی Back پنجره تسویه تو در تو؛ نه بازطراحی عمومی یا تغییر z-index حدسی.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-044",
+      "status": "closed_source",
+      "resolution": "سربرگ تکراری موبایل حذف و عنوان دسکتاپ حفظ شده است.",
+      "evidence": "46547665921; A23-58 hall 64/64",
+      "remaining": "هیچ.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-045",
+      "status": "closed_source",
+      "resolution": "ابزارها در هندسه موبایل حفظ و بریدگی دسکتاپ نیز اصلاح شده است.",
+      "evidence": "A23-58 Hall 24 mobile + 40 desktop geometry and trial clicks",
+      "remaining": "هیچ.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-046",
+      "status": "owner_decision",
+      "resolution": "سلسله مراتب فعلی: ثبت موقت و بازگشت اصلی؛ رهاکردن تغییرات خطر؛ ادامه ویرایش خنثی. تایید صریح نهایی در اسناد بررسی‌شده پیدا نشد.",
+      "evidence": "original unapproved design; current guardLeave / SoknaUI.choose",
+      "remaining": "فقط تایید همین سیاست یا تعیین ترتیب متفاوت؛ پیش از تصمیم هیچ بازطراحی.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-047",
+      "status": "patch_ready",
+      "resolution": "متن قدیمی «ذخیره در Local» در هر دو فایل واقعی پیدا شد. اصلاح فارسی هم‌راستا با واژگان موجود، دو فایل، lint و شش حالت هندسه و trial click موفق؛ هنوز در سورس ثابت ادغام نشده.",
+      "evidence": "MUI-047-COPY-RECEIPT sha256 1e3ce4b9a0abce799c7de65af75ad00c820d731d4f05434d04e52c538027bd3a",
+      "remaining": "ادغام دقیق patch در دسته اصلاحات تاییدشده بعدی و گیت مرتبط؛ نه انتشار نسخه جدا برای متن.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-048",
+      "status": "closed_source",
+      "resolution": "توضیح عادی جمع‌شونده و هشدار ناقص/کهنه آشکار است؛ قرارداد بنر قدیمی بسته شد.",
+      "evidence": "CP160 2026-11-26; REPORT-CRITERIA-RECEIPT sha256 7dfe02335c9f2e599f4c05e3249f6ab139cbac7e628dae33ba9d97234bc8bd8f",
+      "remaining": "هیچ در دامنه بنر؛ محاسبات گزارش مستقل.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-049",
+      "status": "closed_source",
+      "resolution": "پیام همیشگی منتظر انتقال در گزارش وجود ندارد؛ وضعیت واقعی داده تفکیک می‌شود.",
+      "evidence": "same 20 exact-function report checks",
+      "remaining": "هیچ در دامنه گزارش؛ پیام‌های ماژول‌های دیگر را بی‌دلیل حذف نکن.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-050",
+      "status": "closed_source",
+      "resolution": "تصمیم قطعی استقلال اتصال از تازگی؛ منطق گزارش با fixture مستقل چراغ اتصال و ۲۰ کنترل تایید شده، نه پذیرش شبکه واقعی.",
+      "evidence": "CP160; reportCoverage scoped checks; public-page-host connectivity independent",
+      "remaining": "هیچ در دامنه قانون محصول؛ ارتباط واقعی میدانی جدا.",
+      "field_accepted": false
+    },
+    {
+      "id": "PHOTO-36",
+      "status": "owner_decision",
+      "resolution": "۱۶ انتساب قطعی، ۲۰ تصویر ذخیره‌شده بدون انتساب قطعی در ثبت تاریخی؛ انتشار رسانه کامل در Support موجود، ولی این اثبات صحت انتساب همه نیست. حدس‌زدن ممنوع.",
+      "evidence": "R137 / historical PHOTO-36; unchanged photo bundle manifest; archived 2026-11-30 support",
+      "remaining": "تصمیم دامنه: ۲۰ تصویر بدون انتساب قطعی در کتابخانه بمانند یا تکمیل انتساب همه الزام فعلی است؟",
+      "field_accepted": false
+    },
+    {
+      "id": "TEA-001",
+      "status": "closed_field_separate",
+      "resolution": "داده Local موجود: ۹ خانواده کامل، هر ۲۷ عضو و قیمت مرجع صحیح، صفر نیاز به بررسی. Migration مرتبط نیز حفظ شده است. نمایش Public پذیرش عادی میدانی است.",
+      "evidence": "archived 2026-11-30 catalog_push_readonly_audit; SQL 0078/0080 unchanged",
+      "remaining": "هیچ اصلاح قیمت/کاتالوگ؛ بازآزمایی فقط با مشاهده اختلاف.",
+      "field_accepted": false
+    },
+    {
+      "id": "INVST-001",
+      "status": "technical_remainder",
+      "resolution": "سیاست شمارش تدریجی و عدم تغییر قیمت تاریخی مشخص، QA قبلی R113/R115 محفوظ؛ اختلاف owner سفارش مانع تعمیم کل شواهد است.",
+      "evidence": "R113/R115 historical DB QA; InventoryCountService/InventoryOrderService comparison",
+      "remaining": "فقط تعیین اثر delta روی مصرف حین شمارش؛ بدون بازکردن کل انبار.",
+      "field_accepted": false
+    },
+    {
+      "id": "HALL-04/HALL-05",
+      "status": "technical_remainder",
+      "resolution": "کد حفظ پیش‌نویس و sequence موجود است؛ عدم تکرار گزارش قدیمی بدون شاهد. سناریوی پاسخ دیرهنگام میز قبلی نیاز به شاهد متمرکز دارد.",
+      "evidence": "current guardLeave/loadDraft sequencing; original historical cases",
+      "remaining": "تطبیق آخرین شاهد معتبر یا یک بررسی متمرکز race میز؛ هیچ تغییر UI حدسی.",
+      "field_accepted": false
+    },
+    {
+      "id": "GUEST-02/GUEST-03",
+      "status": "technical_remainder",
+      "resolution": "تصمیم قبلی حفظ سفارش و فراخوان برقرار است؛ heartbeat آرشیو اثبات roundtrip دو دستگاه نیست.",
+      "evidence": "prior R55-R72 / B24 scope; archived support",
+      "remaining": "فقط تعیین وضعیت شاهد انتقال فراخوان و projection؛ پذیرش دو دستگاه جدا، بدون درخواست Support جدید.",
+      "field_accepted": false
+    },
+    {
+      "id": "FIN-02/REPORT-001",
+      "status": "technical_remainder",
+      "resolution": "صفر کاذب/اختلاف تاریخی در Support ۳۰ نوامبر تکرار نشده و منطق هشدار/تازگی بسته شده؛ کل حسابداری به این نتیجه تعمیم داده نمی‌شود.",
+      "evidence": "CP160 report basis/unknown-vs-zero; archived sales reconciliation available; current report checks",
+      "remaining": "فقط مانده معیار مالی مثبت مالیات/تخفیف/برگشت در پرونده مالی موجود؛ گزارش‌های قدیمی دوباره باز نشوند.",
+      "field_accepted": false
+    },
+    {
+      "id": "PRINT-001",
+      "status": "closed_field_separate",
+      "resolution": "آخرین تصمیم مالک: آشپزخانه اول سپس بار، بدون تیتر/جداکننده و کاغذ اضافه؛ R226 one-job DB proof حفظ، هفت کنترل helper فعلی PASS (یک بخش بدون عنوان، ترتیب و عدم تکرار یادداشت). افزودن metadata جدید منطق ترتیب را برنگردانده؛ چاپ فیزیکی جدا.",
+      "evidence": "R233 PRINT-20261114-002 owner decision; R226 16/16; PRINT-HELPER-RECEIPT sha256 3a306b2611d0c66b2c251272490e72745fa30035fa0dd7ee85382d2984306bda",
+      "remaining": "هیچ بازطراحی چاپ؛ پذیرش کاغذ در میدان، نه رگرسیون فرضی.",
+      "field_accepted": false
+    },
+    {
+      "id": "OPS-01/INV-01..03",
+      "status": "technical_remainder",
+      "resolution": "سیاست خرید آفلاین Public و تطبیق بعدی از قبل مشخص است؛ شواهد صرفاً تاریخی/جزئی را اختتام کامل ثبت نمی‌کنیم.",
+      "evidence": "original queue; current purchase register; latest scope policy",
+      "remaining": "فقط شاهد باقیمانده جریان خرید در خاموشی Local و تطبیق/رد تکرار؛ رجوع به دفتر فعال موجود.",
+      "field_accepted": false
+    },
+    {
+      "id": "MAINT-002",
+      "status": "technical_remainder",
+      "resolution": "ارتقای بومی Local و دو مسیر Public پذیرفته شده؛ آن شواهد جای رفتار دکمه بررسی مجدد UI نیست.",
+      "evidence": "46607452984; 46607453009",
+      "remaining": "فقط رفتار صفحه و بررسی مجدد؛ سرویس Windows KEEP؛ بدون تکرار نصب موفق.",
+      "field_accepted": false
+    },
+    {
+      "id": "R146-HEADERS-COPY",
+      "status": "merged_duplicate",
+      "resolution": "دیگر پرونده مستقل برای بازطراحی همه سربرگ‌ها نیست؛ معیارهای رفع‌شده حفظ، باقیمانده پیام و متن به R146 و MUI-047 ارجاع می‌شود.",
+      "evidence": "original R146/R147; later header criteria; MUI-047 patch",
+      "remaining": "فقط همان دو پرونده مرجع؛ حفظ دسکتاپ.",
+      "field_accepted": false
+    },
+    {
+      "id": "LEGACY-233-CANCELLED",
+      "status": "closed_historical",
+      "resolution": "۴۷ تصمیم لغو/جایگزین/تعویق/حفظ استاندارد به وضعیت اصلی آرشیو شد؛ بازکردن خودکار ممنوع.",
+      "evidence": "original historical register and accepted disposition",
+      "remaining": "هیچ؛ تصمیم جدید صریح یا رگرسیون مستند.",
+      "field_accepted": false
+    },
+    {
+      "id": "MUI-051..057",
+      "status": "closed_historical",
+      "resolution": "هفت شناسه فاقد سند اولیه به‌صراحت در تعیین تکلیف ۵۷ شناسه ثبت شدند؛ نه الزام ساختگی.",
+      "evidence": "18f54408dc27b16a76a3e97019f95dc8cda651ba",
+      "remaining": "هیچ؛ فقط کشف سند اصلی یا خواسته صریح.",
+      "field_accepted": false
+    },
+    {
+      "id": "R155-HOST",
+      "status": "closed_historical",
+      "resolution": "هویت تاریخی R155 دیگر پیش‌شرط توسعه نیست؛ Support بعدی نسخه 231gk را نشان می‌دهد، نه اثبات منشأ اختلاف R155.",
+      "evidence": "REG003 host comparison diagnostic; archived 2026-11-30 support",
+      "remaining": "هیچ؛ پذیرش نصب جدید مستقل.",
+      "field_accepted": false
+    }
+  ],
+  "release_gate": {
+    "reg003_original_conditions_resolved": 4,
+    "total": 8,
+    "full_reg003_pass": false,
+    "source_approved": false,
+    "operator_package_created": false,
+    "production_authorized": false,
+    "delivery_authorized": false
+  },
+  "windows": "KEEP"
+}

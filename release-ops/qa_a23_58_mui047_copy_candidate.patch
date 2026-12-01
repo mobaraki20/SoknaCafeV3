@@ -1,0 +1,22 @@
+--- a/local/resources/shared-staff-ui/hall-workspace.php
++++ b/local/resources/shared-staff-ui/hall-workspace.php
+@@ -129,7 +129,7 @@
+           </section>
+         </div>
+         <div class="sc-hall-acceptance-note" data-order-acceptance-note>می‌توانید پذیرش آشپزخانه و بار را جداگانه تنظیم کنید.</div>
+-        <div class="sc-hall-acceptance-sync"><div><span>ذخیره در Local</span><strong>مرجع اصلی تنظیم</strong></div><div><span>وب عمومی</span><strong data-order-acceptance-public>پس از ذخیره بررسی می‌شود</strong></div></div>
++        <div class="sc-hall-acceptance-sync"><div><span>ذخیره در سیستم اصلی کافه</span><strong>مرجع اصلی تنظیم</strong></div><div><span>وب عمومی</span><strong data-order-acceptance-public>پس از ذخیره بررسی می‌شود</strong></div></div>
+         <div class="sc-alert" data-order-acceptance-feedback hidden></div>
+       </div>
+       <footer class="sc-dialog-frame__foot sc-hall-acceptance-actions"><button class="sc-button" type="submit" value="save" data-order-acceptance-save>ذخیره تنظیمات</button><button class="sc-button sc-button--secondary" type="button" data-order-acceptance-close>انصراف</button></footer>
+--- a/public/resources/shared-staff-ui/hall-workspace.php
++++ b/public/resources/shared-staff-ui/hall-workspace.php
+@@ -129,7 +129,7 @@
+           </section>
+         </div>
+         <div class="sc-hall-acceptance-note" data-order-acceptance-note>می‌توانید پذیرش آشپزخانه و بار را جداگانه تنظیم کنید.</div>
+-        <div class="sc-hall-acceptance-sync"><div><span>ذخیره در Local</span><strong>مرجع اصلی تنظیم</strong></div><div><span>وب عمومی</span><strong data-order-acceptance-public>پس از ذخیره بررسی می‌شود</strong></div></div>
++        <div class="sc-hall-acceptance-sync"><div><span>ذخیره در سیستم اصلی کافه</span><strong>مرجع اصلی تنظیم</strong></div><div><span>وب عمومی</span><strong data-order-acceptance-public>پس از ذخیره بررسی می‌شود</strong></div></div>
+         <div class="sc-alert" data-order-acceptance-feedback hidden></div>
+       </div>
+       <footer class="sc-dialog-frame__foot sc-hall-acceptance-actions"><button class="sc-button" type="submit" value="save" data-order-acceptance-save>ذخیره تنظیمات</button><button class="sc-button sc-button--secondary" type="button" data-order-acceptance-close>انصراف</button></footer>
