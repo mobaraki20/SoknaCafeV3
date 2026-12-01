@@ -42,5 +42,19 @@
   "field_install_authorized": false,
   "public_update_delivery_authorized": false,
   "full_four_package_delivery_complete": false,
-  "windows": "KEEP"
+  "windows": "KEEP",
+  "final_disposition": {
+    "status": "OFFLINE_PHASE_CLOSED_WAIT_FOR_OWNER_MAINTENANCE_WINDOW",
+    "owner_instruction": "Finish current work without touching live Public; no more repeated release preparation or historical audits.",
+    "archive_sha256_verified": "50c44b4835ff8918593d326b450d2170dc6bbcd6a09da6d88402302ef55ad0fe",
+    "source_sha256_verified": "80125bc7ed20030bd860e13c848fa69946189cab6ee16c0b6b41c4809b5b946c",
+    "offline_archive_crc_ok": true,
+    "source_archive_crc_ok": true,
+    "operational_delivery_complete": false,
+    "field_install_authorized": false,
+    "public_update_delivery_authorized": false,
+    "three_package_preflight_handoff_retained": true,
+    "remaining": "Only when owner explicitly schedules installation: establish the panel-compatible protected transition and actual backup/restore and quiescence, verify exact host identities and Maintenance binary, check coordinated activation. No live access now. No claim that a panel procedure is already qualified.",
+    "stop_rule": "No new action, question, documentation churn, tests, builds or scope expansion while live maintenance is deferred. Resume directly from these exact archives and current records after owner requests installation; if specific missing prerequisite is identified, address only that prerequisite."
+  }
 }
