@@ -1,0 +1,42 @@
+name: PHP 8.2 compatible private runtime
+on:
+  push:
+    branches: [qa/a23-55-finalization-clock-20261201]
+    paths: ['.github/workflows/sokna-private-php82-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Acquire Debian bookworm PHP 8.2 with extensions
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm debian:bookworm-slim bash -c '
+            set -eu
+            apt-get update >&2
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends php8.2-cli php8.2-mysql php8.2-zip >&2
+            php -r "foreach ([\"pdo_mysql\",\"zip\",\"openssl\",\"posix\"] as \$e) if (!extension_loaded(\$e)) exit(2);"
+            mkdir -p /tmp/runtime/bin /tmp/runtime/ext /tmp/runtime/lib
+            cp -L /usr/bin/php8.2 /tmp/runtime/bin/php
+            ext=$(php -r "echo ini_get(\"extension_dir\");")
+            for e in pdo mysqlnd pdo_mysql zip posix; do cp -L "$ext/$e.so" /tmp/runtime/ext/; done
+            for p in /tmp/runtime/bin/php /tmp/runtime/ext/*.so; do
+              ldd "$p" | awk "/=> \\// {print \\$3}" | while read -r lib; do
+                case "$lib" in */libc.so.*|*/libm.so.*|*/libpthread.so.*|*/libdl.so.*|*/librt.so.*) continue;; esac
+                cp -L "$lib" /tmp/runtime/lib/
+              done
+            done
+            php -v > /tmp/runtime/VERSION.txt
+            tar -C /tmp -czf - runtime
+          ' > runtime.tar.gz
+          sha256sum runtime.tar.gz > runtime.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-PRIVATE-PHP82-RUNTIME-ONLY
+          path: |
+            runtime.tar.gz
+            runtime.sha256
+          retention-days: 7
