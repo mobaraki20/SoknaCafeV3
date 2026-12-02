@@ -1,0 +1,53 @@
+name: A23-59 231gw exact home and cafe Local factory QA
+on:
+  push:
+    branches: [qa/a23-59-followup-20261202]
+    paths: ['.github/workflows/sokna-a23-59-231gw-home-origin.yml','release-ops/qa_a23_59_local_home_origin.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SOKNA_QA_DISPOSABLE: YES
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46849806068
+          name: SOKNA-A23-59-FOLLOWUP-LOCAL-FACTORY-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 45718662312
+          name: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/gf
+      - run: |
+          set -euo pipefail
+          python release-ops/qa_a23_59_local_home_origin.py "$RUNNER_TEMP/prior" "$RUNNER_TEMP/gf" "$RUNNER_TEMP/output"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-A23-59-231GW-HOME-CAFE-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/output/*
+          if-no-files-found: error
+          retention-days: 30
+  central:
+    needs: [build]
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-A23-59-231GW-HOME-CAFE-LOCAL-FACTORY-QA-NOT-INSTALL
+    permissions:
+      contents: read
+      actions: read
