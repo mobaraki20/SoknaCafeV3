@@ -89,6 +89,44 @@ jobs:
           if($pid===0){try{$db=p('sokna_ux_qa');$s=new Sokna\PublicEdge\Auth\UserUiPreferenceService($db);$end=microtime(true)+8;while(!is_file($go)){if(microtime(true)>$end)throw new RuntimeException('timeout');usleep(10000);}$s->savePatch('qa','one',['hall_sort'=>'time']);file_put_contents($done,'PASS');exit(0);}catch(Throwable $e){file_put_contents($done,$e->getMessage());exit(1);}}
           $db=p('sokna_ux_qa');$s=new Sokna\PublicEdge\Auth\UserUiPreferenceService($db);$db->beginTransaction();$s->savePatch('qa','one',['nav_compact'=>true]);file_put_contents($go,'go');usleep(400000);$db->commit();pcntl_waitpid($pid,$status);ck('concurrent writer completes',pcntl_wexitstatus($status)===0&&file_get_contents($done)==='PASS');$v=$s->forIdentity('qa','one');ck('both independent patches retained',$v['theme']==='dark'&&$v['nav_compact']===true&&$v['hall_sort']==='time');ck('identity isolation retained',$s->forIdentity('other','one')===[]);echo "PASS TARGETED_NATIVE_ONLY\n";
           PHP
+      - name: First routine upgrade on exact 35jo code with synthetic host ini, commit and rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import zipfile,pathlib,os
+          r=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(r/'exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip') as z:z.extractall(r/'first')
+          (r/'first/.user.ini').write_text('; synthetic fixture A\nmax_execution_time=120\n')
+          (r/'first/php.ini').write_text('; synthetic fixture B\nmax_execution_time=180\n')
+          PY
+          /usr/bin/php8.3 <<'PHP' | tee "$RUNNER_TEMP/proof/first-update.log"
+          <?php
+          $r=getenv('RUNNER_TEMP');$root=$r.'/first';
+          require $root.'/src/Emergency/PublicUpdateException.php';require $root.'/src/Update/RoutinePublicUpdateService.php';require $root.'/src/Core/Migrations.php';
+          function ck($s,$b){if(!$b)throw new RuntimeException($s);echo "PASS $s\n";}
+          $db=new PDO('mysql:host=127.0.0.1;port=3306;dbname=sokna_ux_qa;charset=utf8mb4','root','disposable-ux-r2',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+          $m=new Sokna\PublicEdge\Core\Migrations($db,$root.'/database/migrations');
+          $s=new Sokna\PublicEdge\Update\RoutinePublicUpdateService($root,$r.'/first-state',$root.'/resources/update-trust-v1.json',static fn()=>count($m->verifiedAppliedVersions())===13,static fn()=>$m->migrate(),null,static fn()=>$m->pendingVersions());
+          $snap=$s->snapshot();$inv=$s->managedInventory();$base=$snap['current_version'];$tree=$inv['managed_tree_sha256'];
+          ck('fresh clean has no prior expected tree',($snap['expected_managed_tree_sha256']??'')===''&&($snap['managed_tree_matches_expected']??null)===null);
+          $v='3.0.0-g3.6-workspace.35jp-qa-first-update-fixture';$target=[];$rows=[];
+          foreach($inv['files'] as $x){$n=$x['path'];$b=file_get_contents($root.'/'.$n);if($n==='VERSION.txt')$b=$v."\n";if($n==='src/Auth/UserUiPreferenceService.php')$b=file_get_contents($r.'/web/'.$n);$target[$n]=$b;$rows[]=['path'=>$n,'size'=>strlen($b),'sha256'=>hash('sha256',$b)];}
+          ksort($target,SORT_STRING);$ctx=hash_init('sha256');foreach($target as $n=>$b){hash_update($ctx,$n."\0".hash('sha256',$b)."\n");}$targetHash=hash_final($ctx);
+          function build($path,$base,$baseTree,$v,$target,$rows,$targetHash){$z=new ZipArchive();if($z->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true)throw new RuntimeException('zip');$z->addFromString('manifest.json',json_encode(['format'=>'sokna-component-package-v1','schema_version'=>1,'component'=>'public-edge','version'=>$v,'contracts'=>['local_public_contract'=>1],'compatibility'=>['supported_baselines'=>[['version'=>$base,'managed_tree_sha256'=>$baseTree]]],'target_managed_tree_sha256'=>$targetHash,'files'=>$rows]],JSON_THROW_ON_ERROR));foreach($target as $n=>$b)$z->addFromString('payload/'.$n,$b);$z->close();}
+          $ini=[];foreach(['.user.ini','php.ini'] as $n)$ini[$n]=hash_file('sha256',$root.'/'.$n);
+          build($r.'/wrong.zip',$base,str_repeat('0',64),$v,$target,$rows,$targetHash);
+          $rejected=false;try{$s->stageUploadedDeltaZip($r.'/wrong.zip','qa',true);}catch(Sokna\PublicEdge\Emergency\PublicUpdateException $e){$rejected=true;echo "REJECT ".$e->errorCode."\n";}ck('wrong baseline rejected without mutation',$rejected&&$s->managedInventory()['managed_tree_sha256']===$tree&&$s->snapshot()['staged']===null);
+          build($r.'/candidate-fixture.zip',$base,$tree,$v,$target,$rows,$targetHash);
+          $stage=$s->stageUploadedDeltaZip($r.'/candidate-fixture.zip','qa',true);ck('exact fixture first stage admitted',$stage['base_tree_sha256']===$tree&&$stage['target_tree_sha256']===$targetHash);
+          $a=$s->activateStaged('qa');ck('activation pending independent verification',$a['current_version']===$v&&is_array($a['pending_verification']));
+          $c=$s->commitActivation('qa',static fn($version)=>['ok'=>true,'database'=>'ready','pending_migrations'=>count($m->pendingVersions()),'version'=>trim(file_get_contents($root.'/VERSION.txt'))]);
+          ck('committed exact target',$c['current_version']===$v&&$c['managed_tree_matches_expected']===true&&$c['pending_verification']===null);
+          foreach($ini as $n=>$h)ck('preserved host ini '.$n,hash_file('sha256',$root.'/'.$n)===$h);
+          $b=$s->rollback('qa');ck('rollback exact original tree',$b['current_version']===$base&&$s->managedInventory()['managed_tree_sha256']===$tree);
+          foreach($ini as $n=>$h)ck('rollback preserves '.$n,hash_file('sha256',$root.'/'.$n)===$h);
+          ck('schema unchanged',count($m->verifiedAppliedVersions())===13&&$m->pendingVersions()===[]);echo "PASS SYNTHETIC_FIRST_UPDATE_OWNER_ONLY\n";
+          PHP
       - uses: actions/upload-artifact@v4
         if: always()
         with:
