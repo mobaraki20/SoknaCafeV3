@@ -51,8 +51,14 @@ jobs:
         run: |
           set -euo pipefail
           dotnet new console -o timing -f net10.0 --no-restore
-          cp agent/windows/print-agent/source/src/Sokna.PrintAgent.Core/Models.cs timing/
-          # Compile the actual model definitions, not a copy of the proposed timing record.
+          # Extract the two real model declarations; unrelated Models.cs types depend on Core.
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('agent/windows/print-agent/source/src/Sokna.PrintAgent.Core/Models.cs').read_text()
+          a=s.index('public sealed record WorkerPhaseTiming(')
+          b=s.index('public sealed record PrinterQueueHealth(',a)
+          Path('timing/WorkerModels.cs').write_text('namespace Sokna.PrintAgent.Core;\n'+s[a:b],encoding='utf-8')
+          PY
           cat > timing/Program.cs <<'CS'
           using System.Text.Json;
           using Sokna.PrintAgent.Core;
