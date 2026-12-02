@@ -59,12 +59,19 @@ jobs:
           run-id: 45707538026
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/helper
-      - uses: actions/download-artifact@v4
-        with:
-          name: SOKNA-APACHE-2471-CANDIDATE-QA-ONLY
-          run-id: 45707401488
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/apache
+      - name: Recover expired exact Apache dependency from its original vendor
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $name='httpd-2.4.71-261112-Win64-VS18.zip'
+          $hash='44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'
+          $dir=Join-Path $env:RUNNER_TEMP 'apache'
+          New-Item -ItemType Directory -Force $dir|Out-Null
+          $zip=Join-Path $dir $name
+          & curl.exe --location --fail --silent --show-error --max-time 90 --output $zip ('https://www.apachelounge.com/download/VS18/binaries/'+$name)
+          if($LASTEXITCODE-ne0 -or !(Test-Path $zip)){throw 'EXACT_VENDOR_DOWNLOAD_FAILED'}
+          if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne$hash){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
+          Write-Host "PASS exact previously verified Apache dependency $hash"
       - uses: actions/download-artifact@v4
         with:
           name: SOKNA-FULL-R3-EXACT-PAIRED-QA-NOT-INSTALL
