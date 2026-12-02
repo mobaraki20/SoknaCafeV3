@@ -15,8 +15,8 @@ jobs:
       matrix:
         include:
           - {same: '1', up: '1', epoch: '1', restore: '0', fault: 'none'}
-          - {same: '0', up: '1', epoch: '2', restore: '0'}
-          - {same: '1', up: '0', epoch: '7', restore: '0'}
+          - {same: '0', up: '1', epoch: '2', restore: '0', fault: 'config_write'}
+          - {same: '1', up: '0', epoch: '7', restore: '0', fault: 'lost_reply'}
           - {same: '0', up: '0', epoch: '2', restore: '1', fault: 'config_write'}
     env:
       SOKNA_MOVE_QA_ONLY: 'YES'
