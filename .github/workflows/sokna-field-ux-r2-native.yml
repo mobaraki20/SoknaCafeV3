@@ -1,0 +1,101 @@
+name: Field UX R2 targeted native Public QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-field-ux-r2-native.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-ux-r2
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - name: Rebuild exact 35jo and apply exact preference patch only
+        shell: bash
+        run: |
+          set -euo pipefail
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          python - <<'PY'
+          import hashlib,pathlib,zipfile,os
+          r=pathlib.Path(os.environ['RUNNER_TEMP']);z=r/'exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip'
+          assert hashlib.sha256(z.read_bytes()).hexdigest()=='a0b0ae16c4a79b71d5e05b3f597e4415ea15843276a7fce7e987d38679dad513'
+          with zipfile.ZipFile(z) as f:f.extractall(r/'web')
+          p=r/'web/src/Auth/UserUiPreferenceService.php'
+          s=p.read_text();a=s.index("        $installationId=trim($installationId);$projectionId=trim($projectionId);if($installationId===''||$projectionId==='')throw",s.index('public function savePatch'));b=s.index('\n    }',a)
+          s=s[:a]+r'''        $installationId=trim($installationId);$projectionId=trim($projectionId);if($installationId===''||$projectionId==='')throw new \InvalidArgumentException('identity_required');
+                  $valid=$this->normalize($patch);if($valid===[])return $this->forIdentity($installationId,$projectionId);
+                  $ownsTransaction=!$this->pdo->inTransaction();if($ownsTransaction)$this->pdo->beginTransaction();
+                  try{
+                      $this->pdo->prepare('INSERT INTO public_user_ui_preferences(installation_id,projection_id,preferences_json) VALUES(?,?,?) ON DUPLICATE KEY UPDATE projection_id=projection_id')->execute([$installationId,$projectionId,'{}']);
+                      $q=$this->pdo->prepare('SELECT preferences_json FROM public_user_ui_preferences WHERE installation_id=? AND projection_id=? FOR UPDATE');$q->execute([$installationId,$projectionId]);
+                      $raw=$q->fetchColumn();if($raw===false)throw new \RuntimeException('preference_row_missing');
+                      $decoded=json_decode((string)$raw,true);$current=is_array($decoded)?$this->normalize($decoded):[];
+                      foreach($valid as $key=>$value)$current[$key]=$value;
+                      $json=json_encode($current,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);
+                      $this->pdo->prepare('UPDATE public_user_ui_preferences SET preferences_json=?,updated_at=CURRENT_TIMESTAMP WHERE installation_id=? AND projection_id=?')->execute([$json,$installationId,$projectionId]);
+                      if($ownsTransaction)$this->pdo->commit();return $current;
+                  }catch(\Throwable $e){if($ownsTransaction&&$this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}'''+s[b:]
+          # Remove the ten extra source indentation spaces from continuation lines only.
+          aa=s.index("        $installationId=trim($installationId)",s.index('public function savePatch'));bb=s.index('\n    }',aa)
+          part=s[aa:bb].splitlines();s=s[:aa]+part[0]+'\n'+'\n'.join(x[10:] for x in part[1:])+s[bb:]
+          p.write_text(s)
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='3817a98353b8c907bf372adecccbd89e9144e46a4235535f3d837f89071d1aad','patch bytes must match workspace'
+          PY
+      - name: MariaDB real migration, transaction and concurrent patches
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
+          mkdir -p "$RUNNER_TEMP/proof"
+          /usr/bin/php8.3 <<'PHP' | tee "$RUNNER_TEMP/proof/native.log"
+          <?php
+          $r=getenv('RUNNER_TEMP'); require $r.'/web/src/Core/Migrations.php';require $r.'/web/src/Auth/UserUiPreferenceService.php';
+          function p($db=''){return new PDO('mysql:host=127.0.0.1;port=3306'.($db?';dbname='.$db:'').';charset=utf8mb4','root','disposable-ux-r2',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);}
+          function ck($s,$b){if(!$b)throw new RuntimeException($s);echo "PASS $s\n";}
+          p()->exec('CREATE DATABASE sokna_ux_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+          $db=p('sokna_ux_qa');$m=new Sokna\PublicEdge\Core\Migrations($db,$r.'/web/database/migrations');$m->migrate();ck('all 13 migrations',count($m->verifiedAppliedVersions())===13&&$m->pendingVersions()===[]);
+          $db->exec("INSERT INTO installations(installation_id,display_name) VALUES('qa','QA'),('other','QA')");
+          $db->exec("INSERT INTO auth_projections(installation_id,projection_id,username,password_hash,capabilities_json) VALUES('qa','one','one','synthetic','[]'),('qa','two','two','synthetic','[]'),('other','one','one','synthetic','[]')");
+          $s=new Sokna\PublicEdge\Auth\UserUiPreferenceService($db);$s->savePatch('qa','one',['theme'=>'dark']);ck('other identities isolated',$s->forIdentity('qa','two')===[]&&$s->forIdentity('other','one')===[]);
+          $db->beginTransaction();$s->savePatch('qa','one',['hall_sort'=>'time']);ck('outer transaction preserved',$db->inTransaction());$db->rollBack();ck('outer rollback',!isset($s->forIdentity('qa','one')['hall_sort']));
+          unset($s,$m,$db);$go=$r.'/go';$done=$r.'/done';$pid=pcntl_fork();if($pid<0)throw new RuntimeException('fork');
+          if($pid===0){try{$db=p('sokna_ux_qa');$s=new Sokna\PublicEdge\Auth\UserUiPreferenceService($db);$end=microtime(true)+8;while(!is_file($go)){if(microtime(true)>$end)throw new RuntimeException('timeout');usleep(10000);}$s->savePatch('qa','one',['hall_sort'=>'time']);file_put_contents($done,'PASS');exit(0);}catch(Throwable $e){file_put_contents($done,$e->getMessage());exit(1);}}
+          $db=p('sokna_ux_qa');$s=new Sokna\PublicEdge\Auth\UserUiPreferenceService($db);$db->beginTransaction();$s->savePatch('qa','one',['nav_compact'=>true]);file_put_contents($go,'go');usleep(400000);$db->commit();pcntl_waitpid($pid,$status);ck('concurrent writer completes',pcntl_wexitstatus($status)===0&&file_get_contents($done)==='PASS');$v=$s->forIdentity('qa','one');ck('both independent patches retained',$v['theme']==='dark'&&$v['nav_compact']===true&&$v['hall_sort']==='time');ck('identity isolation retained',$s->forIdentity('other','one')===[]);echo "PASS TARGETED_NATIVE_ONLY\n";
+          PHP
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FIELD-UX-R2-NATIVE-TARGETED-QA
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: warn
+          retention-days: 30
