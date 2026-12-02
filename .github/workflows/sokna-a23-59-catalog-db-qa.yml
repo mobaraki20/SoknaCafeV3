@@ -1,0 +1,78 @@
+name: A23-59 exact candidate catalog migration and backup QA (disposable only)
+on:
+  push:
+    branches: [qa/a23-59-followup-20261202]
+    paths: ['.github/workflows/sokna-a23-59-catalog-db-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: zip,mbstring,curl,pdo_mysql,sodium,fileinfo
+          coverage: none
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46849806068
+          name: SOKNA-A23-59-FOLLOWUP-LOCAL-FACTORY-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-local
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46849811954
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - name: Exact clean package and isolated MariaDB migration / catalog test
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/sokna-item-review/source/{local,public} /tmp/item-db /tmp/item-qa "$RUNNER_TEMP/proof"
+          chmod 777 /tmp/item-db
+          L="$RUNNER_TEMP/exact-local/LOCAL-231GV-CLEAN-WEB-QA-NOT-INSTALL.zip"
+          P="$RUNNER_TEMP/exact-public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip"
+          echo "7997d37a6fb8349da0a12b5ab1ed1a4e319f25f2f0cce8e894e38a1320474e2a  $L" | sha256sum -c
+          echo "383664cdca398ee6a7f111026f6ba953367f3ea436c86ddaf392b7ae2b01f6db  $P" | sha256sum -c
+          sha256sum "$L" "$P" > "$RUNNER_TEMP/proof/exact-clean.sha256"
+          unzip -q "$L" -d /tmp/sokna-item-review/source/local
+          unzip -q "$P" -d /tmp/sokna-item-review/source/public
+          docker run -d --rm --name sokna-item-disposable --network none -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -v /tmp/item-db:/run/mysqld mariadb:10.6.28 --socket=/run/mysqld/db.sock --skip-networking
+          trap 'docker logs sokna-item-disposable > "$RUNNER_TEMP/proof/mariadb.log" 2>&1 || true; docker stop sokna-item-disposable >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 60); do if php -r 'new PDO("mysql:unix_socket=/tmp/item-db/db.sock","root","");' 2>/dev/null; then break; fi; sleep 2; done
+          php -r 'new PDO("mysql:unix_socket=/tmp/item-db/db.sock","root","");'
+          for test in db-migrate db-functional; do
+            php -d display_errors=1 "release-ops/a23-59-followup-native/$test.php" | tee "$RUNNER_TEMP/proof/$test.log"
+          done
+          python - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'
+          m=json.loads((p/'db-migrate.log').read_text().splitlines()[-1])
+          assert m['prior_prices_preserved']==145 and m['discounted']==0 and m['ledger']==94 and m['idempotent'] is True
+          assert (p/'db-functional.log').read_text().count('PASS ')>=27
+          PY
+          docker exec sokna-item-disposable mariadb-dump --socket=/run/mysqld/db.sock -uroot --single-transaction --order-by-primary --skip-comments item_discount_qa > "$RUNNER_TEMP/proof/scratch.sql"
+          docker exec sokna-item-disposable mariadb --socket=/run/mysqld/db.sock -uroot -e 'CREATE DATABASE item_restore_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;'
+          docker exec -i sokna-item-disposable mariadb --socket=/run/mysqld/db.sock -uroot item_restore_qa < "$RUNNER_TEMP/proof/scratch.sql"
+          docker exec sokna-item-disposable mariadb-dump --socket=/run/mysqld/db.sock -uroot --single-transaction --order-by-primary --skip-comments item_restore_qa > "$RUNNER_TEMP/proof/restore.sql"
+          cmp "$RUNNER_TEMP/proof/scratch.sql" "$RUNNER_TEMP/proof/restore.sql"
+          sha256sum "$RUNNER_TEMP/proof/"{scratch,restore}.sql > "$RUNNER_TEMP/proof/restore.sha256"
+          rm "$RUNNER_TEMP/proof/"{scratch,restore}.sql
+          echo '{"status":"PASS_DISPOSABLE_EXACT_CATALOG_AND_LOGICAL_RESTORE","actual_host_qualified":false,"signed_http_qualified":false,"native_updater_qualified":false,"production_authorized":false}' > "$RUNNER_TEMP/proof/scope.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-A23-59-EXACT-DB-RESTORE-QA-EVIDENCE
+          path: |
+            ${{ runner.temp }}/proof/*.log
+            ${{ runner.temp }}/proof/*.sha256
+            ${{ runner.temp }}/proof/scope.json
+          if-no-files-found: warn
+          retention-days: 30
