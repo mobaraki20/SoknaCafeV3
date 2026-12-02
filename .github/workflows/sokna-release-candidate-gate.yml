@@ -12,6 +12,10 @@ on:
       producer_artifact:
         required: true
         type: string
+      receipt_artifact:
+        type: string
+        required: false
+        default: SOKNA-FACTORY-SHARED-CANDIDATE-RECEIPT-ONLY
     outputs:
       receipt_status:
         value: ${{ jobs.exact-candidate.outputs.receipt_status }}
@@ -159,7 +163,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-FACTORY-SHARED-CANDIDATE-RECEIPT-ONLY
+          name: ${{ inputs.receipt_artifact }}
           path: |
             candidate-receipt/receipt.json
             candidate-receipt/README-FA.md
