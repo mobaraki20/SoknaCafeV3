@@ -67,7 +67,7 @@ $active=function()use($db):array{
     return [$row['revision_id'],json_decode($row['snapshot_json'],true,512,JSON_THROW_ON_ERROR)];
 };
 $item=function(array $snapshot):array {
-    foreach ($snapshot['catalogs'] as $catalog) foreach ($catalog['items'] as $i) if ($i['name']==='QA discount renamed') return $i;
+    foreach ($snapshot['catalogs'] as $catalog) foreach ($catalog['items'] as $i) if ($i['name']==='QA discounted item') return $i;
     throw new RuntimeException('expected fixture item absent');
 };
 $send=fn(array $p)=>$client->postRaw('/api/v1/local/guest/publish',$p+['authority_epoch'=>1]);
