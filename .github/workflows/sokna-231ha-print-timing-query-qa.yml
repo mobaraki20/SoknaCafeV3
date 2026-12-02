@@ -1,0 +1,91 @@
+name: 231ha read-only print timing query QA
+on:
+  push:
+    branches: [qa/quiet-print-timing-231ha-20261202]
+    paths: ['.github/workflows/sokna-231ha-print-timing-query-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql:
+    strategy:
+      matrix:
+        version: ['10.6', '11.4']
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      db:
+        image: mariadb:${{ matrix.version }}
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-qa-only
+          MARIADB_DATABASE: sokna_timing_qa
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - name: Execute exact SELECT extracted from R2 PHP against isolated synthetic rows
+        shell: bash
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+        run: |
+          set -euo pipefail
+          cat > fixture.sql <<'SQL'
+          CREATE TABLE print_destinations (destination_key VARCHAR(40) PRIMARY KEY,label VARCHAR(100));
+          CREATE TABLE print_agents (id INT PRIMARY KEY,name VARCHAR(100));
+          CREATE TABLE orders (id BIGINT PRIMARY KEY,business_order_number INT,business_date DATE,public_code VARCHAR(32));
+          CREATE TABLE order_item_adjustments (id BIGINT PRIMARY KEY,order_id BIGINT);
+          CREATE TABLE settlement_records (id BIGINT PRIMARY KEY,invoice_number VARCHAR(50));
+          CREATE TABLE print_jobs (
+            id BIGINT PRIMARY KEY,job_type VARCHAR(40),destination_key VARCHAR(40),status VARCHAR(20),blocked_reason VARCHAR(160),
+            entity_type VARCHAR(60),entity_id VARCHAR(100),attempt_count INT,last_error_code VARCHAR(80),last_error VARCHAR(500),
+            resolution_state VARCHAR(30),claimed_by_agent_id INT,claimed_at DATETIME,accepted_at DATETIME,submitted_at DATETIME,
+            completed_at DATETIME,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,retry_cycle INT
+          );
+          CREATE TABLE print_attempts (
+            job_id BIGINT NOT NULL,attempt_no INT NOT NULL,retry_cycle INT NOT NULL,state VARCHAR(24),leased_at DATETIME,
+            accepted_at DATETIME,started_at DATETIME,submitted_at DATETIME,finished_at DATETIME,
+            UNIQUE KEY uq_m8_print_attempt_job_no (job_id,attempt_no)
+          );
+          INSERT INTO print_destinations VALUES ('prep_shared','prep'),('customer_receipt','customer');
+          INSERT INTO print_agents VALUES (1,'synthetic');
+          INSERT INTO orders VALUES (12,99,'2026-01-01','order-qa');
+          INSERT INTO settlement_records VALUES (12,'receipt-qa');
+          INSERT INTO print_jobs(id,job_type,destination_key,status,entity_type,entity_id,attempt_count,retry_cycle) VALUES
+            (1,'preparation_reprint','prep_shared','pending','order_reprint','12',0,0),
+            (2,'customer_receipt','customer_receipt','submitted','settlement','12',1,0),
+            (3,'preparation_reprint','prep_shared','pending','order_reprint','12',1,1),
+            (4,'preparation_reprint','prep_shared','started','order_reprint','12',2,1),
+            (5,'preparation_reprint','prep_shared','blocked','session_preparation_reprint','12',0,0);
+          INSERT INTO print_attempts VALUES
+            (2,1,0,'submitted','2026-01-01 10:00:00','2026-01-01 10:00:01','2026-01-01 10:00:02','2026-01-01 10:00:06','2026-01-01 10:00:06'),
+            (3,1,0,'failed','2026-01-01 10:00:00','2026-01-01 10:00:01',NULL,NULL,'2026-01-01 10:00:02'),
+            (4,1,0,'failed','2026-01-01 10:00:00',NULL,NULL,NULL,'2026-01-01 10:00:02'),
+            (4,2,1,'started','2026-01-01 10:00:10','2026-01-01 10:00:11','2026-01-01 10:00:12',NULL,NULL);
+          SQL
+          cat > actual-select.sql <<'SQL'
+          SELECT j.id,j.job_type,j.destination_key,j.status,j.blocked_reason,j.entity_type,j.entity_id,j.attempt_count,j.last_error_code,j.last_error,
+                 j.resolution_state,j.claimed_by_agent_id,j.claimed_at,j.accepted_at,j.submitted_at,j.completed_at,j.created_at,j.updated_at,
+                 GREATEST(0,TIMESTAMPDIFF(SECOND,j.updated_at,NOW())) age_seconds,d.label destination_label,a.name agent_name,
+                 o.business_order_number,o.business_date order_business_date,o.public_code order_public_code,sr.invoice_number,
+                 j.retry_cycle,pa.attempt_no AS timing_attempt_no,pa.retry_cycle AS timing_retry_cycle,pa.state AS timing_attempt_state,
+                 pa.leased_at AS timing_leased_at,pa.accepted_at AS timing_accepted_at,pa.started_at AS timing_started_at,
+                 pa.submitted_at AS timing_submitted_at,pa.finished_at AS timing_finished_at FROM print_jobs j JOIN print_destinations d ON d.destination_key=j.destination_key LEFT JOIN print_agents a ON a.id=j.claimed_by_agent_id LEFT JOIN order_item_adjustments adj ON j.entity_type='order_item_adjustment' AND adj.id=(CASE WHEN j.entity_id REGEXP '^[1-9][0-9]{0,18}$' THEN CAST(j.entity_id AS UNSIGNED) ELSE NULL END) LEFT JOIN orders o ON o.id=CASE WHEN j.entity_type IN ('order','order_reprint','order_cancellation') THEN (CASE WHEN j.entity_id REGEXP '^[1-9][0-9]{0,18}$' THEN CAST(j.entity_id AS UNSIGNED) ELSE NULL END) WHEN j.entity_type='order_item_adjustment' THEN adj.order_id ELSE NULL END LEFT JOIN settlement_records sr ON j.entity_type IN ('settlement','settlement_reprint') AND sr.id=(CASE WHEN j.entity_id REGEXP '^[1-9][0-9]{0,18}$' THEN CAST(j.entity_id AS UNSIGNED) ELSE NULL END)  LEFT JOIN print_attempts pa ON pa.job_id=j.id AND pa.attempt_no=j.attempt_count AND pa.retry_cycle=j.retry_cycle 
+          SQL
+          docker exec -i "$DB_CONTAINER" mariadb -uroot -pdisposable-qa-only sokna_timing_qa < fixture.sql
+          { cat actual-select.sql; echo 'ORDER BY j.id;'; } | docker exec -i "$DB_CONTAINER" mariadb --batch -uroot -pdisposable-qa-only sokna_timing_qa > results.tsv
+          python3 - <<'PY'
+          import csv
+          rows=list(csv.DictReader(open('results.tsv'),delimiter='\t'))
+          assert [r['id'] for r in rows]==['1','2','3','4','5']
+          assert rows[0]['timing_attempt_no']=='NULL'
+          assert rows[1]['timing_attempt_no']=='1' and rows[1]['timing_started_at']=='2026-01-01 10:00:02'
+          assert rows[1]['timing_submitted_at']=='2026-01-01 10:00:06'
+          assert rows[2]['timing_attempt_no']=='NULL'
+          assert rows[3]['timing_attempt_no']=='2' and rows[3]['timing_retry_cycle']=='1'
+          assert rows[3]['timing_started_at']=='2026-01-01 10:00:12' and rows[3]['timing_submitted_at']=='NULL'
+          assert rows[0]['business_order_number']=='99' and rows[0]['invoice_number']=='NULL'
+          assert rows[1]['invoice_number']=='receipt-qa' and rows[1]['business_order_number']=='NULL'
+          assert rows[4]['business_order_number']=='NULL' and rows[4]['timing_attempt_no']=='NULL'
+          assert not {'lease_token_hash','payload_json','local_receipt_id','spooler_job_id'} & set(rows[0])
+          print('PASS 10 timing projection checks; synthetic subset schema; no production data, no printer')
+          PY
