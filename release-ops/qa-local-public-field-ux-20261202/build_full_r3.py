@@ -60,7 +60,7 @@ for key,x in sorted(changes.items()):
  if 'copy' in x:
   s,p=x['copy'].split('/',1);b=d[s][p]
  else:
-  s=(prior or b'').decode();end=len(s)
+  rs,rn=x.get('ref',key).split('/',1);s=(old[rs].get(rn) or b'').decode();end=len(s)
   for a,b,v in reversed(x['ops']):
    assert 0<=a<=b<=end,key;s=s[:a]+v+s[b:];end=a
   b=s.encode()
