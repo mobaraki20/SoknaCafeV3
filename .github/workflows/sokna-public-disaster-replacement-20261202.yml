@@ -104,12 +104,26 @@ jobs:
           curl --noproxy '*' -fsS https://new.sokna.test:18443/setup/api.php?action=status > "$RUNNER_TEMP/proof/pre-install.json"
           # A new Local installation, all business data and credentials are synthetic.
           /usr/bin/php8.3 -r '$p=new PDO("mysql:host=127.0.0.1;port=3306","root","disposable-sokna-move-ci",[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$p->exec("CREATE DATABASE sokna_move_local CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
-          python3 - <<'PY'
-          import json,os,pathlib
-          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'local-setup.json'
-          p.write_text(json.dumps({'db':{'host':'127.0.0.1','port':'3306','name':'sokna_move_local','user':'root','pass':'disposable-sokna-move-ci'},'data_dir':'/var/www/sokna-move-lab/local/data','installation_id':'qa-local-move-001','admin_user':'qa-admin','admin_password':'disposable-local-admin-ci','cafe_name':'Synthetic SOKNA QA','table_count':3}))
-          PY
-          /usr/bin/php8.3 "$ROOT/local/web/tools/setup-machine.php" --mode=new --config-file="$RUNNER_TEMP/local-setup.json" | tee "$RUNNER_TEMP/proof/local-setup.log"
+          # Model the existing Local: use actual migrations and the known native seed boundary.
+          mkdir -p "$ROOT/local/data/guest-media"
+          /usr/bin/php8.3 <<'PHP' | tee "$RUNNER_TEMP/proof/local-setup.log"
+          <?php
+          $r='/var/www/sokna-move-lab/local';$w=$r.'/web';$d=$r.'/data';
+          $cfg=['app'=>['timezone'=>'Asia/Tehran','data_dir'=>$d,'session_lifetime'=>43200],'db'=>['host'=>'127.0.0.1','port'=>'3306','name'=>'sokna_move_local','user'=>'root','pass'=>'disposable-sokna-move-ci','charset'=>'utf8mb4'],'installation'=>['id'=>'qa-local-move-001'],'runtime'=>['local_token'=>bin2hex(random_bytes(32)),'local_base_url'=>'http://127.0.0.1:18080']];
+          file_put_contents($r.'/config.php',"<?php return ".var_export($cfg,true).";\n",LOCK_EX);
+          chmod($r.'/config.php',0600);
+          require $w.'/bootstrap.php';$core=sokna_local_bootstrap($cfg);$p=$core->database();
+          $core->migrations()->migrate('0059_menu_business_reconciliation_v4');
+          $p->prepare("INSERT INTO users(username,password_hash,display_name,role,active) VALUES(?,?,?,'admin',1)")->execute(['qa-admin',password_hash('disposable-local-admin-ci',PASSWORD_DEFAULT),'QA']);
+          $uid=(int)$p->lastInsertId();$p->prepare("INSERT INTO remote_user_credentials(user_id,password_hash,credential_version,source_mode) VALUES(?,?,1,'local_password')")->execute([$uid,password_hash('disposable-local-admin-ci',PASSWORD_DEFAULT)]);
+          $core->defaultContentSeeder()->seed($uid);
+          $core->migrations()->migrate();
+          $p->prepare("INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)")->execute(['cafe.name','Synthetic SOKNA QA']);
+          $q=$p->prepare("INSERT INTO cafe_tables(name,table_number,code,access_token,active,sort_order) VALUES(?,?,?,?,1,?)");
+          for($i=1;$i<=3;$i++)$q->execute(['QA table '.$i,$i,'T'.$i,bin2hex(random_bytes(24)),$i]);
+          if(count($core->migrations()->appliedVersions())!==94)throw new RuntimeException('fixture ledger wrong');
+          echo "PASS Existing Local fixture: real 94 migration ledger and synthetic master data\n";
+          PHP
       - name: Real owner consent, replacement, signed sync and durable readback
         shell: bash
         run: |
