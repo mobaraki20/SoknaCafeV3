@@ -1,4 +1,4 @@
-name: A23-59 exact candidate catalog migration and backup QA (MariaDB 11.4.12, disposable only)
+name: A23-59 exact candidate native DB, signed loopback sync and restore QA
 on:
   push:
     branches: [qa/a23-59-followup-20261202]
@@ -66,6 +66,15 @@ jobs:
           assert m['prior_prices_preserved']==145 and m['discounted']==0 and m['ledger']==94 and m['idempotent'] is True
           assert (p/'db-functional.log').read_text().count('PASS ')>=27
           PY
+          php release-ops/a23-59-followup-native/signed-guest-loopback.php setup | tee "$RUNNER_TEMP/proof/public-setup.log"
+          php -d pdo_mysql.default_socket=/tmp/item-db/db.sock -S 127.0.0.1:18765 release-ops/a23-59-followup-native/signed-guest-loopback.php > "$RUNNER_TEMP/proof/loopback-server.log" 2>&1 &
+          QA_SERVER_PID=$!
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:18765/; then break; fi
+            sleep 1
+          done
+          php release-ops/a23-59-followup-native/signed-guest-loopback.php test | tee "$RUNNER_TEMP/proof/public-signed-sync.log"
+          kill "$QA_SERVER_PID"
           docker exec sokna-item-disposable mariadb-dump --socket=/run/mysqld/db.sock -uroot --single-transaction --order-by-primary --skip-comments item_discount_qa > "$RUNNER_TEMP/proof/scratch.sql"
           docker exec sokna-item-disposable mariadb --socket=/run/mysqld/db.sock -uroot -e 'CREATE DATABASE item_restore_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;'
           docker exec -i sokna-item-disposable mariadb --socket=/run/mysqld/db.sock -uroot item_restore_qa < "$RUNNER_TEMP/proof/scratch.sql"
@@ -73,7 +82,7 @@ jobs:
           cmp "$RUNNER_TEMP/proof/scratch.sql" "$RUNNER_TEMP/proof/restore.sql"
           sha256sum "$RUNNER_TEMP/proof/"{scratch,restore}.sql > "$RUNNER_TEMP/proof/restore.sha256"
           rm "$RUNNER_TEMP/proof/"{scratch,restore}.sql
-          echo '{"status":"PASS_DISPOSABLE_EXACT_CATALOG_AND_LOGICAL_RESTORE","actual_host_qualified":false,"signed_http_qualified":false,"native_updater_qualified":false,"production_authorized":false}' > "$RUNNER_TEMP/proof/scope.json"
+          echo '{"status":"PASS_DISPOSABLE_EXACT_CATALOG_AND_LOGICAL_RESTORE","actual_host_qualified":false,"signed_http_loopback_adapter_qualified":true,"signed_http_production_host_qualified":false,"native_updater_qualified":false,"production_authorized":false}' > "$RUNNER_TEMP/proof/scope.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
