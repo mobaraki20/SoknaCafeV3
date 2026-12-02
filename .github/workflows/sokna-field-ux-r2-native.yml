@@ -64,9 +64,6 @@ jobs:
                       $this->pdo->prepare('UPDATE public_user_ui_preferences SET preferences_json=?,updated_at=CURRENT_TIMESTAMP WHERE installation_id=? AND projection_id=?')->execute([$json,$installationId,$projectionId]);
                       if($ownsTransaction)$this->pdo->commit();return $current;
                   }catch(\Throwable $e){if($ownsTransaction&&$this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}'''+s[b:]
-          # Remove the ten extra source indentation spaces from continuation lines only.
-          aa=s.index("        $installationId=trim($installationId)",s.index('public function savePatch'));bb=s.index('\n    }',aa)
-          part=s[aa:bb].splitlines();s=s[:aa]+part[0]+'\n'+'\n'.join(x[10:] for x in part[1:])+s[bb:]
           p.write_text(s)
           assert hashlib.sha256(p.read_bytes()).hexdigest()=='3817a98353b8c907bf372adecccbd89e9144e46a4235535f3d837f89071d1aad','patch bytes must match workspace'
           PY
