@@ -1,0 +1,68 @@
+name: Print Agent 6.2.11 phase timing - isolated QA
+on:
+  push:
+    branches: [qa/quiet-print-timing-231ha-20261202]
+    paths: ['.github/workflows/sokna-agent-phase-timing-qa.yml','release-ops/qa-quiet-print-20261202/patch_agent_phase_timing.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: qa
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cc51f679546195a467da8ecc78f2ffc74ed14564
+          path: agent
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Apply cumulative exact source patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd agent
+          for p in Sokna.PrintAgent.Core/Models.cs Sokna.PrintAgent.Worker/WinspoolAdapter.cs Sokna.PrintAgent.Service/PrintAgentService.cs Sokna.PrintAgent.Service/SingleFlightWork.cs; do
+            f="windows/print-agent/source/src/$p"
+            git show "HEAD:$f" > "$f"
+          done
+          cd ..
+          python qa/release-ops/qa-quiet-print-20261202/patch_agent_phase_timing.py agent/windows/print-agent/source
+      - name: Compile real Windows service and worker without deploying
+        shell: bash
+        run: |
+          set -euo pipefail
+          for project in Service Worker; do
+            p="agent/windows/print-agent/source/src/Sokna.PrintAgent.$project/Sokna.PrintAgent.$project.csproj"
+            dotnet restore "$p" --locked-mode
+            dotnet build "$p" -c Release --no-restore
+          done
+      - name: Verify local result contract backward compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet new console -o timing -f net10.0 --no-restore
+          cp agent/windows/print-agent/source/src/Sokna.PrintAgent.Core/Models.cs timing/
+          # Compile the actual model definitions, not a copy of the proposed timing record.
+          cat > timing/Program.cs <<'CS'
+          using System.Text.Json;
+          using Sokna.PrintAgent.Core;
+          var old = new WorkerResult(1,2,"qa","hash","submitted","3");
+          var oldJson = JsonSerializer.Serialize(old);
+          var legacy = JsonSerializer.Deserialize<WorkerResult>("{\"ServerJobId\":1,\"AttemptId\":2,\"LocalReceiptId\":\"qa\",\"ContentSha256\":\"hash\",\"Status\":\"submitted\",\"SpoolerJobId\":\"3\"}");
+          if(legacy is null || legacy.PhaseTiming is not null || legacy.SpoolerJobId!="3")throw new Exception("legacy worker result");
+          var timed=old with {PhaseTiming=new WorkerPhaseTiming(1,2,3,4,5,6,25)};
+          var roundtrip=JsonSerializer.Deserialize<WorkerResult>(JsonSerializer.Serialize(timed));
+          if(roundtrip?.PhaseTiming!=timed.PhaseTiming || roundtrip?.Status!="submitted")throw new Exception("timing roundtrip");
+          Console.WriteLine("PASS legacy result and optional local timing");
+          CS
+          dotnet run --project timing
