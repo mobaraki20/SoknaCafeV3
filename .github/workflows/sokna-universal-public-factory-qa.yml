@@ -1,0 +1,23 @@
+name: Universal Public factory regression gate
+on:
+  push:
+    branches: [qa/universal-public-factory-enforcement-20261203]
+    paths: ['release-ops/**', '.github/workflows/sokna-universal-public-factory-qa.yml']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run existing factory regression suite and new universal gates
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s release-ops/tests -p 'test_*.py' -v
+      - name: Verify the reviewed immutable tools revision
+        run: |
+          git rev-parse HEAD
+          sha256sum release-ops/audit.py release-ops/tests/test_audit.py
