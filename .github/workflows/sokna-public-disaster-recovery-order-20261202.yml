@@ -1,0 +1,152 @@
+name: SOKNA disaster replacement - interrupted pairing and real guest order QA
+on:
+  push:
+    branches: [qa/a23-59-followup-20261202]
+    paths: ['.github/workflows/sokna-public-disaster-recovery-order-20261202.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {same: '1', up: '1', epoch: '1', restore: '0', fault: 'none'}
+          - {same: '0', up: '1', epoch: '2', restore: '0'}
+          - {same: '1', up: '0', epoch: '7', restore: '0'}
+          - {same: '0', up: '0', epoch: '2', restore: '1', fault: 'config_write'}
+    env:
+      SOKNA_MOVE_QA_ONLY: 'YES'
+      QA_EPOCH: ${{ matrix.epoch }}
+      QA_SAME: ${{ matrix.same }}
+      QA_SOURCE_UP: ${{ matrix.up }}
+      QA_RESTORE: ${{ matrix.restore }}
+      QA_FAULT: ${{ matrix.fault }}
+    services:
+      mariadb:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-sokna-move-ci
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/local
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - name: SHA-pinned exact parent, original patch and two-file recovery correction
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT=/var/www/sokna-move-lab
+          sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$ROOT"
+          mkdir -p "$RUNNER_TEMP/proof" "$ROOT/local/data" "$ROOT/local/web" "$ROOT/old/webroot" "$ROOT/new/webroot"
+          python3 - <<'PY'
+          import os,pathlib,zipfile,io,hashlib,json
+          P=pathlib.Path;H=lambda x:hashlib.sha256(x).hexdigest();t=P(os.environ['RUNNER_TEMP']);r=P('/var/www/sokna-move-lab')
+          l=t/'local/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip';p=t/'public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip'
+          assert H(l.read_bytes())=='04a5d2b11e25047420694a98d10e59b27489cf92254d7252878c042184b5f201'
+          assert H(p.read_bytes())=='383664cdca398ee6a7f111026f6ba953367f3ea436c86ddaf392b7ae2b01f6db'
+          with zipfile.ZipFile(l) as z: web=z.read('artifacts/local/web.zip')
+          with zipfile.ZipFile(io.BytesIO(web)) as z: assert z.testzip() is None;z.extractall(r/'local/web')
+          for name in ['new','old']:
+            with zipfile.ZipFile(p) as z:assert z.testzip() is None;z.extractall(r/name/'webroot')
+          changes=json.loads(P('release-ops/qa-public-disaster-20261202/delta.json').read_text(encoding='utf-8'));assert len(changes)==9
+          for n,d in changes.items():
+            component,rel=n.split('/',1);f=r/('local/web' if component=='Local' else 'new/webroot')/rel
+            b=f.read_bytes();assert H(b)==d['before'],n;s=b.decode('utf-8');last=len(s)
+            for i,j,v in reversed(d['ops']):
+              assert 0<=i<=j<=last;s=s[:i]+v+s[j:];last=i
+            b=s.encode('utf-8');assert H(b)==d['after'],n;f.write_bytes(b)
+          recovery=json.loads(P('release-ops/qa-public-disaster-20261202/recovery-delta.json').read_text(encoding='utf-8'));assert len(recovery)==2
+          for n,d in recovery.items():
+            component,rel=n.split('/',1);f=r/('local/web' if component=='Local' else 'new/webroot')/rel
+            b=f.read_bytes();assert H(b)==d['before'],n;s=b.decode('utf-8');last=len(s)
+            for i,j,v in reversed(d['ops']):
+              assert 0<=i<=j<=last;s=s[:i]+v+s[j:];last=i
+            b=s.encode('utf-8');assert H(b)==d['after'],n;f.write_bytes(b)
+          (t/'proof/recovery-pins.json').write_text(json.dumps({n:{'before':d['before'],'after':d['after']} for n,d in recovery.items()},indent=2))
+          (t/'proof/source-pins.json').write_text(json.dumps({n:{'before':d['before'],'after':d['after']} for n,d in changes.items()},indent=2))
+          PY
+      - name: Real isolated Apache and trusted TLS setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT=/var/www/sokna-move-lab
+          sudo apt-get update -qq
+          sudo apt-get install -y apache2 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl php8.3-gd
+          sudo a2enmod ssl rewrite headers php8.3
+          sudo mkdir -p /etc/apache2/sokna-move-qa-tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=SOKNA disposable move CA' -keyout "$RUNNER_TEMP/qa-ca.key" -out "$RUNNER_TEMP/qa-ca.crt" >/dev/null 2>&1
+          openssl req -new -newkey rsa:2048 -nodes -subj '/CN=new.sokna.test' -keyout "$RUNNER_TEMP/qa-server.key" -out "$RUNNER_TEMP/qa-server.csr" >/dev/null 2>&1
+          printf 'subjectAltName=DNS:new.sokna.test,DNS:old.sokna.test\nextendedKeyUsage=serverAuth\n' > "$RUNNER_TEMP/tls-ext.cnf"
+          openssl x509 -req -in "$RUNNER_TEMP/qa-server.csr" -CA "$RUNNER_TEMP/qa-ca.crt" -CAkey "$RUNNER_TEMP/qa-ca.key" -CAcreateserial -days 2 -extfile "$RUNNER_TEMP/tls-ext.cnf" -out "$RUNNER_TEMP/qa-server.crt" >/dev/null 2>&1
+          sudo install -m 0600 "$RUNNER_TEMP/qa-server.key" /etc/apache2/sokna-move-qa-tls/server.key
+          sudo install -m 0644 "$RUNNER_TEMP/qa-server.crt" /etc/apache2/sokna-move-qa-tls/server.crt
+          sudo install -m 0644 "$RUNNER_TEMP/qa-ca.crt" /usr/local/share/ca-certificates/sokna-move-qa.crt
+          sudo update-ca-certificates
+          printf '127.0.0.1 new.sokna.test old.sokna.test gone.sokna.test\n' | sudo tee -a /etc/hosts >/dev/null
+          sudo chown -R www-data:www-data "$ROOT/new" "$ROOT/old"
+          printf 'Listen 127.0.0.1:18443\n' | sudo tee /etc/apache2/conf-enabled/sokna-move-qa.conf >/dev/null
+          for name in new old; do
+            printf '<VirtualHost 127.0.0.1:18443>\nServerName %s.sokna.test\nDocumentRoot %s/%s/webroot\nSSLEngine on\nSSLCertificateFile /etc/apache2/sokna-move-qa-tls/server.crt\nSSLCertificateKeyFile /etc/apache2/sokna-move-qa-tls/server.key\n<Directory %s/%s/webroot>\nOptions FollowSymLinks\nAllowOverride All\nRequire local\n</Directory>\n</VirtualHost>\n' "$name" "$ROOT" "$name" "$ROOT" "$name" | sudo tee -a /etc/apache2/conf-enabled/sokna-move-qa.conf >/dev/null
+          done
+          sudo apache2ctl configtest
+          sudo service apache2 restart
+          curl --noproxy '*' -fsS https://new.sokna.test:18443/setup/api.php?action=status > "$RUNNER_TEMP/proof/pre-install.json"
+          # A new Local installation, all business data and credentials are synthetic.
+          /usr/bin/php8.3 -r '$p=new PDO("mysql:host=127.0.0.1;port=3306","root","disposable-sokna-move-ci",[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$p->exec("CREATE DATABASE sokna_move_local CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");'
+          # Model the existing Local: use actual migrations and the known native seed boundary.
+          mkdir -p "$ROOT/local/data/guest-media"
+          /usr/bin/php8.3 <<'PHP' | tee "$RUNNER_TEMP/proof/local-setup.log"
+          <?php
+          $r='/var/www/sokna-move-lab/local';$w=$r.'/web';$d=$r.'/data';
+          $cfg=['app'=>['timezone'=>'Asia/Tehran','data_dir'=>$d,'session_lifetime'=>43200],'db'=>['host'=>'127.0.0.1','port'=>'3306','name'=>'sokna_move_local','user'=>'root','pass'=>'disposable-sokna-move-ci','charset'=>'utf8mb4'],'installation'=>['id'=>'qa-local-move-001'],'runtime'=>['local_token'=>bin2hex(random_bytes(32)),'local_base_url'=>'http://127.0.0.1:18080']];
+          file_put_contents($r.'/config.php',"<?php return ".var_export($cfg,true).";\n",LOCK_EX);
+          chmod($r.'/config.php',0600);
+          require $w.'/bootstrap.php';$core=sokna_local_bootstrap($cfg);$p=$core->database();
+          $core->migrations()->migrate('0059_menu_business_reconciliation_v4');
+          $p->prepare("INSERT INTO users(username,password_hash,display_name,role,active) VALUES(?,?,?,'admin',1)")->execute(['qa-admin',password_hash('disposable-local-admin-ci',PASSWORD_DEFAULT),'QA']);
+          $uid=(int)$p->lastInsertId();$p->prepare("INSERT INTO remote_user_credentials(user_id,password_hash,credential_version,source_mode) VALUES(?,?,1,'local_password')")->execute([$uid,password_hash('disposable-local-admin-ci',PASSWORD_DEFAULT)]);
+          $core->defaultContentSeeder()->seed($uid);
+          $core->migrations()->migrate();
+          $p->prepare("INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)")->execute(['cafe.name','Synthetic SOKNA QA']);
+          $q=$p->prepare("INSERT INTO cafe_tables(name,table_number,code,access_token,active,sort_order) VALUES(?,?,?,?,1,?)");
+          for($i=1;$i<=3;$i++)$q->execute(['QA table '.$i,$i,'T'.$i,bin2hex(random_bytes(24)),$i]);
+          if(count($core->migrations()->appliedVersions())!==94)throw new RuntimeException('fixture ledger wrong');
+          echo "PASS Existing Local fixture: real 94 migration ledger and synthetic master data\n";
+          PHP
+      - name: Real owner consent, replacement, signed sync and durable readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NO_PROXY='new.sokna.test,old.sokna.test,gone.sokna.test,127.0.0.1' no_proxy='new.sokna.test,old.sokna.test,gone.sokna.test,127.0.0.1'
+          /usr/bin/php8.3 -d openssl.cafile=/etc/ssl/certs/ca-certificates.crt -d curl.cainfo=/etc/ssl/certs/ca-certificates.crt release-ops/qa-public-disaster-20261202/native_move_recovery.php | tee "$RUNNER_TEMP/proof/move.log"
+          python3 - <<'PY'
+          import pathlib,json,os
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'proof';r=json.loads((p/'move.log').read_text().splitlines()[-1]);assert r['status']=='PASS' and r['full_sync'] and r['data_unchanged'] and not r['actual_production_host'] and r['new_guest_order_delivery_tested'] and r['order_retry_idempotent'] and r['same_operation_recovered'] and r['concurrent_finish_rejected'];(p/'receipt.json').write_text(json.dumps(r,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-DISASTER-RECOVERY-ORDER-QA-same${{ matrix.same }}-up${{ matrix.up }}-epoch${{ matrix.epoch }}
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 30
