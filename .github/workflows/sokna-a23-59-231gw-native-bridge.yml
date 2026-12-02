@@ -1,0 +1,131 @@
+name: A23-59 231gw exact GF and GK native migration bridge QA (no package admission)
+on:
+  push:
+    branches: [qa/a23-59-followup-20261202]
+    paths: ['.github/workflows/sokna-a23-59-231gw-native-bridge.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {origin: GF, fault: none, run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
+          - {origin: GK, fault: none, run: '46067310389', artifact: SOKNA-LOCAL-231GK-CAFE-CONTROLLED-OPERATOR-DELIVERY, file: SOKNA-LOCAL-231GK-CAFE-CONTROLLED-UPDATE.zip}
+          - {origin: GF, fault: APACHE_STOPPED, run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
+          - {origin: GF, fault: DATABASE_FORWARD_INTENT, run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+      SOKNA_BASE_LEDGER: '93'
+      SOKNA_ORIGIN: ${{ matrix.origin }}
+      SOKNA_FAULT: ${{ matrix.fault }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c358d6d876933d954704a259b56fc7c81e46fbd3
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f38c20083068e540d593876a2c527c51e0157f92
+          path: native-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d4bf92845de03dbf781510deb34d313fe7b09724
+          path: maint0327
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '8.0.x'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-231GW-HOME-CAFE-LOCAL-FACTORY-QA-NOT-INSTALL
+          run-id: 46854358167
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/current
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
+          run-id: 45707538026
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-APACHE-2471-CANDIDATE-QA-ONLY
+          run-id: 45707401488
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apache
+      - name: Exercise actual Windows bridge without granting package admission
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $base=Get-ChildItem "$env:RUNNER_TEMP/baseline" -Recurse -File -Filter '${{ matrix.file }}'|Select-Object -First 1
+          $target=Get-ChildItem "$env:RUNNER_TEMP/current" -Recurse -File -Filter 'LOCAL-231GW-UPDATE-QA-NOT-INSTALL.zip'|Select-Object -First 1
+          if(!$base -or !$target){throw 'PINNED_ARCHIVES_MISSING'}
+          $env:SOKNA_BASELINE_ZIP=$base.FullName
+          $env:SOKNA_CURRENT_QA_ZIP=$target.FullName
+          $env:SOKNA_MATRIX_TARGET_ZIP=$target.FullName
+          @'
+          import hashlib,pathlib,shutil
+          P=pathlib.Path
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          x=P('native-src/windows/maintenance/src');y=P('maint0327/windows/maintenance/src')
+          def inventory(root):return {f.relative_to(root).as_posix():H(f.read_bytes()) for f in root.rglob('*') if f.is_file()}
+          before=inventory(x);after=inventory(y)
+          assert len(before)==len(after)==89 and before.keys()==after.keys()
+          changed={k for k in before if before[k]!=after[k]}
+          assert changed=={'Sokna.Maintenance.Core/MaintenanceIdentityVersionProof.cs','Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj','Sokna.Maintenance.Supervisor/Sokna.Maintenance.Supervisor.csproj','Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj'}
+          for k in changed:shutil.copyfile(y/k,x/k)
+          assert inventory(x)==after
+          p=P('qa/checkpoint59/prepare_bridge.py');s=p.read_text(encoding='utf8')
+          def rep(a,b):
+              global s
+              assert s.count(a)==1,(a,s.count(a))
+              s=s.replace(a,b)
+          rep('origin=os.environ["SOKNA_ORIGIN"]; fault=os.environ["SOKNA_FAULT"]',"""origins['GF']=('5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda','490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36')
+          origins['GK']=('79ea97f6be0577c9c724865f0fe271cff8dbb3bf078f12825fa91c6b091a5b45','b8019526c9fcbbe65bc5cf564769e62ca9175b956dfaee8cade6097f60309b52')
+          origin=os.environ["SOKNA_ORIGIN"]; fault=os.environ["SOKNA_FAULT"]
+          assert origin in ('GF','GK')""")
+          rep("LOCAL-FINAL-FROZEN-QA-DO-NOT-INSTALL.zip","LOCAL-231GW-UPDATE-QA-NOT-INSTALL.zip")
+          rep("63f7db98d092fc7f40b785fbae0864aab810e3d277598de0794bff0bc92809a5","aa86431707a3822f119a1a832bc5d4f86ba65321945a5d22ce69fab0a704a210")
+          rep("assert {t for _,t in origins.values()} <= {x['local']['managed_tree_sha256'] for x in m['supported_baselines']}","""assert {origins['GF'][1],origins['GK'][1]} <= {x['local']['managed_tree_sha256'] for x in m['supported_baselines']}
+          matches=[v['local'] for v in m['supported_baselines'] if v['local']['version']==parent['version']]
+          assert len(matches)==1 and matches[0]==parent
+          assert parent['migration_head']=='0093_bundle_distribution_provenance'
+          assert m['targets']['local']['migration_head']=='0094_item_sale_discount'
+          assert m['targets']['local']['schema_fingerprint']!=parent['schema_fingerprint']""")
+          rep("$wantLedger=if($forward){'93'}","$wantLedger=if($forward){'94'}")
+          p.write_text(s,encoding='utf8')
+          h=P('qa/checkpoint59/BridgeHarness.cs');s=h.read_text(encoding='utf8')
+          assert s.count('63f7db98d092fc7f40b785fbae0864aab810e3d277598de0794bff0bc92809a5')==1
+          h.write_text(s.replace('63f7db98d092fc7f40b785fbae0864aab810e3d277598de0794bff0bc92809a5','aa86431707a3822f119a1a832bc5d4f86ba65321945a5d22ce69fab0a704a210'),encoding='utf8')
+          '@ | Set-Content "$env:RUNNER_TEMP/prepare-231gw.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/prepare-231gw.py"
+          if($LASTEXITCODE-ne0){throw 'EXACT_QA_FIXTURE_PREPARATION_FAILED'}
+          python qa/checkpoint59/prepare_bridge.py
+          if($LASTEXITCODE -ne 0){throw 'BRIDGE_PREPARATION_FAILED'}
+          Copy-Item qa/checkpoint59/BridgeHarness.cs native-src/qa/sokna-r186/R186Harness.cs -Force
+          Push-Location native-src
+          try {
+            & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1')
+            if($LASTEXITCODE -ne 0){throw 'BRIDGE_TEST_FAILED'}
+          }finally{Pop-Location}
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: SOKNA-231GW-${{ matrix.origin }}-BRIDGE-${{ matrix.fault }}-QA
+          path: ${{ runner.temp }}/matrix-receipt.json
+          if-no-files-found: error
+          retention-days: 7
