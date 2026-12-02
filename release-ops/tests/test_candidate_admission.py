@@ -10,7 +10,7 @@ import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from candidate_admission import inspect
-from audit import sha, tree
+from audit import sha, tree, PUBLIC_RUNTIME_POLICY
 
 
 def enc(x):
@@ -43,6 +43,7 @@ class CandidateIntakeTest(unittest.TestCase):
         }
         m={"format":"sokna-component-package-v1","schema_version":1,
            "component":"public-edge","version":self.version,
+           "contracts":{"public_managed_tree_policy":PUBLIC_RUNTIME_POLICY},
            "target_managed_tree_sha256":tree({k:(sha(v),len(v)) for k,v in files.items()}),
            "compatibility":{"supported_baselines":[{"version":"3.0.0-old",
                                                       "managed_tree_sha256":"a"*64}]},
@@ -86,6 +87,19 @@ class CandidateIntakeTest(unittest.TestCase):
         self.assertTrue(r["factory_gate_used"])
         self.assertTrue(r["factory_validated_exact_bytes"])
         self.assertFalse(r["built_inside_factory"])
+
+    def test_future_candidate_missing_universal_contract_is_blocked_by_factory(self):
+        with zipfile.ZipFile(self.package) as z:
+            files={n:z.read(n) for n in z.namelist()}
+        m=json.loads(files["manifest.json"])
+        del m["contracts"]
+        files["manifest.json"]=enc(m)
+        self.package.write_bytes(zip_bytes(files))
+        self.contract["packages"][0]["sha256"]=sha(self.package.read_bytes())
+        self.write()
+        r=self.check()
+        self.assertFalse(r["factory_validated_exact_bytes"],r)
+        self.assertIn("PUBLIC_UNIVERSAL_OWNERSHIP_POLICY_REQUIRED",r["errors"][0])
 
     def test_wrong_sha_refused(self):
         self.contract["packages"][0]["sha256"]="0"*64
