@@ -80,7 +80,7 @@ if(getenv('QA_EXPIRE_PAIRING')==='1'){
  ck($fault==='config_write','expiry fixture at uncertain pairing boundary');
  $pairPath=$root.'/new/webroot/storage/setup/pairing.json';
  $journal=json_decode((string)file_get_contents($statePath),true,512,JSON_THROW_ON_ERROR);
- $pair=json_decode((string)file_get_contents($pairPath),true,512,JSON_THROW_ON_ERROR);
+ $pair=json_decode((string)shell_exec('sudo -u www-data cat '.escapeshellarg($pairPath)),true,512,JSON_THROW_ON_ERROR);
  $pair['expires_at']=time()-1;
  $tmp=$root.'/expired-pairing-fixture.json';file_put_contents($tmp,json_encode($pair,JSON_THROW_ON_ERROR));
  exec('sudo install -o www-data -g www-data -m 0600 '.escapeshellarg($tmp).' '.escapeshellarg($pairPath),$out,$rc);ck($rc===0,'simulate elapsed pairing code lifetime');
