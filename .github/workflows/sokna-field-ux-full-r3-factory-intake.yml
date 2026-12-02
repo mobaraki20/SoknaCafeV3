@@ -1,0 +1,63 @@
+name: Full R3 immutable candidate factory intake QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-field-ux-full-r3-factory-intake.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  split:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-FULL-R3-EXACT-PAIRED-QA-NOT-INSTALL
+          run-id: 46989299688
+          github-token: ${{ github.token }}
+          path: pair
+      - name: Transfer original immutable ZIPs to component-specific intake artifacts
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import pathlib,json,hashlib,shutil
+          p=pathlib.Path('pair')
+          q=list(p.rglob('receipt.json'));assert len(q)==1
+          r=json.loads(q[0].read_text())
+          assert r['production_authorized'] is False
+          assert r['source_delta_sha256']=='f4b56c6f4f1a7c6941686666140455693f4a1b45628d6b584f6db921f2235cdc'
+          H=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          for side,packages in [('local',[(r['local']['filename'],r['local']['sha256'],'local-update',r['local']['target']['version'])]),('public',[(r['public']['update'],r['public']['update_sha256'],'public-update',r['public']['target_version']),(r['public']['clean'],r['public']['clean_sha256'],'public-clean',r['public']['target_version'])])]:
+           dst=pathlib.Path(side);dst.mkdir();items=[]
+           for n,h,k,v in packages:
+            a=list(p.rglob(n));assert len(a)==1 and H(a[0])==h
+            shutil.copyfile(a[0],dst/n);assert H(dst/n)==h
+            items.append(dict(file=n,sha256=h,component=side,kind=k,version=v))
+           contract=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='R3-EXACT-'+side.upper()+'-INTAKE-QA'),component=side,source_authority=dict(approved_checkpoint='R3-exact-source-QA-only-not-owner-delivery-approved',source_sha256=r['source_delta_sha256']),packages=items,production_authorized=False)
+           (dst/'candidate-contract.json').write_text(json.dumps(contract))
+           print('PASS immutable source transport',side,items)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: R3-EXACT-LOCAL-INTAKE-QA
+          path: local/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: R3-EXACT-PUBLIC-INTAKE-QA
+          path: public/
+          if-no-files-found: error
+  local:
+    needs: split
+    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@af596fc3c20064f036c24bdc5ba7617962d3e23e
+    with:
+      contract_path: artifact:candidate-contract.json
+      producer_run_id: ${{ github.run_id }}
+      producer_artifact: R3-EXACT-LOCAL-INTAKE-QA
+  public:
+    needs: split
+    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@af596fc3c20064f036c24bdc5ba7617962d3e23e
+    with:
+      contract_path: artifact:candidate-contract.json
+      producer_run_id: ${{ github.run_id }}
+      producer_artifact: R3-EXACT-PUBLIC-INTAKE-QA
