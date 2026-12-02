@@ -1,0 +1,182 @@
+name: Full cumulative R3 exact candidate, HTTP Setup and factory QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-field-ux-full-r3-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-ux-r2
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hb
+      - uses: actions/checkout@v4
+        with:
+          ref: bc68ad327653dcbbf5fd2f5d80ba12211623bc62
+          path: r3-patch
+          persist-credentials: false
+      - name: Rebuild all 38 changes and exact paired candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          python r3-patch/release-ops/qa-local-public-field-ux-20261202/build_full_r3.py "$RUNNER_TEMP/hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip" r3-patch/release-ops/qa-local-public-field-ux-20261202 "$RUNNER_TEMP/full"
+          python - <<'PY'
+          import hashlib,json,pathlib,os,zipfile,shutil
+          r=pathlib.Path(os.environ['RUNNER_TEMP'])/'full'
+          proof=json.loads((r/'full-receipt.json').read_text())
+          for component,names in [('local',['LOCAL-R3-QA-NOT-INSTALL.zip']),('public',['PUBLIC-R3-TRANSITION-TARGET-QA-NOT-INSTALL.zip','PUBLIC-R3-SUCCESSOR-QA-NOT-INSTALL.zip','PUBLIC-R3-SUCCESSOR-CLEAN-QA-NOT-INSTALL.zip'])]:
+           out=r/component;out.mkdir();rows=[]
+           for n in names:
+            p=r/n;shutil.copyfile(p,out/n)
+            with zipfile.ZipFile(p) as z:
+             if component=='local':v=json.loads(z.read('release-set.json'))['targets']['local']['version'];kind='local-update'
+             elif 'manifest.json' in z.namelist():v=json.loads(z.read('manifest.json'))['version'];kind='public-update'
+             else:v=z.read('VERSION.txt').decode().strip();kind='public-clean'
+            rows.append(dict(file=n,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),component=component,kind=kind,version=v))
+           contract=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='SOKNA-FULL-R3-'+component.upper()+'-QA'),component=component,source_authority=dict(approved_checkpoint='R3-QA-exact-source-not-production-approved',source_sha256=proof['source_sha256']),packages=rows,production_authorized=False)
+           (out/'candidate-contract.json').write_text(json.dumps(contract))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-FULL-R3-LOCAL-QA
+          path: ${{ runner.temp }}/full/local
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-FULL-R3-PUBLIC-QA
+          path: ${{ runner.temp }}/full/public
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-FULL-R3-SOURCE-QA
+          path: |
+            ${{ runner.temp }}/full/R3-FULL-SOURCE-QA.zip
+            ${{ runner.temp }}/full/full-receipt.json
+          retention-days: 30
+      - name: Real ZIP admission and DB with identical bytes on three owner fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
+          mkdir -p "$RUNNER_TEMP/full/proof"
+          cat > "$RUNNER_TEMP/setup-test.py" <<'PY'
+          import hashlib, json, os, pathlib, shutil, subprocess, time, urllib.request, urllib.error, http.cookiejar
+          r=pathlib.Path(os.environ['RUNNER_TEMP'])/'full';info=json.loads((r/'fixture.json').read_text())
+          sha=lambda p: hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+          for i,name in enumerate(('A','B','C')):
+           root=r/name/'web'; storage=r/name/'private'; storage.mkdir(); home=r/name/'home';home.mkdir()
+           ini={n:sha(root/n) for n in ('php.ini','.user.ini')}
+           port=18080+i;url=f'http://127.0.0.1:{port}';db='sokna_setup_qa_'+name.lower()
+           env={**os.environ,'HOME':str(home)}
+           with (r/'proof'/f'{name}-http.log').open('w') as log:
+            proc=subprocess.Popen(['/usr/bin/php8.3','-S',f'127.0.0.1:{port}','-t',str(root),str(root/'index.php')],env=env,stdout=log,stderr=log)
+            try:
+             jar=http.cookiejar.CookieJar();opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+             def get(path):return opener.open(url+path,timeout=10)
+             for _ in range(50):
+              try:
+               with get('/__sokna_route_probe__') as resp:assert resp.status==204 and resp.headers['X-Sokna-Route-Probe']=='ok'
+               break
+              except (OSError,urllib.error.URLError):time.sleep(.2)
+             else:raise RuntimeError('HTTP route probe unavailable')
+             with get('/setup/api.php?action=status') as resp:j=json.load(resp)
+             assert j['success'] and not j['setup']['installed']; csrf=j['csrf']
+             def post(action,body):
+              req=urllib.request.Request(url+'/setup/api.php?action='+action,data=json.dumps(body).encode(),headers={'Content-Type':'application/json'},method='POST')
+              try:
+               with opener.open(req,timeout=30) as resp:return resp.status,json.load(resp)
+              except urllib.error.HTTPError as e:return e.code,json.load(e)
+             body={'csrf':csrf,'storage_dir':str(storage),'db':{'host':'127.0.0.1','port':'3306','name':db,'user':'root','pass':'disposable-ux-r2'},'create_database':True,'routing_probe_ok':True,'owner_password':'DisposableOwnerQA-123','emergency_password':'DisposableEmergencyQA-123'}
+             code,bad=post('install',{**body,'csrf':'invalid'});assert code==403 and not (root/'config.php').exists()
+             code,result=post('install',body)
+             if code!=200 or not result.get('success'):raise RuntimeError(f'{name} setup {code} {result.get("code")} {result.get("details",{})}')
+             assert result['installed'] and (root/'config.php').is_file() and (root/'install.lock').is_file()
+             with get('/health') as resp:h=json.load(resp)
+             assert h['ok'] and h['version']==info['base'] and h['applied_migrations']==13
+             print('PASS',name,'real HTTP Setup, route, CSRF, installed health',flush=True)
+             assert ini=={n:sha(root/n) for n in ini}
+             ledger=json.loads((storage/'routine-update-v2/state.json').read_text())
+             assert ledger['active_managed_tree_sha256']==info['base_tree']
+             print('PASS',name,'initial ledger and untouched host settings',flush=True)
+            finally:proc.terminate();proc.wait(timeout=10)
+           # Exercise exact first updater against the installation produced by HTTP, no fresh ledger injection.
+           script=r/'first-upgrade.php'
+           script.write_text('''<?php
+          $r=$argv[1];$root=$argv[2];$name=$argv[3];$storage=dirname($root).'/private';
+          require $root.'/bootstrap.php';require_once $root.'/src/Update/IndependentEmergencyRoutineBridge.php';
+          $cfg=require $root.'/config.php';$core=sokna_public_bootstrap($cfg);$m=$core->migrations();
+          $i=json_decode(file_get_contents($r.'/fixture.json'),true);$s=$core->routinePublicUpdates();
+          function ck($s,$b){if(!$b)throw new RuntimeException($s);echo "PASS $s\n";}
+          ck("$name exact original ledger",$s->snapshot()['managed_tree_matches_expected']===true);
+          $zip=$r.'/PUBLIC-R3-SUCCESSOR-QA-NOT-INSTALL.zip';ck("$name identical zip",hash_file('sha256',$zip)===$i['package_sha']);
+          $stage=$s->stageUploadedDeltaZip($zip,'qa',true);ck("$name exact admitted",$stage['base_tree_sha256']===$i['base_tree']);
+          $s->activateStaged('qa');
+          $health=static fn()=>['ok'=>count($m->verifiedAppliedVersions())===13,'database'=>'ready','emergency_ready'=>true,'pending_migrations'=>count($m->pendingVersions()),'applied_migrations'=>count($m->verifiedAppliedVersions()),'catalog_migrations'=>13,'version'=>trim(file_get_contents($root.'/VERSION.txt'))];
+          $c=$s->commitActivation('qa',$health);ck("$name committed",$c['current_version']===$i['target']&&$c['managed_tree_matches_expected']===true);
+          $b=$s->rollback('qa');ck("$name rollback",$b['current_version']===$i['base']&&$b['managed_tree_matches_expected']===true);
+          ck("$name schema",count($m->verifiedAppliedVersions())===13&&$m->pendingVersions()===[]);
+          ''')
+           subprocess.run(['/usr/bin/php8.3',str(script),str(r),str(root),name],check=True)
+           assert ini=={n:sha(root/n) for n in ini}
+           print('PASS',name,'settings after first update and rollback',flush=True)
+          print('PASS FULL_R3_REAL_HTTP_CLEAN_FIRST_UPDATE',flush=True)
+          PY
+          python "$RUNNER_TEMP/setup-test.py" | tee "$RUNNER_TEMP/full/proof/setup-first-update.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FULL-R3-CLEAN-FIRST-UPDATE-QA
+          path: ${{ runner.temp }}/full/proof
+          if-no-files-found: warn
+          retention-days: 30
+  public-factory:
+    needs: native
+    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@af596fc3c20064f036c24bdc5ba7617962d3e23e
+    with:
+      contract_path: artifact:candidate-contract.json
+      producer_run_id: ${{ format('{0}', github.run_id) }}
+      producer_artifact: SOKNA-FULL-R3-PUBLIC-QA
+  local-factory:
+    needs: native
+    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@af596fc3c20064f036c24bdc5ba7617962d3e23e
+    with:
+      contract_path: artifact:candidate-contract.json
+      producer_run_id: ${{ format('{0}', github.run_id) }}
+      producer_artifact: SOKNA-FULL-R3-LOCAL-QA
