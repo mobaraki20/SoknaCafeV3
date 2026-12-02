@@ -1,0 +1,137 @@
+name: Field UX R3 targeted universal owner native QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-field-ux-r3-universal-native.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-ux-r2
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - uses: actions/checkout@v4
+        with:
+          ref: dbcf10ad587ff6fc4a6028af85de36457c7b6016
+          path: r3-patch
+          persist-credentials: false
+      - name: Reconstruct exact base and exact four Public owner files
+        shell: bash
+        run: |
+          set -euo pipefail
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          python - <<'PY'
+          import hashlib,json,zipfile,base64,zlib,os,pathlib
+          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest();J=lambda x:(json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n').encode()
+          r=P(os.environ['RUNNER_TEMP']);z=r/'exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip'
+          assert H(z.read_bytes())=='a0b0ae16c4a79b71d5e05b3f597e4415ea15843276a7fce7e987d38679dad513'
+          with zipfile.ZipFile(z) as f:d={n:f.read(n) for n in f.namelist() if not n.endswith('/')}
+          raw=zlib.decompress(base64.b64decode(P('r3-patch/release-ops/qa-local-public-field-ux-20261202/r3-owner-delta.b64').read_bytes()))
+          assert H(raw)=='d2a731f883b55d5296e109ca8b92b08255374583167fad72606f9042f7d51881'
+          delta=json.loads(raw)
+          for n,x in delta.items():
+           if not n.startswith('public/'):continue
+           n=n[7:];assert H(d[n])==x['before'];s=d[n].decode()
+           for a,b,v in reversed(x['ops']):s=s[:a]+v+s[b:]
+           d[n]=s.encode();assert H(d[n])==x['after'],n
+          policy='sokna-public-runtime-excluded-v1'
+          def excluded(n):return n.lower() in ('config.php','install.lock','php.ini','.user.ini') or n.startswith('storage/') or n in ('README.md','manifest.json') or n.startswith(('Q3_P1_','tools/'))
+          def stable(n):return n in ('emergency.php','resources/update-trust-v1.json') or n.startswith('src/Emergency/')
+          def managed(d):return {n:b for n,b in d.items() if not excluded(n) and not stable(n)}
+          def tree(d):return H(''.join(n+'\0'+H(b)+'\n' for n,b in sorted(d.items())).encode())
+          def rows(d):return [{'path':n,'sha256':H(b),'size':len(b)} for n,b in sorted(d.items())]
+          def versioned(d,v):
+           d=d.copy();d['VERSION.txt']=(v+'\n').encode()
+           o=json.loads(d['src/Update/emergency-owner-v1.json']);o.update(release_version=v,sha256=H(d['src/Update/EmergencyOwnerCandidate.php']));d['src/Update/emergency-owner-v1.json']=J(o)
+           i=json.loads(d['resources/release-identity-v1.json']);p=json.loads(d['resources/build-provenance.json']);rid='qa-native-'+v;p.update(version=v,release_set_id=rid);d['resources/build-provenance.json']=J(p)
+           a=managed(d);c={n:b for n,b in a.items() if n not in set(i['source']['digest_excludes'])};i.update(version=v,release_set_id=rid);i['source'].update(managed_file_count=len(a),canonical_file_count=len(c),canonical_tree_sha256=H(''.join(n+'\0'+str(len(b))+'\0'+H(b)+'\n' for n,b in sorted(c.items())).encode()));d['resources/release-identity-v1.json']=J(i);return d
+          base='3.0.0-g3.6-workspace.35jr-universal-native-fixture';target='3.0.0-g3.6-workspace.35js-universal-native-fixture';d=versioned(d,base);a=managed(d);t=managed(versioned(d,target))
+          d['tools/clean-install-identity-v1.json']=J(dict(format='sokna-public-clean-install-identity-v1',component='public-edge',managed_tree_policy=policy,version=base,managed_tree_sha256=tree(a),files=rows(a),protected_files=rows({n:b for n,b in d.items() if stable(n)})))
+          m=dict(format='sokna-component-package-v1',schema_version=1,component='public-edge',version=target,contracts=dict(local_public_contract=1,public_managed_tree_policy=policy),compatibility=dict(supported_baselines=[dict(version=base,managed_tree_sha256=tree(a))]),target_managed_tree_sha256=tree(t),files=rows(t))
+          with zipfile.ZipFile(r/'successor.zip','w',zipfile.ZIP_DEFLATED) as z:
+           z.writestr('manifest.json',J(m))
+           for n,b in sorted(t.items()):z.writestr('payload/'+n,b)
+          for variant,ini in [('A',{}),('B',{'php.ini':b'; QA B\nmemory_limit=128M\n','.user.ini':b'; QA B\nmax_execution_time=120\n'}),('C',{'php.ini':b'; QA C\nmemory_limit=512M\n','.user.ini':b'; QA C\nmax_execution_time=180\n'})]:
+           root=r/variant/'web'
+           for n,b in (d|ini).items():p=root/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
+          (r/'fixture.json').write_bytes(J(dict(base=base,target=target,base_tree=tree(a),target_tree=tree(t),package_sha=H((r/'successor.zip').read_bytes()))))
+          print('QA one immutable ZIP',H((r/'successor.zip').read_bytes()))
+          PY
+      - name: Real ZIP admission and DB with identical bytes on three owner fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
+          mkdir -p "$RUNNER_TEMP/proof"
+          /usr/bin/php8.3 <<'PHP' | tee "$RUNNER_TEMP/proof/native.log"
+          <?php
+          $r=getenv('RUNNER_TEMP');$p=$r.'/A/web';
+          require $p.'/src/Emergency/PublicUpdateException.php';require $p.'/src/Update/RoutinePublicUpdateService.php';require $p.'/src/Update/IndependentEmergencyRoutineBridge.php';require $p.'/src/Recovery/StableRecoveryService.php';require $p.'/src/Core/Migrations.php';
+          function ck($s,$b){if(!$b)throw new RuntimeException($s);echo "PASS $s\n";}
+          $i=json_decode(file_get_contents($r.'/fixture.json'),true);$zip=$r.'/successor.zip';
+          $admin=new PDO('mysql:host=127.0.0.1;port=3306;charset=utf8mb4','root','disposable-ux-r2',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+          foreach(['A','B','C'] as $name){
+           $root=$r.'/'.$name.'/web';$storage=$r.'/'.$name.'/state';$dbn='sokna_r3_qa_'.strtolower($name);$admin->exec('CREATE DATABASE '.$dbn.' CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+           $db=new PDO('mysql:host=127.0.0.1;port=3306;dbname='.$dbn.';charset=utf8mb4','root','disposable-ux-r2',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);$m=new Sokna\PublicEdge\Core\Migrations($db,$root.'/database/migrations');$m->migrate();
+           $s=new Sokna\PublicEdge\Update\RoutinePublicUpdateService($root,$storage,$root.'/resources/update-trust-v1.json',static fn()=>count($m->verifiedAppliedVersions())===13,static fn()=>$m->migrate(),null,static fn()=>$m->pendingVersions());
+           $health=static fn()=>['ok'=>count($m->verifiedAppliedVersions())===13,'database'=>'ready','emergency_ready'=>true,'pending_migrations'=>count($m->pendingVersions()),'applied_migrations'=>count($m->verifiedAppliedVersions()),'catalog_migrations'=>13,'version'=>trim(file_get_contents($root.'/VERSION.txt'))];
+           $ini=[];foreach(['php.ini','.user.ini'] as $n)$ini[$n]=is_file($root.'/'.$n)?hash_file('sha256',$root.'/'.$n):null;
+           ck("$name exact initial proof",$s->verifyFreshInstallBaseline()===$i['base_tree']);$s->initializeFreshInstallBaseline($i['base_tree']);
+           ck("$name initial ledger verified",$s->snapshot()['managed_tree_matches_expected']===true);
+           ck("$name exact shared ZIP",hash_file('sha256',$zip)===$i['package_sha']);
+           $owner=$name==='B'?new Sokna\PublicEdge\Update\IndependentEmergencyRoutineBridge($s,$storage,static fn()=>$m->pendingVersions(),$health):$s;
+           $stage=$name==='B'?$owner->stageUploadedZip($zip,'qa'):$s->stageUploadedDeltaZip($zip,'qa',true);
+           ck("$name exact stage",$stage['base_tree_sha256']===$i['base_tree']&&$stage['target_tree_sha256']===$i['target_tree']);
+           $a=$owner->activateStaged('qa');ck("$name exact target pending",$a['current_version']===$i['target']&&is_array($a['pending_verification']));
+           if($name==='C'){
+            file_put_contents($root.'/php.ini',"; host changed during QA\nmemory_limit=768M\n");$ini['php.ini']=hash_file('sha256',$root.'/php.ini');
+            $recovery=new Sokna\PublicEdge\Recovery\StableRecoveryService($root,$storage);
+            $result=$recovery->recover('routine:'.$a['pending_verification']['recovery_id'],'qa');
+            ck("$name independent recovery",($result['ok']??false)===true&&$s->managedInventory()['managed_tree_sha256']===$i['base_tree']);
+           }else{
+            $c=$name==='B'?$owner->commitPending('qa'):$s->commitActivation('qa',$health);
+            ck("$name commit",$c['current_version']===$i['target']&&$c['managed_tree_matches_expected']===true);
+            $b=$s->rollback('qa');ck("$name exact rollback",$b['current_version']===$i['base']&&$s->managedInventory()['managed_tree_sha256']===$i['base_tree']);
+           }
+           foreach($ini as $n=>$h)ck("$name preserve ".$n,(is_file($root.'/'.$n)?hash_file('sha256',$root.'/'.$n):null)===$h);
+           ck("$name DB migrations unchanged",count($m->verifiedAppliedVersions())===13&&$m->pendingVersions()===[]);
+          }
+          echo "PASS NATIVE_OWNER_SCOPE_ONLY\n";
+          PHP
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: FIELD-UX-R3-UNIVERSAL-OWNER-NATIVE-QA
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: warn
+          retention-days: 30
