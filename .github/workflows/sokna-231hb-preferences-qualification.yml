@@ -1,0 +1,76 @@
+name: 231hb exact local preferences and browser - QA only
+on:
+  push:
+    branches: [qa/local-231hb-nonprint-release-20261202]
+    paths: ['.github/workflows/sokna-231hb-preferences-qualification.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      SOKNA_231HB_QA: 'YES'
+    services:
+      mariadb:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-231hb-qa
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HA-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46920667339
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline
+      - name: Rebuild exact archive and extract
+        shell: bash
+        run: |
+          set -euo pipefail
+          python release-ops/qa-231hb/build_candidate.py "$RUNNER_TEMP/baseline/LOCAL-231HA-CONTROLLED-CANDIDATE-QA-ONLY.zip" release-ops/qa-231hb/scope-delta.b64 "$RUNNER_TEMP/delivery"
+          mkdir -p "$RUNNER_TEMP/lab/web" "$RUNNER_TEMP/proof"
+          python - <<'PY'
+          import zipfile,io,os,pathlib,hashlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          a=p/'delivery/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip'
+          assert hashlib.sha256(a.read_bytes()).hexdigest()=='25bfd1ba2bb00bdbf0ebbdb3f6c9690ef8d2e368c1f778be779bb5f7c6a854cf'
+          with zipfile.ZipFile(a) as z: web=z.read('artifacts/local/web.zip')
+          with zipfile.ZipFile(io.BytesIO(web)) as z: z.extractall(p/'lab/web')
+          PY
+      - name: PHP runtime and real install with SQL concurrency
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-mbstring php8.3-zip php8.3-curl php8.3-gd
+          /usr/bin/php8.3 release-ops/qa-231hb/test_native.php "$RUNNER_TEMP/lab" | tee "$RUNNER_TEMP/proof/native.log"
+          grep -q '^PASS NATIVE_EXACT_PREFERENCES_AND_DISPOSABLE_INSTALL$' "$RUNNER_TEMP/proof/native.log"
+      - name: Actual authenticated browser and two tabs
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          PHP_CLI_SERVER_WORKERS=4 /usr/bin/php8.3 -S 127.0.0.1:18080 -t "$RUNNER_TEMP/lab/web/public" > "$RUNNER_TEMP/php-server.log" 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18080/login.php >/dev/null && break; sleep 1; done
+          python release-ops/qa-231hb/test_browser.py "$RUNNER_TEMP/proof/browser-receipt.json"
+          cp "$RUNNER_TEMP/delivery/a2359-native-receipt.json" "$RUNNER_TEMP/proof/package-receipt.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-231HB-NATIVE-PREFERENCES-RECEIPTS-QA
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 30
