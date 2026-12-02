@@ -47,7 +47,7 @@ jobs:
           path: ${{ runner.temp }}/hb
       - uses: actions/checkout@v4
         with:
-          ref: bc68ad327653dcbbf5fd2f5d80ba12211623bc62
+          ref: baf46ddfefaf6c0c8b6f71d672fcce67a77e8b03
           path: r3-patch
           persist-credentials: false
       - name: Rebuild all 38 changes and exact paired candidates
@@ -168,15 +168,17 @@ jobs:
           retention-days: 30
   public-factory:
     needs: native
-    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@af596fc3c20064f036c24bdc5ba7617962d3e23e
+    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@bbf4db9ab474a9ef8a5294ecc46a1de8cc8b6389
     with:
       contract_path: artifact:candidate-contract.json
       producer_run_id: ${{ format('{0}', github.run_id) }}
       producer_artifact: SOKNA-FULL-R3-PUBLIC-QA
+      receipt_artifact: SOKNA-FULL-R3-PUBLIC-FACTORY-RECEIPT
   local-factory:
     needs: native
-    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@af596fc3c20064f036c24bdc5ba7617962d3e23e
+    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@bbf4db9ab474a9ef8a5294ecc46a1de8cc8b6389
     with:
       contract_path: artifact:candidate-contract.json
       producer_run_id: ${{ format('{0}', github.run_id) }}
       producer_artifact: SOKNA-FULL-R3-LOCAL-QA
+      receipt_artifact: SOKNA-FULL-R3-LOCAL-FACTORY-RECEIPT
