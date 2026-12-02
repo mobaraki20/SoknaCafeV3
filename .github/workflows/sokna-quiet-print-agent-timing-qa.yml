@@ -1,0 +1,77 @@
+name: Print Agent timing regression - isolated QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/a23-59-followup-20261202]
+    paths: ['.github/workflows/sokna-quiet-print-agent-timing-qa.yml']
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e6eb819fff1cf95ff561aaa1757d1e10ffa4b0e8
+          path: qa
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cc51f679546195a467da8ecc78f2ffc74ed14564
+          path: agent
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Apply exact source QA patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd agent
+          git config core.autocrlf false
+          for p in PrintAgentService.cs SingleFlightWork.cs; do
+            f="windows/print-agent/source/src/Sokna.PrintAgent.Service/$p"
+            git show "HEAD:$f" > "$f"
+          done
+          cd ..
+          python qa/release-ops/qa-quiet-print-20261202/patch_agent_report_timing.py agent/windows/print-agent/source
+      - name: Compile real Windows service
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=agent/windows/print-agent/source/src/Sokna.PrintAgent.Service/Sokna.PrintAgent.Service.csproj
+          dotnet restore "$p" --locked-mode
+          dotnet build "$p" -c Release --no-restore
+      - name: Execute actual timing and single-flight source regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet new console -o timing -f net10.0 --no-restore
+          cp agent/windows/print-agent/source/src/Sokna.PrintAgent.Service/{ReportDispatchTiming,SingleFlightWork}.cs timing/
+          cat > timing/Program.cs <<'CS'
+          using Sokna.PrintAgent.Service;
+          var now=DateTimeOffset.UtcNow;
+          var empty=TimeSpan.FromSeconds(2);
+          var active=TimeSpan.FromMilliseconds(500);
+          void Check(bool valid,string name){if(!valid)throw new Exception(name);}
+          Check(ReportDispatchTiming.NextAfterResult(now,1,2,false,0,empty,active)==now,"new outcome urgency");
+          Check(ReportDispatchTiming.NextAfterResult(now,1,1,false,0,empty,active)==now+empty,"empty interval");
+          Check(ReportDispatchTiming.NextAfterResult(now,1,1,false,1,empty,active)==now+active,"active interval");
+          Check(ReportDispatchTiming.NextAfterResult(now,1,2,true,0,empty,active)==now+empty,"error backoff");
+          for(int i=0;i<200;i++){
+            var work=new SingleFlightWork<int>();
+            var gate=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pulse=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Check(work.TryStart(_=>gate.Task,CancellationToken.None,()=>pulse.TrySetResult(work.HasCompleted)),"start");
+            Check(!work.TryStart(_=>Task.FromResult(5),CancellationToken.None,()=>{}),"single flight");
+            gate.SetResult(42);
+            Check(await pulse.Task.WaitAsync(TimeSpan.FromSeconds(3)),"pulse observes completed task");
+            Check(work.TryTakeCompleted(out var result)&&result!.Success&&result.Value==42,"consume result");
+          }
+          Console.WriteLine("PASS 4 timing cases and 200 completion cycles; no physical printing");
+          CS
+          dotnet run --project timing -c Release
