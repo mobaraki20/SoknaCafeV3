@@ -26,6 +26,8 @@ PROTECTED_PUBLIC = {
     "resources/update-trust-v1.json",
 }
 PROTECTED_LOCAL = {"public/local-recovery.php", "config.php", "install.lock"}
+PUBLIC_RUNTIME_POLICY = "sokna-public-runtime-excluded-v1"
+PUBLIC_HOST_INI = {"php.ini", ".user.ini"}
 
 
 def sha(data: bytes) -> str:
@@ -206,6 +208,44 @@ def check_local_release(z, outer, result):
     return m, actual, keys
 
 
+def public_runtime_policy_required(version):
+    # Historical artifacts through 35jo remain inspectable. All later
+    # canonical Public builds must use the environment-independent policy.
+    m = re.search(r"(?:^|-)workspace\.([0-9]{1,8})([a-z]{1,5})(?:-|$)", str(version or ""))
+    if not m:
+        return False
+    suffix = 0
+    for ch in m.group(2):
+        suffix = suffix * 26 + ord(ch) - ord("a") + 1
+    return (int(m.group(1)), suffix) > (35, 10 * 26 + 15)
+
+
+def public_clean_identity(z, outer, version, result):
+    path = "tools/clean-install-identity-v1.json"
+    if not public_runtime_policy_required(version) and path not in outer:
+        return
+    if path not in outer:
+        issue(result, "PUBLIC_CLEAN_FIRST_UPDATE_IDENTITY_REQUIRED")
+        return
+    m = safe_json(z, path)
+    if (m.get("format") != "sokna-public-clean-install-identity-v1"
+        or m.get("component") != "public-edge" or m.get("version") != version
+        or m.get("managed_tree_policy") != PUBLIC_RUNTIME_POLICY):
+        issue(result, "PUBLIC_CLEAN_OWNERSHIP_POLICY_INVALID")
+    protected = {n: v for n, v in outer.items() if
+                 n in ("emergency.php", "resources/update-trust-v1.json")
+                 or n.startswith("src/Emergency/")}
+    managed = {n: v for n, v in outer.items() if n not in protected
+               and n.lower() not in ({"config.php", "install.lock"} | PUBLIC_HOST_INI)
+               and n not in ("README.md", "manifest.json")
+               and not n.startswith(("storage/", "Q3_P1_", "tools/"))}
+    manifest_files(z, m.get("files"), managed, result)
+    manifest_files(z, m.get("protected_files"), protected, result)
+    if not protected or m.get("managed_tree_sha256") != tree(managed):
+        issue(result, "PUBLIC_CLEAN_OWNERSHIP_TREE_INVALID")
+    result["public_managed_tree_policy"] = m.get("managed_tree_policy")
+
+
 def check_public_update(z, outer, result):
     result["kind"] = "public-update"
     m = safe_json(z, "manifest.json")
@@ -215,7 +255,14 @@ def check_public_update(z, outer, result):
     if any(n not in {"manifest.json"} and not n.startswith("payload/") for n in outer):
         issue(result, "PUBLIC_UPDATE_LAYOUT_INVALID")
     manifest_files(z, m.get("files"), payload, result)
+    policy = (m.get("contracts") or {}).get("public_managed_tree_policy")
+    if public_runtime_policy_required(m.get("version")) or policy is not None:
+        if policy != PUBLIC_RUNTIME_POLICY:
+            issue(result, "PUBLIC_UNIVERSAL_OWNERSHIP_POLICY_REQUIRED")
+        result["public_managed_tree_policy"] = policy
     for p in payload:
+        if p.lower() in PUBLIC_HOST_INI:
+            issue(result, "PUBLIC_HOST_SETTINGS_IN_PAYLOAD")
         if (p in PROTECTED_PUBLIC or p.startswith(("src/Emergency/", "storage/", "tools/"))
             or p.startswith("var/")):
             issue(result, "PROTECTED_PUBLIC_FILE_IN_UPDATE")
@@ -307,6 +354,9 @@ def check_public_root_clean(z, outer, result):
             issue(result, "PUBLIC_CLEAN_EMERGENCY_OWNER_VERSION_OR_HASH_MISMATCH")
     else:
         issue(result, "PUBLIC_CLEAN_EMERGENCY_OWNER_METADATA_MISSING")
+    if any(n.lower() in PUBLIC_HOST_INI for n in outer):
+        issue(result, "PUBLIC_HOST_SETTINGS_IN_CLEAN")
+    public_clean_identity(z, outer, result.get("version"), result)
     gap(result, "PUBLIC_FLAT_ROOT_CLEAN_HAS_NO_EMBEDDED_SOURCE_MANIFEST")
     return {}, outer, []
 
@@ -331,6 +381,11 @@ def check_clean(z, outer, component, result):
             or p.startswith(("storage/", "data/", "var/", ".git/"))):
             issue(result, "CLEAN_INSTALL_MUTABLE_STATE_INCLUDED")
     result["version"] = m.get("version")
+    if component == "public":
+        if any(n.lower() in PUBLIC_HOST_INI for n in actual):
+            issue(result, "PUBLIC_HOST_SETTINGS_IN_CLEAN")
+        if public_runtime_policy_required(result["version"]):
+            issue(result, "PUBLIC_CURRENT_CLEAN_REQUIRES_FLAT_ROOT_IDENTITY")
     if "VERSION.txt" not in actual or z.read("VERSION.txt").decode("utf-8").strip() != m.get("version"):
         issue(result, "CLEAN_INSTALL_VERSION_MISMATCH")
     return m, actual, []
