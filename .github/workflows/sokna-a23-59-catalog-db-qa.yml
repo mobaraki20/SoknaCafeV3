@@ -2,7 +2,7 @@ name: A23-59 exact candidate native DB, signed loopback sync and restore QA
 on:
   push:
     branches: [qa/a23-59-followup-20261202]
-    paths: ['.github/workflows/sokna-a23-59-catalog-db-qa.yml']
+    paths: ['.github/workflows/sokna-a23-59-catalog-db-qa.yml','release-ops/a23-59-followup-native/signed-guest-loopback.php']
 permissions:
   contents: read
   actions: read
