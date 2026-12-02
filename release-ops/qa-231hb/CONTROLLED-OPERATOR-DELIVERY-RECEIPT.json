@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-02",
+  "status": "PASS_EXACT_CONTROLLED_LOCAL_OPERATOR_DELIVERY",
+  "controlled_operator_delivery_authorized": true,
+  "automatic_deployment_authorized": false,
+  "actual_production_host_accepted": false,
+  "full_production_cutover_authorized": false,
+  "unified_factory_used": false,
+  "scope": "Non-print Local UI and user preferences only; exact 231ha baseline; owner-authorized controlled installation; physical print latency suspended",
+  "local": {
+    "delivery_filename": "LOCAL-231HB-CONTROLLED-UPDATE.zip",
+    "sha256": "25bfd1ba2bb00bdbf0ebbdb3f6c9690ef8d2e368c1f778be779bb5f7c6a854cf",
+    "web_sha256": "0540869b0827145b712c012497134ac5ec6884a12725cb30c3d15cab7788ee0d",
+    "managed_tree_sha256": "55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0",
+    "parent_sha256": "5014b19e320ff6ec769b0b5b61b7b7a660883ffcfec1fb18c8abfd68c6088485",
+    "required_baseline": "231ha",
+    "functional_changed_files": 14,
+    "metadata_changed_files": 3,
+    "managed_files": 628,
+    "migration_count": 94,
+    "new_migrations": 0,
+    "delta_sha256": "37e135a0d318db6fa0305f90f9b683524eb52975574bf95c3d4761a1b4341db1",
+    "internal_QA_metadata_retained": true,
+    "external_receipt_scope": "Controlled owner delivery of unchanged exact tested bytes, after native gates; not a claim that field installation is verified. Mandatory preflight and backup; no force installation if blocked."
+  },
+  "gates": {
+    "windows": {
+      "run": 46954809172,
+      "commit": "68d77ff03bf76d74775f56fab6112d56a9246b57",
+      "result": "success",
+      "jobs": [
+        {
+          "id": 143725962828,
+          "scenario": "normal",
+          "receipt_artifact": 15646101432,
+          "package_artifact": 15645047529
+        },
+        {
+          "id": 143725962980,
+          "scenario": "APACHE_STOPPED",
+          "receipt_artifact": 15646472105
+        },
+        {
+          "id": 143725962279,
+          "scenario": "POINTER_SWITCHED",
+          "receipt_artifact": 15646975274
+        }
+      ]
+    },
+    "preferences": {
+      "run": 46955290578,
+      "commit": "38377b16ee61d07623f119a5528d9fc429e17b3e",
+      "job": 143727750228,
+      "artifact": 15644688817,
+      "result": "success",
+      "native_checks": 11,
+      "real_browser_checks": 21
+    },
+    "workspace": {
+      "syntax": "PASS 13 PHP/JS files",
+      "normalization": "PASS 7 checks",
+      "isolated_toast_component": "PASS 8 checks"
+    }
+  },
+  "prior_attempt": {
+    "run": 46954888700,
+    "result": "failure on English warning-text assertion after native checks and first 12 browser checks passed",
+    "corrected": "Persian test fixture strings only; product bytes unchanged",
+    "replacement_run": 46955290578
+  },
+  "unrelated_historical_public_attribution_runs": [
+    {
+      "run": 46954804122,
+      "result": "failure; no jobs returned"
+    },
+    {
+      "run": 46955287120,
+      "result": "failure; legacy R265/R266 Public attribution, not an HB gate"
+    }
+  ],
+  "protected": {
+    "print_infrastructure": "unchanged",
+    "agent": "6.2.11 unchanged",
+    "financial_order_domain": "unchanged",
+    "public_move_domain": "unchanged",
+    "public_clean_version": "35jo",
+    "public_clean_sha256": "a0b0ae16c4a79b71d5e05b3f597e4415ea15843276a7fce7e987d38679dad513",
+    "public_transfer_evidence": "Exact 231ha/35jo prior qualification; full end-to-end move not repeated on 231hb; field acceptance remains required."
+  },
+  "deferred": [
+    "physical print latency",
+    "wake/poll/worker/renderer/agent changes",
+    "ambiguous reprint and print status scheduling QA retained outside release"
+  ],
+  "field_steps": [
+    "Back up and use standard Local update from exact 231ha; do not bypass admission.",
+    "Verify successful installation, login, account settings and routine business operation before starting Public migration.",
+    "Use unchanged approved 35jo Clean and existing cutover procedure; do not upgrade Local and transfer Public simultaneously."
+  ]
+}
