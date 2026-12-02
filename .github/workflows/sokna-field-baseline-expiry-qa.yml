@@ -1,5 +1,6 @@
-name: Exact historical 35jb source and expiry boundaries - no product changes
+name: Exact historical 35jb source and expiry boundaries - isolated QA retry
 on:
+  workflow_dispatch:
   push:
     branches: [qa/a23-59-followup-20261202]
     paths: ['.github/workflows/sokna-field-baseline-expiry-qa.yml']
