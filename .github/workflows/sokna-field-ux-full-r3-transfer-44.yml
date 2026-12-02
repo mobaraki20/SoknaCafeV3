@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8d070fbe72398a8bdc6377eed2ad00dfaea0069e
+          ref: bafd42deea1efd1b2efcbf133d1ad574cbeefddf
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
