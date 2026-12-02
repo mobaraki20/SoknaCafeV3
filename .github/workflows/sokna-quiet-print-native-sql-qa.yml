@@ -1,0 +1,58 @@
+name: Quiet print cumulative candidate - native SQL QA only
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/a23-59-followup-20261202]
+    paths: ['.github/workflows/sokna-quiet-print-native-sql-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      SOKNA_QUIET_SQL_QA: 'YES'
+    services:
+      mariadb:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-quiet-qa
+          MARIADB_ROOT_HOST: '%'
+          MARIADB_DATABASE: sokna_quiet_qa
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4b0f4cfeafa99ffc2f459f093165ad2321baa861
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HA-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46920667339
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact
+      - name: Rebuild pinned cumulative QA source
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          echo "6f8dd1a2943f3f40eca7fd42190a799f92a14485dcb3bf487450f30a849778a5  release-ops/qa-quiet-print-20261202/build_quiet_qa.py" | sha256sum -c
+          echo "323fcd02ad6df5633acbbdb786ba0832bd0510269ffa6dc0f975dd204bdc9b73  release-ops/qa-quiet-print-20261202/test_native_sql.php" | sha256sum -c
+          python3 release-ops/qa-quiet-print-20261202/build_quiet_qa.py "$RUNNER_TEMP/exact/LOCAL-231HA-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/quiet" | tee "$RUNNER_TEMP/proof/rebuild.log"
+      - name: Real MariaDB preferences and print receipt service checks
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-mbstring
+          /usr/bin/php8.3 release-ops/qa-quiet-print-20261202/test_native_sql.php "$RUNNER_TEMP/quiet/web" | tee "$RUNNER_TEMP/proof/native.log"
+          python3 -c 'import json,sys; j=json.loads(open(sys.argv[1]).read().splitlines()[-1]); assert j["status"]=="PASS" and not j["field_host_tested"]; print(len(j["checks"]), "native checks")' "$RUNNER_TEMP/proof/native.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-QUIET-PRINT-NATIVE-SQL-QA-EVIDENCE
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 30
