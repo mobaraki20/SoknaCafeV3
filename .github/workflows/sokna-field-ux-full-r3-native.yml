@@ -1,0 +1,91 @@
+name: Full cumulative R3 Public native and legacy transition QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-field-ux-full-r3-native.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-ux-r2
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - uses: actions/checkout@v4
+        with:
+          ref: 9fbabf9b3f126f1f9a15e19f806ef62128d06953
+          path: r3
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hb
+      - name: Rebuild all 38 exact cumulative changes
+        run: |
+          set -euo pipefail
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          mkdir -p "$RUNNER_TEMP/scripts"
+          python - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'scripts'
+          d=json.loads(pathlib.Path('r3/release-ops/qa-local-public-field-ux-20261202/r3-native-scripts.json').read_text())
+          assert set(d)=={'rebuild.py','build_fixture.py','test_full_public.py','test_transition.py','transition_lab.py','verify_upgrade.php'}
+          for n,s in d.items():(p/n).write_text(s)
+          PY
+          python "$RUNNER_TEMP/scripts/rebuild.py" "$RUNNER_TEMP/hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip" r3/release-ops/qa-local-public-field-ux-20261202/r3-full-delta.b64 "$RUNNER_TEMP/pair"
+          python - <<'PY'
+          import os,json,pathlib
+          r=pathlib.Path(os.environ['RUNNER_TEMP']);d=json.loads((r/'pair/receipt.json').read_text())
+          assert d['local']['target']['managed_tree_sha256']=='4801533e9674557eb0d25e6613685e0f9373b3fdc203e12ea44745f9c1f35b1e'
+          assert d['public']['base_tree']=='21bd5520d43d717c8134e51e704025ba52ac7f506804812f9d541df3a97d2812'
+          assert d['public']['target_tree']=='adac58b5b16ebf638cb22c577a7a83b5540bf33468165eabdc4cc36960d7a45b'
+          print('PASS exact full paired source and target trees')
+          PY
+      - name: Native Public actual Setup, backup restore, interrupted legacy transition and successor
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring mariadb-client
+          mkdir -p "$RUNNER_TEMP/proof"
+          python "$RUNNER_TEMP/scripts/test_full_public.py" "$RUNNER_TEMP/pair" "$RUNNER_TEMP/exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip" | tee "$RUNNER_TEMP/proof/full-native.log"
+          grep -q '^PASS FULL_R3_PUBLIC_NATIVE_AND_LEGACY_TRANSITION_LAB_ONLY$' "$RUNNER_TEMP/proof/full-native.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-FULL-R3-EXACT-PAIRED-QA-NOT-INSTALL
+          path: |
+            ${{ runner.temp }}/pair/*.zip
+            ${{ runner.temp }}/pair/receipt.json
+            ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 30
