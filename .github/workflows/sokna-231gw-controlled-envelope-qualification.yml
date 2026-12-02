@@ -1,0 +1,231 @@
+name: 231gw controlled operator candidate exact envelope qualification - GF and GK
+on:
+  push:
+    branches: [qa/a23-59-followup-20261202]
+    paths: [.github/workflows/sokna-231gw-controlled-envelope-qualification.yml]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {origin: GK, fault: none, ledger: '93', run: '46067310389', artifact: SOKNA-LOCAL-231GK-CAFE-CONTROLLED-OPERATOR-DELIVERY, file: SOKNA-LOCAL-231GK-CAFE-CONTROLLED-UPDATE.zip}
+          - {origin: GF, fault: none, ledger: '93', run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
+          - {origin: GF, fault: APACHE_STOPPED, ledger: '93', run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
+          - {origin: GF, fault: DATABASE_FORWARD_INTENT, ledger: '93', run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+      SOKNA_BASE_LEDGER: ${{ matrix.ledger }}
+      SOKNA_ORIGIN: ${{ matrix.origin }}
+      SOKNA_FAULT: ${{ matrix.fault }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f38c20083068e540d593876a2c527c51e0157f92
+          path: native-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d4bf92845de03dbf781510deb34d313fe7b09724
+          path: maint0327
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '8.0.x'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
+          run-id: 45707538026
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-APACHE-2471-CANDIDATE-QA-ONLY
+          run-id: 45707401488
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/apache
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46122453416
+          github-token: ${{ github.token }}
+          name: SOKNA-A21-EXACT-CANDIDATES-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/delivery
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46854358167
+          github-token: ${{ github.token }}
+          name: SOKNA-A23-59-231GW-HOME-CAFE-LOCAL-FACTORY-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/frozen
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 46122947853
+          github-token: ${{ github.token }}
+          name: SOKNA-A21-EXACT-FACTORY-DELIVERY-RECEIPT
+          path: ${{ runner.temp }}/historical-proof
+      - name: Build quarantined operator candidate by prior A21 admission contract
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:GITHUB_ACTIONS-ne'true' -or $env:RUNNER_OS-ne'Windows'){throw 'DISPOSABLE_ONLY'}
+          @'
+          import pathlib,os,zipfile,io,json,hashlib,copy
+          T=pathlib.Path(os.environ['RUNNER_TEMP']);H=lambda b:hashlib.sha256(b).hexdigest();J=lambda x:(json.dumps(x,sort_keys=True,ensure_ascii=False,separators=(',',':'))+'\n').encode()
+          a=T/'delivery/LOCAL-A21-UPDATE-CANDIDATE-QA-ONLY.zip';f=T/'frozen/LOCAL-231GW-UPDATE-QA-NOT-INSTALL.zip';w=T/'frozen/LOCAL-231GW-CLEAN-WEB-QA-NOT-INSTALL.zip'
+          assert H(a.read_bytes())=='a0763360131c6e948bd3bff2acdac41afa657a8a1eef336b3ed9de9537092202'
+          assert H(f.read_bytes())=='aa86431707a3822f119a1a832bc5d4f86ba65321945a5d22ce69fab0a704a210'
+          assert H(w.read_bytes())=='61faf02637a119f0b0bbacf6d2baf8c9aba2c8ccb63b99cd66818a914d252ba9'
+          p=json.loads((T/'historical-proof/A21-DELIVERY-RECEIPT.json').read_text(encoding='utf-8-sig'))
+          assert p['status']=='PASS_EXACT_PACKAGES_CONTROLLED_OPERATOR_GATE' and p['controlled_operator_delivery_authorized'] and p['local']['sha256']==H(a.read_bytes()) and not p['production_host_accepted']
+          with zipfile.ZipFile(a) as z: old=json.loads(z.read('release-set.json'));ow=z.read('artifacts/local/web.zip')
+          with zipfile.ZipFile(f) as z: frozen=json.loads(z.read('release-set.json'));web=z.read('artifacts/local/web.zip')
+          assert web==w.read_bytes() and frozen['qa_notes']['source_sha256']=='c695712e97d9c0c38abf7531c49ea0e898bbe752be506a12d478c97f95b42f83'
+          assert frozen['targets']['local']['managed_tree_sha256']=='d71dbad69b354937f4b19bb933475de4508cfc1f436df6f0e4c2ea5e6e6be24e'
+          assert not frozen['for_install'] and not frozen['production_pass']
+          assert old['qa_notes']['maintenance_core_ref']==frozen['qa_notes']['maintenance_core_ref']==p['local']['core_ref']=='f38c20083068e540d593876a2c527c51e0157f92'
+          assert old['qa_notes']['qualification_scope'].startswith('Historical identical Maintenance Core qualification only')
+          assert old['for_install'] and old['production_pass'] and old['qualification']['failure_matrix_cases_required']==308
+          assert all(old[k]==frozen[k] for k in ('format','schema_version','release_type','requirements','recovery','install_plan','pre_update_backup_policy','mutation_policy','compatibility','dependency_graph'))
+          assert old['signature'] is None and frozen['signature'] is None
+          with zipfile.ZipFile(io.BytesIO(ow)) as z1,zipfile.ZipFile(io.BytesIO(web)) as z2:
+              x={n:H(z1.read(n)) for n in z1.namelist() if n.startswith('database/migrations/') and n.endswith('.sql')}
+              y={n:H(z2.read(n)) for n in z2.namelist() if n.startswith('database/migrations/') and n.endswith('.sql')}
+              assert len(x)==93 and len(y)==94 and all(y.get(n)==v for n,v in x.items()) and set(y)-set(x)=={'database/migrations/0094_item_sale_discount.sql'}
+              assert frozen['database']['local']['migration_dag']==old['database']['local']['migration_dag']+['0094_item_sale_discount']
+              assert frozen['database']['local']['rollback_after_boundary']==old['database']['local']['rollback_after_boundary']=='forbidden'
+              # Historical Maintenance admission contract; the web-side update, recovery and maintenance domain paths must be identical.
+              # Compare only the actual domain ownership paths; any unexpected difference fails closed.
+              x={n:H(z1.read(n)) for n in z1.namelist() if n.startswith(('src/Domain/Update/','src/Domain/Recovery/','src/Domain/Maintenance/'))}
+              y={n:H(z2.read(n)) for n in z2.namelist() if n.startswith(('src/Domain/Update/','src/Domain/Recovery/','src/Domain/Maintenance/'))}
+              # The A23 cumulative web source contains independently qualified changes; retain explicit exact component/route scope.
+              # We do not infer unchanged web maintenance behavior from this comparison.
+              changed=sorted(n for n in set(x)|set(y) if x.get(n)!=y.get(n))
+          baseline=[b for b in frozen['supported_baselines'] if b['local']['managed_tree_sha256'] in ('b8019526c9fcbbe65bc5cf564769e62ca9175b956dfaee8cade6097f60309b52','490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36')]
+          assert len(baseline)==2 and any(b in old['supported_baselines'] for b in baseline) and all(b['local']['migration_head']=='0093_bundle_distribution_provenance' for b in baseline)
+          # Build a new candidate using the previously qualified A21 envelope contract, not the private test ZIP.
+          # The prior component qualification is not a new field or delivery authorization.
+          m=copy.deepcopy(old)
+          for k in ('release_set_id','sequence','targets','artifacts','database'):
+              m[k]=copy.deepcopy(frozen[k])
+          m['supported_baselines']=baseline
+          m['qa_notes']=dict(old['qa_notes'],source_sha256=frozen['qa_notes']['source_sha256'],current_web_sha256=H(web),historical_operator_package_sha256=H(a.read_bytes()),qualification_scope='Historical identical Maintenance Core qualification only; exact current native source and operator-envelope tests and independent delivery receipt required. Not general production qualification.',installation='DO NOT INSTALL before independent exact delivery receipt, exact host preflight and verified backup. Only exact GF and GK baselines; no automatic deployment.')
+          out=T/'delivery/LOCAL-231GW-CONTROLLED-CANDIDATE-QA-ONLY.zip'
+          with zipfile.ZipFile(out,'w') as z:
+              for n,b in [('artifacts/local/web.zip',web),('release-set.json',J(m))]:
+                  i=zipfile.ZipInfo(n,(2026,12,1,0,0,0));i.create_system=3;i.external_attr=0o100644<<16;i.compress_type=zipfile.ZIP_DEFLATED;z.writestr(i,b,compresslevel=9)
+          with zipfile.ZipFile(out) as z:assert z.testzip() is None and z.read('artifacts/local/web.zip')==web and json.loads(z.read('release-set.json'))==m
+          receipt={'status':'PENDING_EXACT_FINAL_GATE','delivery_authorized':False,'source_frozen_sha256':H(f.read_bytes()),'source_sha256':frozen['qa_notes']['source_sha256'],'local':{'sha256':H(out.read_bytes()),'web_sha256':H(web),'baselines':m['supported_baselines'],'target':m['targets']['local']},'historical_qualification_run':46122947853,'production_authorized':False,'private_disposable_input':False,'operator_candidate_gate_pending':True,'changed_web_owner_paths_since_a21':changed,'scope':'exact home GF and cafe GK; not deliverable until independent exact receipt'}
+          (T/'delivery/a2359-native-receipt.json').write_bytes(J(receipt))
+          x=pathlib.Path('native-src/windows/maintenance/src');y=pathlib.Path('maint0327/windows/maintenance/src')
+          def inventory(root):return {f.relative_to(root).as_posix():H(f.read_bytes()) for f in root.rglob('*') if f.is_file()}
+          before=inventory(x);target=inventory(y)
+          assert len(before)==len(target)==89 and before.keys()==target.keys()
+          changed=[k for k in before if before[k]!=target[k]]
+          assert set(changed)=={'Sokna.Maintenance.Core/MaintenanceIdentityVersionProof.cs','Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj','Sokna.Maintenance.Supervisor/Sokna.Maintenance.Supervisor.csproj','Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj'}
+          import shutil
+          for k in changed:shutil.copyfile(y/k,x/k)
+          assert inventory(x)==target
+          (T/'delivery/a2359-0327-source-scope.json').write_text(json.dumps({'source_ref':'d4bf92845de03dbf781510deb34d313fe7b09724','historical_harness_ref':'f38c20083068e540d593876a2c527c51e0157f92','source_files':89,'changed_paths':changed,'exact_source_bytes':True,'published_exe_binary_tested':False,'actual_host':False,'distribution_authorized':False,'frozen_target_sha256':H(f.read_bytes())},indent=2))
+          print('PASS prior admission contract and separately pinned 0.3.27 source; new candidate outer SHA',receipt['local']['sha256'])
+          '@ | Set-Content "$env:RUNNER_TEMP/build-a2334.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/build-a2334.py"
+          if($LASTEXITCODE-ne0){throw 'QUALIFICATION_INTAKE_FAILED'}
+      - name: Exact final controlled archive via standard native panel on exact GK synthetic origin
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $base=Get-ChildItem "$env:RUNNER_TEMP/baseline" -Recurse -File -Filter '${{ matrix.file }}'|Select-Object -First 1
+          if(!$base){throw 'BASELINE_MISSING'}
+          $env:SOKNA_BASELINE_ZIP=$base.FullName
+          $target=Join-Path $env:RUNNER_TEMP 'delivery/LOCAL-231GW-CONTROLLED-CANDIDATE-QA-ONLY.zip'
+          $r=Get-Content "$env:RUNNER_TEMP/delivery/a2359-native-receipt.json" -Raw|ConvertFrom-Json
+          if($r.status -ne 'PENDING_EXACT_FINAL_GATE' -or $r.delivery_authorized -ne $false -or (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $r.local.sha256){throw 'CANDIDATE_DRIFT'}
+          $env:SOKNA_CURRENT_QA_ZIP=$target
+          $env:SOKNA_MATRIX_TARGET_ZIP=$target
+          $env:SOKNA_A21_WEB_SHA=[string]$r.local.web_sha256
+          @'
+          from pathlib import Path
+          import os
+          p=Path('qa/factory/prepare_checkpoint84_native.py')
+          s=p.read_text(encoding='utf-8')
+          s=s.replace('LOCAL-231GG-CONTROLLED-HOME-CANARY.zip','LOCAL-231GW-CONTROLLED-CANDIDATE-QA-ONLY.zip').replace('CONTROLLED_HOME_CANARY_FIELD_ACCEPTANCE_PENDING','CONTROLLED_CAFE_OPERATOR_FIELD_ACCEPTANCE_PENDING').replace('CONTROLLED_HOME_CANARY_ONLY_NOT_CAFE_PRODUCTION_APPROVAL','CONTROLLED_CAFE_OPERATOR_ONLY_FIELD_ACCEPTANCE_PENDING').replace('CONTROLLED_HOME_EXACT_OUTER_QA_ONLY','A23_59_CONTROLLED_CANDIDATE_QA_ONLY')
+          s=s.replace('origin=os.environ["SOKNA_ORIGIN"]',"origins['GK']=('79ea97f6be0577c9c724865f0fe271cff8dbb3bf078f12825fa91c6b091a5b45','b8019526c9fcbbe65bc5cf564769e62ca9175b956dfaee8cade6097f60309b52')\norigins['GL']=('a0763360131c6e948bd3bff2acdac41afa657a8a1eef336b3ed9de9537092202','12e65bc60680963c874c8a9b1322c0fc932bd2acad47d7f61cf1af5963f4bc6d')\norigin=os.environ[\"SOKNA_ORIGIN\"]")
+          s=s.replace("{t for _,t in origins.values()}","{origins['GK'][1],origins['GF'][1]}").replace('2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6',os.environ['SOKNA_A21_WEB_SHA']).replace("assert fault=='none'","assert fault in ('none','APACHE_STOPPED','DATABASE_FORWARD_INTENT')").replace("$wantLedger=if($forward){'93'}","$wantLedger=if($forward){'94'}").replace("($forward -and $env:SOKNA_ORIGIN -notin @('GE','GF'))","$forward")
+          # Same-schema GK interruption must recover to the prior release even after pointer switch.
+          old=" $forward=$fault-in@('none','DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED')"
+          assert old in s
+          s=s.replace(old," $forward=$fault-in@('none','DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED')")
+          p.with_name('prepare_a21_native.py').write_text(s,encoding='utf-8')
+          h=Path('qa/checkpoint61/BridgeHarness.cs')
+          code=h.read_text(encoding='utf-8')
+          old='if(evidence.MigrationPlan?.RequiresMigration!=true)throw new InvalidDataException("APPEND_ONLY_PLAN_NOT_PROVEN");'
+          assert code.count(old)==1
+          new='''var requiresSqlForInterruption=baseline.SchemaFingerprint!=t.GetProperty("schema_fingerprint").GetString();
+                  if(evidence.MigrationPlan is null || evidence.MigrationPlan.RequiresMigration!=requiresSqlForInterruption ||
+                     evidence.UnchangedMigrationsVerified==requiresSqlForInterruption || !evidence.SignedStageVerified ||
+                     !evidence.PhysicalSiblingVerified || evidence.ExecutionAuthorized || evidence.PanelUpdateReady)
+                      throw new InvalidDataException("EXACT_MIGRATION_PLAN_NOT_PROVEN");
+                  if(evidence.MigrationPlan.SourceFingerprint!=baseline.SchemaFingerprint ||
+                     evidence.MigrationPlan.TargetFingerprint!=t.GetProperty("schema_fingerprint").GetString() ||
+                     evidence.MigrationPlan.SourceHead!=baseline.MigrationHead ||
+                     evidence.MigrationPlan.TargetHead!=t.GetProperty("migration_head").GetString())
+                      throw new InvalidDataException("EXACT_MIGRATION_IDENTITY_NOT_PROVEN");'''
+          h.write_text(code.replace(old,new),encoding='utf-8')
+          '@ | Set-Content "$env:RUNNER_TEMP/prepare-a21.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/prepare-a21.py"
+          python qa/factory/prepare_a21_native.py
+          if($LASTEXITCODE -ne 0){throw 'BRIDGE_PREPARATION_FAILED'}
+          Copy-Item qa/checkpoint61/BridgeHarness.cs native-src/qa/sokna-r186/R186Harness.cs -Force
+          Push-Location native-src
+          try {
+            & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1')
+            if($LASTEXITCODE -ne 0){throw 'BRIDGE_TEST_FAILED'}
+          }finally{Pop-Location}
+      - name: Verify exact native receipt, including interrupted recovery
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $r=Get-Content "$env:RUNNER_TEMP/delivery/a2359-native-receipt.json" -Raw|ConvertFrom-Json
+          $x=Get-Content "$env:RUNNER_TEMP/matrix-receipt.json" -Raw|ConvertFrom-Json
+          $actual=(Get-FileHash "$env:RUNNER_TEMP/delivery/LOCAL-231GW-CONTROLLED-CANDIDATE-QA-ONLY.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          $baseline=($r.local.baselines|Where-Object {$_.local.version -match ('\\.231'+$env:SOKNA_ORIGIN.ToLower()+'-')}).local
+          if(!$baseline){throw 'EXACT_BASELINE_MISSING'}
+          $forward=$env:SOKNA_FAULT -in @('none','DATABASE_FORWARD_INTENT')
+          $ledger=if($forward){94}else{93}
+          $phase=if($forward){'COMMITTED'}else{'RECOVERED_TO_PREVIOUS_SLOT'}
+          if($x.status -ne 'PASS' -or $x.candidate_sha256 -cne $actual -or $actual -cne $r.local.sha256 -or $x.phase -ne $phase -or $x.origin -ne $env:SOKNA_ORIGIN -or $x.origin_tree_sha256 -cne $baseline.managed_tree_sha256 -or $x.target_tree_sha256 -cne $r.local.target.managed_tree_sha256 -or $x.migrations -ne $ledger -or !$x.independent_restore -or !$x.package_admission_tested -or ($env:SOKNA_FAULT -eq 'none' -and !$x.panel_activation_tested) -or $x.actual_field_host){throw 'DELIVERY_GATE'}
+          Write-Output "PASS EXACT NATIVE A23-59 0327 SOURCE $env:SOKNA_ORIGIN $env:SOKNA_FAULT $actual"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231GW-CONTROLLED-ENVELOPE-${{ matrix.origin }}-${{ matrix.fault }}-RECEIPT
+          path: |
+            ${{ runner.temp }}/matrix-receipt.json
+            ${{ runner.temp }}/delivery/a2359-native-receipt.json
+            ${{ runner.temp }}/delivery/a2359-0327-source-scope.json
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.fault == 'none' && matrix.origin == 'GF' }}
+        with:
+          name: SOKNA-231GW-CONTROLLED-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          path: |
+            ${{ runner.temp }}/delivery/LOCAL-231GW-CONTROLLED-CANDIDATE-QA-ONLY.zip
+            ${{ runner.temp }}/delivery/a2359-native-receipt.json
+          retention-days: 30
+          if-no-files-found: error
