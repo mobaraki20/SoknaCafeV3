@@ -1,0 +1,70 @@
+name: Field UX existing 35jo native transition QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-field-ux-existing-transition.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-ux-r2
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-FULL-R3-PUBLIC-QA
+          run-id: 46988057434
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/r3
+      - uses: actions/checkout@v4
+        with:
+          ref: 538940576cf12a52ee8189c1a64e7dbacaa12149
+          path: r3-transition
+          persist-credentials: false
+      - name: Native existing install transition, restore and rollback
+        shell: bash
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
+          mkdir -p "$RUNNER_TEMP/proof"
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          python r3-transition/release-ops/qa-local-public-field-ux-20261202/test_existing_transition_native.py "$RUNNER_TEMP/exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/r3/PUBLIC-R3-TRANSITION-TARGET-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/r3/PUBLIC-R3-SUCCESSOR-QA-NOT-INSTALL.zip" | tee "$RUNNER_TEMP/proof/transition.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-R3-EXISTING-TRANSITION-PROOF
+          path: ${{ runner.temp }}/proof/transition.log
+          if-no-files-found: warn
+          retention-days: 30
