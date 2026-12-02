@@ -49,7 +49,12 @@ jobs:
           printf '%s\n' "<?php return ['app'=>['data_dir'=>'/tmp/item-qa/data']];" > /tmp/sokna-item-review/source/config.php
           docker run -d --rm --name sokna-item-disposable --network none -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -v /tmp/item-db:/run/mysqld mariadb:10.6.28 --socket=/run/mysqld/db.sock --skip-networking
           trap 'docker logs sokna-item-disposable > "$RUNNER_TEMP/proof/mariadb.log" 2>&1 || true; docker stop sokna-item-disposable >/dev/null 2>&1 || true' EXIT
-          for i in $(seq 1 60); do if php -r 'new PDO("mysql:unix_socket=/tmp/item-db/db.sock","root","");' 2>/dev/null; then break; fi; sleep 2; done
+          # Wait for the entrypoint to finish initialization, not the temporary bootstrap server.
+          for i in $(seq 1 90); do
+            if docker logs sokna-item-disposable 2>&1 | grep -q 'MariaDB init process done. Ready for start up.' && php -r 'new PDO("mysql:unix_socket=/tmp/item-db/db.sock","root","");' 2>/dev/null; then break; fi
+            sleep 2
+          done
+          docker logs sokna-item-disposable 2>&1 | grep 'MariaDB init process done. Ready for start up.'
           php -r 'new PDO("mysql:unix_socket=/tmp/item-db/db.sock","root","");'
           for test in db-migrate db-functional; do
             php -d display_errors=1 "release-ops/a23-59-followup-native/$test.php" | tee "$RUNNER_TEMP/proof/$test.log"
