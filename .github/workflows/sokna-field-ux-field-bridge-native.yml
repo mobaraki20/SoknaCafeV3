@@ -1,0 +1,87 @@
+name: Exact field CLI bridge native QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-field-ux-field-bridge-native.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-ux-r2
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - uses: actions/checkout@v4
+        with:
+          ref: fb7979efa1cd20379367bca8ee1c4ae8b1e5a1f5
+          path: r5
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-FULL-R3-EXACT-PAIRED-QA-NOT-INSTALL
+          run-id: 46989299688
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pair-download
+      - name: Recover immutable source archives and exact bridge
+        run: |
+          set -euo pipefail
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          mkdir -p "$RUNNER_TEMP/scripts" "$RUNNER_TEMP/pair" "$RUNNER_TEMP/proof"
+          cp r5/release-ops/qa-local-public-field-ux-20261202/{public-universal-transition.php,test_field_bridge.py} "$RUNNER_TEMP/scripts/"
+          python - <<'PY'
+          import json,os,pathlib,shutil,hashlib
+          r=pathlib.Path(os.environ['RUNNER_TEMP']);p=r/'scripts';h=lambda x:hashlib.sha256(x.read_bytes()).hexdigest()
+          d=json.loads(pathlib.Path('r5/release-ops/qa-local-public-field-ux-20261202/r3-native-scripts.json').read_text())
+          for n in ('transition_lab.py','build_fixture.py','verify_upgrade.php'):(p/n).write_text(d[n])
+          for n in ('receipt.json','PUBLIC-35JR-TRANSITION-BASE-QA-NOT-INSTALL.zip','PUBLIC-35JS-FULL-R3-QA-NOT-INSTALL.zip'):
+           a=list((r/'pair-download').rglob(n));assert len(a)==1;shutil.copyfile(a[0],r/'pair'/n)
+          shutil.copyfile(r/'exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip',p/'origin-35jo.zip')
+          shutil.copyfile(r/'pair/PUBLIC-35JR-TRANSITION-BASE-QA-NOT-INSTALL.zip',p/'foundation-35jr.zip')
+          assert h(p/'origin-35jo.zip')=='a0b0ae16c4a79b71d5e05b3f597e4415ea15843276a7fce7e987d38679dad513'
+          assert h(p/'foundation-35jr.zip')=='ec77663ce11a6b2c6c635f9fca18c2f44524ddf56461995da9ac18b18d4b9314'
+          assert h(p/'public-universal-transition.php')=='470a056296ee92bdd021d0d8821c8098d1b2c5cacaf56a364931e3aa1dcccaac'
+          print('PASS exact CLI bridge and both pinned archives')
+          PY
+      - name: PHP CLI and full restored MariaDB field bridge checks
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring mariadb-client
+          /usr/bin/php8.3 -l "$RUNNER_TEMP/scripts/public-universal-transition.php"
+          python "$RUNNER_TEMP/scripts/test_field_bridge.py" "$RUNNER_TEMP/pair" "$RUNNER_TEMP/scripts/origin-35jo.zip" | tee "$RUNNER_TEMP/proof/field-bridge.log"
+          grep -q '^PASS FIELD_CLI_BRIDGE_NATIVE_DISPOSABLE_ONLY$' "$RUNNER_TEMP/proof/field-bridge.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-FIELD-CLI-BRIDGE-EXACT-QA
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 30
