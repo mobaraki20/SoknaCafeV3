@@ -2,7 +2,7 @@ name: 231hb exact local preferences and browser - QA only
 on:
   push:
     branches: [qa/local-231hb-nonprint-release-20261202]
-    paths: ['.github/workflows/sokna-231hb-preferences-qualification.yml']
+    paths: ['.github/workflows/sokna-231hb-preferences-qualification.yml', 'release-ops/qa-231hb/test_browser.py', 'release-ops/qa-231hb/test_native.php']
 permissions:
   contents: read
   actions: read
