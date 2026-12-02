@@ -1,4 +1,4 @@
-name: A23-59 exact candidate catalog migration and backup QA (disposable only)
+name: A23-59 exact candidate catalog migration and backup QA (MariaDB 11.4.12, disposable only)
 on:
   push:
     branches: [qa/a23-59-followup-20261202]
@@ -47,7 +47,7 @@ jobs:
           # Provide the normal required host configuration inside the isolated QA fixture.
           mkdir -p /tmp/item-qa/data/guest-media
           printf '%s\n' "<?php return ['app'=>['data_dir'=>'/tmp/item-qa/data']];" > /tmp/sokna-item-review/source/config.php
-          docker run -d --rm --name sokna-item-disposable --network none -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -v /tmp/item-db:/run/mysqld mariadb:10.6.28 --socket=/run/mysqld/db.sock --skip-networking
+          docker run -d --rm --name sokna-item-disposable --network none -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -v /tmp/item-db:/run/mysqld mariadb:11.4.12 --socket=/run/mysqld/db.sock --skip-networking
           trap 'docker logs sokna-item-disposable > "$RUNNER_TEMP/proof/mariadb.log" 2>&1 || true; docker stop sokna-item-disposable >/dev/null 2>&1 || true' EXIT
           # Wait for the entrypoint to finish initialization, not the temporary bootstrap server.
           for i in $(seq 1 90); do
