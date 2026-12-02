@@ -381,7 +381,7 @@ class ReleaseAudit(unittest.TestCase):
 
 
     def test_empty_public_host_bootstrap_cannot_depend_on_missing_emergency_file(self):
-        v = "3.0.0-g3.6-workspace.35zz-qa"
+        v = "3.0.0-g3.6-workspace.35hz-qa"
         code = b"<?php class Candidate {}"
         files = {
             ".htaccess": b"RewriteEngine On\n",
@@ -403,7 +403,7 @@ class ReleaseAudit(unittest.TestCase):
         self.assertEqual(r2["static"], "PASS", r2)
 
     def test_empty_public_clean_rejects_inherited_configured_update_trust(self):
-        v = "3.0.0-g3.6-workspace.35zz-qa"
+        v = "3.0.0-g3.6-workspace.35hz-qa"
         code = b"<?php class Candidate {}"
         files = {
             ".htaccess": b"RewriteEngine On\n", "VERSION.txt": (v + "\n").encode(),
@@ -435,6 +435,57 @@ class ReleaseAudit(unittest.TestCase):
         r = a.audit(p, registry=register)
         self.assertIn("KNOWN_REJECTED_ARCHIVE_SHA", r["errors"])
         self.assertFalse(r["release_authorized"])
+
+
+    def test_post_35jo_universal_policy_mandatory(self):
+        v = "3.0.0-g3.6-workspace.35jp-universal-qa"
+        self.assertIn("PUBLIC_UNIVERSAL_OWNERSHIP_POLICY_REQUIRED",
+                      a.audit(self.public(version=v))["errors"])
+        def wrong(m, files):
+            m["contracts"] = {"public_managed_tree_policy": "legacy"}
+        self.assertIn("PUBLIC_UNIVERSAL_OWNERSHIP_POLICY_REQUIRED",
+                      a.audit(self.public(version=v, edit=wrong))["errors"])
+        def valid(m, files):
+            m["contracts"] = {"public_managed_tree_policy": a.PUBLIC_RUNTIME_POLICY}
+        self.assertEqual(a.audit(self.public(version=v, edit=valid))["static"], "PASS")
+        for n in ("php.ini", ".user.ini", "PHP.INI", ".USER.INI"):
+            r = a.audit(self.public(version=v, extra={n: b"host setting"}, edit=valid))
+            self.assertIn("PUBLIC_HOST_SETTINGS_IN_PAYLOAD", r["errors"])
+        self.assertEqual(a.audit(self.public(version="3.0.0-g3.6-workspace.35jo-historical"))["static"], "PASS")
+
+    def test_new_clean_requires_exact_identity(self):
+        v = "3.0.0-g3.6-workspace.35jp-universal-qa"
+        code = b"<?php class Candidate {}"
+        files = {
+            ".htaccess": b"RewriteEngine On\n",
+            "VERSION.txt": (v + "\n").encode(),
+            "index.php": b"<?php", "setup/index.php": b"<?php",
+            "setup/api.php": b"<?php", "bootstrap.php": b"<?php",
+            "src/Emergency/PublicUpdateService.php": b"<?php class Stable {}",
+            "src/Update/EmergencyOwnerCandidate.php": code,
+            "src/Update/emergency-owner-v1.json": j({"release_version": v, "sha256": a.sha(code)}),
+        }
+        def inspect():
+            return a.audit(self.save(zip_bytes(files)), expected_kind="public-clean")
+        self.assertIn("PUBLIC_CLEAN_FIRST_UPDATE_IDENTITY_REQUIRED", inspect()["errors"])
+        protected = {"src/Emergency/PublicUpdateService.php": files["src/Emergency/PublicUpdateService.php"]}
+        managed = {n: b for n, b in files.items() if n not in protected}
+        identity = {"format": "sokna-public-clean-install-identity-v1",
+                    "component": "public-edge", "version": v,
+                    "managed_tree_policy": a.PUBLIC_RUNTIME_POLICY,
+                    "files": rows(managed), "protected_files": rows(protected),
+                    "managed_tree_sha256": a.tree({k: (a.sha(b), len(b)) for k, b in managed.items()})}
+        files["tools/clean-install-identity-v1.json"] = j(identity)
+        self.assertEqual(inspect()["static"], "PASS")
+        for n in ("php.ini", ".user.ini", "PHP.INI"):
+            files[n] = b"host setting"
+            self.assertIn("PUBLIC_HOST_SETTINGS_IN_CLEAN", inspect()["errors"])
+            del files[n]
+        files["index.php"] = b"<?php // drift"
+        self.assertIn("MANIFEST_FILE_HASH_OR_SIZE_MISMATCH", inspect()["errors"])
+        files["index.php"] = managed["index.php"]
+        files["src/Emergency/PublicUpdateService.php"] = b"<?php // owner drift"
+        self.assertIn("MANIFEST_FILE_HASH_OR_SIZE_MISMATCH", inspect()["errors"])
 
 
 if __name__ == "__main__":
