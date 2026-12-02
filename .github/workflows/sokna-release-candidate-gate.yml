@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           # QA branch only: immutable Web Tree adapter + original gate, regression verified in 46433584875.
-          ref: fcebf6fd4d76228f8ad9f64a494d7f7805830810
+          ref: 9c4f65f6f0673e846e6458a1af9a0f357209e5ab
           path: factory-tools
           persist-credentials: false
       - name: Check committed producer contract before selecting artifact
