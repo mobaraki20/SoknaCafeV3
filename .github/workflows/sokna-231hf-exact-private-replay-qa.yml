@@ -1,0 +1,111 @@
+name: 231hf exact QA replay - existing repository, receipt only
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-231hf-exact-private-replay-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  static-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/checkout@v4
+        with:
+          ref: 72736365c9cd857bb8e6d0a40b89ec5433bf30a0
+          path: factory-tools
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
+          run-id: 47094243083
+          github-token: ${{ github.token }}
+          path: parent
+      - name: Replay exact bytes only inside runner; audit both with existing factory tool
+        shell: bash
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/replay_exact.py parent/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip exact
+          mkdir receipts
+          python factory-tools/release-ops/audit.py exact/LOCAL-231HF-HB-GF-UPDATE-QA-NOT-INSTALL.zip --kind local-update --expected-sha256 64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d --paired-package exact/LOCAL-231HF-CLEAN-WEB-QA-NOT-INSTALL.zip --version-registry factory-tools/release-ops/version-registry.json --report receipts/update.json
+          python factory-tools/release-ops/audit.py exact/LOCAL-231HF-CLEAN-WEB-QA-NOT-INSTALL.zip --kind local-clean --expected-sha256 386b5d05e94c7515e04bea47c80a65463ed475507179bbd7d3b3697367384b86 --paired-package exact/LOCAL-231HF-HB-GF-UPDATE-QA-NOT-INSTALL.zip --version-registry factory-tools/release-ops/version-registry.json --report receipts/clean.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HF-EXACT-STATIC-AUDIT-RECEIPTS-ONLY
+          path: receipts/*.json
+          if-no-files-found: error
+  windows-clean:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          path: clean-harness
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
+          run-id: 47094243083
+          github-token: ${{ github.token }}
+          path: parent
+      - name: Replay exact pair locally; reject any byte drift
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/replay_exact.py parent/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip "$env:RUNNER_TEMP/frozen"
+          if($LASTEXITCODE-ne0){throw 'EXACT_REPLAY_FAILED'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
+          run-id: 45707538026
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper
+      - name: Retrieve pinned Apache dependency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $name='httpd-2.4.71-261112-Win64-VS18.zip'
+          $dir=Join-Path $env:RUNNER_TEMP 'apache'
+          New-Item -ItemType Directory -Force $dir|Out-Null
+          $zip=Join-Path $dir $name
+          & curl.exe --location --fail --silent --show-error --max-time 90 --output $zip ('https://www.apachelounge.com/download/VS18/binaries/'+$name)
+          if($LASTEXITCODE-ne0 -or !(Test-Path $zip)){throw 'EXACT_VENDOR_DOWNLOAD_FAILED'}
+          if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
+      - name: Existing exact clean Windows harness; no private logs or package artifacts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $p="$env:RUNNER_TEMP/frozen/LOCAL-231HF-CLEAN-WEB-QA-NOT-INSTALL.zip"
+          $h='386b5d05e94c7515e04bea47c80a65463ed475507179bbd7d3b3697367384b86'
+          if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne$h){throw 'FROZEN_SHA_DRIFT'}
+          $original=Get-Content 'clean-harness/qa/factory/checkpoint78-standard-clean-web.ps1' -Raw
+          $test=$original.Replace('cp76/out/LOCAL-231GG-CLEAN-WEB-QA-DO-NOT-INSTALL.zip','frozen/LOCAL-231HF-CLEAN-WEB-QA-NOT-INSTALL.zip').Replace('2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6',$h).Replace('3.0.0-g6.2-workspace.231gg-checkpoint76-qa','3.0.0-g6.2-workspace.231hf-cumulative-qa-20261204').Replace('migrations_applied -eq 93','migrations_applied -eq 94').Replace('migration_files -eq 93','migration_files -eq 94').Replace("[string]$"+'ledger'+" -eq '93'","[string]$"+'ledger'+" -eq '94'").Replace('db_migrations=93','db_migrations=94')
+          if($test-ceq$original -or $test.Contains('231gg-checkpoint76-qa') -or $test.Contains('db_migrations=93') -or $test.Contains('migration_files -eq 93')){throw 'HARNESS_ANCHOR_DRIFT'}
+          $script="$env:RUNNER_TEMP/231hf-clean.ps1"
+          Set-Content $script $test -Encoding utf8NoBOM
+          try { & $script *> "$env:RUNNER_TEMP/clean-private.log"; if($LASTEXITCODE-ne0){throw 'NONZERO'} } catch { throw 'WINDOWS_CLEAN_QA_FAILED' }
+          $r=Get-Content "$env:RUNNER_TEMP/checkpoint78-standard-clean-web-receipt.json" -Raw|ConvertFrom-Json
+          if($r.status-ne'PASS' -or $r.package_sha256-cne$h -or !$r.actual_windows -or !$r.actual_http_setup -or $r.db_migrations-ne94 -or !$r.duplicate_rejected -or !$r.exact_candidate_runtime -or $r.distribution_authorized){throw 'CLEAN_RECEIPT_INVALID'}
+          if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne$h){throw 'PAYLOAD_MUTATED'}
+          Write-Host 'PASS exact 231hf clean Windows HTTP and MariaDB; receipt only'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HF-EXACT-WINDOWS-CLEAN-RECEIPT-ONLY
+          path: ${{ runner.temp }}/checkpoint78-standard-clean-web-receipt.json
+          if-no-files-found: error
