@@ -1,15 +1,18 @@
-name: Preintegration Public Clean empty-install QA via existing factory
+name: Public exact Clean native QA - registered inputs, receipt only
 on:
   push:
     branches: [qa/local-public-field-ux-20261202]
-    paths: ['.github/workflows/sokna-public-clean-preintegration-qa.yml']
+    paths:
+      - '.github/workflows/sokna-public-clean-preintegration-qa.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-public-receipt.json'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-public-replay.json'
 permissions:
   contents: read
   actions: read
 jobs:
   native-clean:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     services:
       db:
         image: mariadb:11.4.12
@@ -24,71 +27,68 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Validate registered Public input
+        id: params
+        shell: bash
+        run: python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/replay_public_pair.py --github-output "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v4
         with:
-          name: UI-NATIVE-EXACT-PUBLIC-INTAKE-QA
-          run-id: 47092306798
+          name: ${{ steps.params.outputs.parent_artifact }}
+          run-id: ${{ steps.params.outputs.parent_run_id }}
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/exact
+          path: parent
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-FULL-R3-EXACT-PAIRED-QA-NOT-INSTALL
-          run-id: 46989299688
+          name: ${{ steps.params.outputs.bridge_artifact }}
+          run-id: ${{ steps.params.outputs.bridge_run_id }}
           github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/original
-      - name: Build preintegration Clean QA candidate from pinned sources
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import os,pathlib,hashlib,json,zipfile,ast
-          r=pathlib.Path(os.environ['RUNNER_TEMP'])
-          h=lambda b:hashlib.sha256(b).hexdigest()
-          clean_sha='a7a1c94b40f4a565a0c6298686f84b2bd998a9dae8d15b7376effc9863fbb748'
-          candidates=[p for p in (r/'original').rglob('*.zip') if h(p.read_bytes())==clean_sha]
-          assert len(candidates)==1,'exact clean scaffold missing'
-          new=r/'exact/successor-QA-NOT-INSTALL.zip'
-          assert h(new.read_bytes())=='47bd21f45b96baabf137e7e2c86c8d6d706c24b52eef28c7f20b33a0036650bd'
-          source=pathlib.Path('release-ops/qa-local-public-field-ux-20261202/build_full_r3.py').read_text()
-          # Reuse the reviewed existing factory builder helpers, without running its historical CLI.
-          ns={};exec(source.split('local_zip,public_zip,delta_dir,out=map(P,sys.argv[1:]);',1)[0],ns)
-          old=ns['readzip'](candidates[0].read_bytes())
-          update=ns['readzip'](new.read_bytes()); manifest=json.loads(update['manifest.json'])
-          target={n.removeprefix('payload/'):b for n,b in update.items() if n.startswith('payload/')}
-          assert len(target)==len(manifest['files']) and ns['TREE'](target)==manifest['target_managed_tree_sha256']
-          assert all(h(target[x['path']])==x['sha256'] and len(target[x['path']])==x['size'] for x in manifest['files'])
-          assert all(not ns['stable'](n) and not ns['excluded'](n) for n in target)
-          retained={n:b for n,b in old.items() if ns['stable'](n) or ns['excluded'](n)}
-          assert all(n not in retained for n in target)
-          staged=ns['public_clean'](retained|target)
-          assert ns['managed'](staged)==target
-          assert all(staged[n]==b for n,b in old.items() if ns['stable'](n))
-          assert all(n not in staged for n in ['config.php','install.lock'])
-          assert not any(n.startswith('storage/') for n in staged)
-          identity=json.loads(staged['tools/clean-install-identity-v1.json'])
-          assert identity['managed_tree_sha256']==manifest['target_managed_tree_sha256']
-          assert len([n for n in target if n.startswith('database/migrations/') and n.endswith('.sql')])==13
-          out={'scope':'PREINTEGRATION_CLEAN_SOURCE_PREFLIGHT_NOT_INSTALL','production_authorized':False,'empty_install_tested':False,'source_scaffold_sha256':clean_sha,'successor_update_sha256':h(new.read_bytes()),'version':manifest['version'],'managed_tree_sha256':identity['managed_tree_sha256'],'managed_files':len(target),'protected_files':len(identity['protected_files']),'migration_count':13}
-          (r/'clean-preflight.json').write_text(json.dumps(out,indent=2)+'\n')
-          print('PASS independent Clean source parity, protected files and 13 migrations',out)
-          outdir=r/'clean-candidate';outdir.mkdir()
-          name='PUBLIC-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL.zip'
-          raw=ns['pack'](staged); (outdir/name).write_bytes(raw)
-          contract=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='SOKNA-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL'),component='public',source_authority=dict(approved_checkpoint='35ju-preintegration-QA-only-not-approved',source_sha256=h(ns['pack'](retained|target))),packages=[dict(file=name,sha256=h(raw),component='public',kind='public-clean',version=manifest['version'])],production_authorized=False)
-          (outdir/'candidate-contract.json').write_text(json.dumps(contract,indent=2))
-          print('QA_CLEAN_ZIP_SHA256',h(raw))
-          PY
-      - name: Empty Public install and pairing on actual MariaDB
+          path: bridge
+      - name: Install native PHP and MariaDB client dependencies
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
+      - name: Replay exact Public-only bytes in disposable runner
+        env:
+          PARENT_FILE: ${{ steps.params.outputs.parent_file }}
+          BRIDGE_FILE: ${{ steps.params.outputs.bridge_file }}
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/replay_public_pair.py "parent/$PARENT_FILE" "bridge/$BRIDGE_FILE" "$RUNNER_TEMP/exact-public"
+      - uses: actions/checkout@v4
+        with:
+          ref: 72736365c9cd857bb8e6d0a40b89ec5433bf30a0
+          path: factory-tools
+          persist-credentials: false
+      - name: First official static audit of the exact Public pair
+        env:
+          CLEAN_FILE: ${{ steps.params.outputs.clean_file }}
+          CLEAN_SHA: ${{ steps.params.outputs.clean_sha256 }}
+          UPDATE_FILE: ${{ steps.params.outputs.update_file }}
+          UPDATE_SHA: ${{ steps.params.outputs.update_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/receipts"
+          python factory-tools/release-ops/audit.py "$RUNNER_TEMP/exact-public/$CLEAN_FILE" --kind public-clean --expected-sha256 "$CLEAN_SHA" --paired-package "$RUNNER_TEMP/exact-public/$UPDATE_FILE" --version-registry factory-tools/release-ops/version-registry.json --report "$RUNNER_TEMP/receipts/clean.json"
+          python factory-tools/release-ops/audit.py "$RUNNER_TEMP/exact-public/$UPDATE_FILE" --kind public-update --expected-sha256 "$UPDATE_SHA" --paired-package "$RUNNER_TEMP/exact-public/$CLEAN_FILE" --version-registry factory-tools/release-ops/version-registry.json --report "$RUNNER_TEMP/receipts/update.json"
+      - name: Exact Public Clean empty-install and pairing on actual MariaDB
+        env:
+          CLEAN_FILE: ${{ steps.params.outputs.clean_file }}
+          CLEAN_SHA: ${{ steps.params.outputs.clean_sha256 }}
+          TARGET_VERSION: ${{ steps.params.outputs.version }}
+          MIGRATION_COUNT: ${{ steps.params.outputs.migration_count }}
+        run: |
+          set -euo pipefail
           python3 - <<'PY'
-          import hashlib,http.cookiejar,json,os,pathlib,secrets,subprocess,time,urllib.request,urllib.error,zipfile
+          import base64,fcntl,hashlib,hmac,http.cookiejar,json,os,pathlib,re,secrets,subprocess,time,urllib.request,urllib.error,urllib.parse,zipfile
           r=pathlib.Path(os.environ['RUNNER_TEMP'])
-          candidate=r/'clean-candidate'
-          contract=json.loads((candidate/'candidate-contract.json').read_text())
-          p=candidate/contract['packages'][0]['file']; sha=lambda x:hashlib.sha256(x).hexdigest()
-          assert sha(p.read_bytes())==contract['packages'][0]['sha256']
+          candidate=r/'exact-public'
+          p=candidate/os.environ['CLEAN_FILE']; sha=lambda x:hashlib.sha256(x).hexdigest()
+          expected=os.environ['CLEAN_SHA'];target=os.environ['TARGET_VERSION'];migration_count=int(os.environ['MIGRATION_COUNT'])
+          assert sha(p.read_bytes())==expected
           root=r/'empty-public';root.mkdir()
           storage=r/'private-public';storage.mkdir()
           with zipfile.ZipFile(p) as z:
@@ -96,7 +96,10 @@ jobs:
           identity=json.loads((root/'tools/clean-install-identity-v1.json').read_text())
           assert not (root/'config.php').exists() and not (root/'install.lock').exists()
           log=(r/'clean-server.log').open('w')
-          proc=subprocess.Popen(['php8.3','-S','127.0.0.1:18080','-t',str(root),str(root/'index.php')],cwd=root,stdout=log,stderr=log)
+          router=r/'router.php'
+          router.write_text("<?php\n$p=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);if(in_array($p,['/emergency.php','/recovery.php','/setup/api.php','/setup/index.php'],true))return false;require "+repr(str(root/'index.php'))+";\n")
+          proc=subprocess.Popen(['php8.3','-d','upload_max_filesize=16M','-d','post_max_size=24M','-S','127.0.0.1:18080','-t',str(root),str(router)],cwd=root,stdout=log,stderr=log)
+
           opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
           def req(path,body=None):
               data=None if body is None else json.dumps(body).encode()
@@ -122,7 +125,7 @@ jobs:
               status,installed=api('install',body)
               assert status==200 and installed['success'] and installed['installed'] and installed['owner_initialized'] and not installed['paired'],{k:v for k,v in installed.items() if k!='pairing_code'}
               status,raw=req('/health');health=json.loads(raw)
-              assert status==200 and health['ok'] and health['applied_migrations']==13 and health['pending_migrations']==0 and health['emergency_ready'] and health['version']==contract['packages'][0]['version'],health
+              assert status==200 and health['ok'] and health['applied_migrations']==migration_count and health['pending_migrations']==0 and health['emergency_ready'] and health['version']==target,health
               ledger=json.loads((storage/'routine-update-v2/state.json').read_text())
               assert ledger['active_managed_tree_sha256']==identity['managed_tree_sha256']
               pair=dict(pairing_code='000000000000000000',installation_id='fixture-clean-35ju',shared_secret=secrets.token_hex(32),display_name='Synthetic QA')
@@ -132,33 +135,35 @@ jobs:
               assert status==200 and paired['paired'] and paired['authority_epoch']==1 and paired['guest_intake_enabled'],paired
               status,again=api('pair',pair);assert status==409,again
               status,end=api('status');assert status==200 and end['setup']['paired']
+              # A separate process/owner uses the existing lifecycle mutex.
+              # Check read-only health and installed Setup admission, then release.
+              with (storage/'public-update-lifecycle.lock').open('rb') as guard:
+                  fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                  status,raw=req('/health');assert status==503
+                  status,raw=req('/setup/api.php?action=status');assert status==503
+                  fcntl.flock(guard,fcntl.LOCK_UN)
+              status,raw=req('/health');assert status==200 and json.loads(raw)['ok']
+              status,end=api('status');assert status==200 and end['setup']['paired']
+              print('PASS installed native HTTP admission under exclusive lifecycle lease and recovery after release')
+
               with zipfile.ZipFile(p) as z:
                   assert all(sha((root/n).read_bytes())==sha(z.read(n)) for n in z.namelist() if not n.endswith('/'))
-              assert sha(p.read_bytes())==contract['packages'][0]['sha256']
-              proof=dict(scope='PREINTEGRATION_CLEAN_QA_NOT_FINAL',production_authorized=False,origin='empty directory and new MariaDB schema',target=health['version'],sha256=sha(p.read_bytes()),migrations=13,owner_initialized=True,pairing=True,replay_pair_rejected=True,managed_tree=identity['managed_tree_sha256'],all_zip_files_unchanged=True)
+              assert sha(p.read_bytes())==expected
+              proof=dict(scope='EXACT_PUBLIC_CLEAN_NATIVE_QA_ONLY',production_authorized=False,origin='empty directory and new MariaDB schema',target=health['version'],sha256=sha(p.read_bytes()),migrations=migration_count,owner_initialized=True,pairing=True,replay_pair_rejected=True,managed_tree=identity['managed_tree_sha256'],all_zip_files_unchanged=True,exclusive_lease_admission=True)
               (r/'clean-acceptance.json').write_text(json.dumps(proof,indent=2))
               print('PASS CLEAN EMPTY INSTALL AND PAIRING QA ONLY',proof)
           finally:
               proc.terminate();proc.wait(timeout=10);log.close()
           PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-PUBLIC-EXACT-STATIC-RECEIPTS-ONLY
+          path: ${{ runner.temp }}/receipts/*.json
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL
-          path: ${{ runner.temp }}/clean-candidate/
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SOKNA-35JU-PREINTEGRATION-CLEAN-ACCEPTANCE-QA-ONLY
+          name: SOKNA-PUBLIC-EXACT-CLEAN-NATIVE-RECEIPT-ONLY
           path: ${{ runner.temp }}/clean-acceptance.json
           if-no-files-found: error
-  existing-factory:
-    needs: native-clean
-    uses: ./.github/workflows/sokna-release-factory.yml
-    permissions:
-      contents: read
-      actions: read
-    with:
-      track: registered-candidate
-      candidate_contract_path: artifact:candidate-contract.json
-      candidate_run_id: ${{ format('{0}', github.run_id) }}
-      candidate_artifact: SOKNA-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL
