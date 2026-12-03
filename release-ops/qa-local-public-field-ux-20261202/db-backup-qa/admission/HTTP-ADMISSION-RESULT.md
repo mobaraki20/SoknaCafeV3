@@ -1,0 +1,5 @@
+# Public request admission: verified scope (2026-12-03)
+Source overlay: fd95d14a2d16fe1f0720873ad79e2d47df434bc9; exact 35ju baseline. PHP lint passed for 11 changed/new files. All 13 migrations and protected Emergency/Recovery files unchanged.
+Local disposable PHP 8.4 HTTP test (pre-database): 11 route requests rejected with HTTP 503 during exclusive lifecycle ownership; 8 rejected during maintenance marker. Route probe recovered after release. Actual Routine lock reentry passed; shared-to-exclusive owner escalation rejected. No real data or credentials used.
+This is NOT MariaDB/HTTPS acceptance. Integrated backup provider, authenticated nonce behavior with database, and legacy 35jo Foundation transition remain unqualified. Full integration CI submission was not accepted by the available tool. No release authorization or installable package.
+Prior 231he Local receipts and 35ju pre-integration Clean receipts remain valid for their exact original bytes; do not rebuild or rerun without relevant changes.
