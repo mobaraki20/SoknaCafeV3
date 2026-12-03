@@ -1,0 +1,115 @@
+name: SOKNA exact 35jo bridge native HTTP QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-ui-native-http-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [plain, host-ini]
+    env:
+      SOKNA_UI_NATIVE_QA: 'YES'
+      QA_VARIANT: ${{ matrix.variant }}
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-sokna-native-ci
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 74169e7622c00c7062040698e973324e6f99c319
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hb
+      - name: Reproduce immutable QA archives and compare exact SHA256
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          C=candidate/release-ops/qa-local-public-field-ux-20261202
+          python "$C/ui-native/prepare_native.py" "$RUNNER_TEMP/hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip" "$C/ui-only-exact-source-archive.b64" "$C/ui-native/build_fixture.py" "$RUNNER_TEMP/ui-qa" | tee "$RUNNER_TEMP/proof/source.log"
+          cp "$RUNNER_TEMP/ui-qa/fixture/receipt.json" "$RUNNER_TEMP/proof/"
+      - name: Disposable Apache TLS and PHP runtime
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y apache2 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl mariadb-client
+          ROOT=/var/www/sokna-ui-native-qa
+          sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$ROOT"
+          mkdir -p "$ROOT/local/web" "$ROOT/local/data" "$ROOT/public/webroot"
+          python -m zipfile -e "$RUNNER_TEMP/ui-qa/fixture/local-web-QA-NOT-INSTALL.zip" "$ROOT/local/web"
+          python -m zipfile -e "$RUNNER_TEMP/exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip" "$ROOT/public/webroot"
+          if test "$QA_VARIANT" = host-ini; then
+            printf '; synthetic host settings\nmemory_limit=128M\n' > "$ROOT/public/webroot/php.ini"
+            printf '; synthetic per-directory settings\nmax_execution_time=120\n' > "$ROOT/public/webroot/.user.ini"
+          fi
+          sudo chown -R www-data:www-data "$ROOT/public"
+          sudo a2enmod ssl rewrite headers php8.3
+          sudo mkdir -p /etc/apache2/sokna-native-qa-tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=SOKNA isolated native test CA' -keyout "$RUNNER_TEMP/qa-ca.key" -out "$RUNNER_TEMP/qa-ca.crt" >/dev/null 2>&1
+          openssl req -new -newkey rsa:2048 -nodes -subj '/CN=native.sokna.test' -keyout "$RUNNER_TEMP/qa-server.key" -out "$RUNNER_TEMP/qa-server.csr" >/dev/null 2>&1
+          printf 'subjectAltName=DNS:native.sokna.test\nextendedKeyUsage=serverAuth\n' > "$RUNNER_TEMP/tls-ext.cnf"
+          openssl x509 -req -in "$RUNNER_TEMP/qa-server.csr" -CA "$RUNNER_TEMP/qa-ca.crt" -CAkey "$RUNNER_TEMP/qa-ca.key" -CAcreateserial -days 2 -extfile "$RUNNER_TEMP/tls-ext.cnf" -out "$RUNNER_TEMP/qa-server.crt" >/dev/null 2>&1
+          sudo install -m 0600 "$RUNNER_TEMP/qa-server.key" /etc/apache2/sokna-native-qa-tls/server.key
+          sudo install -m 0644 "$RUNNER_TEMP/qa-server.crt" /etc/apache2/sokna-native-qa-tls/server.crt
+          sudo install -m 0644 "$RUNNER_TEMP/qa-ca.crt" /usr/local/share/ca-certificates/sokna-native-qa.crt
+          sudo update-ca-certificates
+          printf '127.0.0.1 native.sokna.test\n' | sudo tee -a /etc/hosts >/dev/null
+          printf 'Listen 127.0.0.1:18443\n<VirtualHost 127.0.0.1:18443>\nServerName native.sokna.test\nDocumentRoot %s/public/webroot\nSSLEngine on\nSSLCertificateFile /etc/apache2/sokna-native-qa-tls/server.crt\nSSLCertificateKeyFile /etc/apache2/sokna-native-qa-tls/server.key\n<Directory %s/public/webroot>\nOptions FollowSymLinks\nAllowOverride All\nRequire local\n</Directory>\nphp_admin_value opcache.enable 0\nphp_admin_value upload_max_filesize 16M\nphp_admin_value post_max_size 24M\n</VirtualHost>\n' "$ROOT" "$ROOT" | sudo tee /etc/apache2/conf-enabled/sokna-native-qa.conf >/dev/null
+          sudo apache2ctl configtest
+          sudo service apache2 restart
+          curl --noproxy '*' -fsS https://native.sokna.test:18443/setup/api.php?action=status > "$RUNNER_TEMP/proof/setup-status.json"
+      - name: Native exact Local and Emergency HTTP integration
+        run: |
+          set -euo pipefail
+          export NO_PROXY='native.sokna.test,127.0.0.1' no_proxy='native.sokna.test,127.0.0.1'
+          /usr/bin/php8.3 -d openssl.cafile=/etc/ssl/certs/ca-certificates.crt -d curl.cainfo=/etc/ssl/certs/ca-certificates.crt candidate/release-ops/qa-local-public-field-ux-20261202/ui-native/test_ui_native.php | tee "$RUNNER_TEMP/proof/native.log"
+          grep -q '^PASS UI_NATIVE_HTTP_DB_EXACT_SCOPE$' "$RUNNER_TEMP/proof/native.log"
+      - name: Capture disposable Apache error log for diagnosis
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/proof"
+          sudo tail -n 100 /var/log/apache2/error.log > "$RUNNER_TEMP/proof/apache-error.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-UI-NATIVE-HTTP-QA-${{ matrix.variant }}
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 30
