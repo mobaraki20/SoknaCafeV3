@@ -1,0 +1,28 @@
+{
+  "scope": "LOCAL_POSTCOMMIT_CONTINUATION_QA_ONLY",
+  "production_authorized": false,
+  "files": {
+    "local/public/assets/system-diagnostics.js": {
+      "before": "325541f4971f9a75d927ed0e81db579ce160822e503db7ff7d4479b527a1bad3",
+      "after": "8e6a597ae2b8aa82f0f5e03ee7cc7e5710d2ddd9cb4cb5c1ccc3145992b78051"
+    },
+    "local/src/Domain/PublicEdge/PublicEdgePublisherService.php": {
+      "before": "268e45c71f0c3d280f3f1b8c90f6256f52834b6d21e5479cdb21af001cfbb9cf",
+      "after": "7dfac4369a2c41796ac871182e76b891a79702554d53f70e38e7468c066d18bf"
+    },
+    "public/src/Http/EmergencyLocalHttpAdapter.php": {
+      "before": "236452199c411c2418d9fd6e0cf73e9bdfb0f15c060a2b911abcd1eeb77e27c4",
+      "after": "35ecfcc32b1f4f59d21a4eb18ed5a1b2b2aa9313fcdd386c6f5c09a4a02f2e28"
+    },
+    "public/src/Update/RoutinePublicUpdateService.php": {
+      "before": "f26e9c1a2f27e65e4e44f5ea9d905873d2f0ed97fb3f4f88106a0034c287e5c4",
+      "after": "8ca6a3cb47d6b737324f65d45d61375365df53ad9236e6e6fc3bba3c3219685a"
+    }
+  },
+  "local_file_count": 629,
+  "local_unchanged_files": 627,
+  "local_migrations": 94,
+  "public_file_count": 264,
+  "public_migrations": 13,
+  "all_other_files_unchanged": true
+}

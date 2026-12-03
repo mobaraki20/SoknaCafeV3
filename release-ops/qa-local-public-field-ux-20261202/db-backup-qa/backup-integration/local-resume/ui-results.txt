@@ -1,0 +1,8 @@
+PASS valid final-release identity enables existing continuation only
+PASS panel describes finishing maintenance, not installing again
+PASS unproven continuation blocks every mutating control
+PASS wrong tree disables continuation
+PASS stale status cannot enable continuation
+PASS ordinary pending confirmation retains existing behavior
+PASS completed transaction restores normal panel controls
+PASS REAL_JS_RENDER_BRANCH_DOM_DOUBLE_ONLY

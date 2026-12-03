@@ -1,0 +1,35 @@
+PASS real Public descriptor preserves transaction and protocol
+PASS real Local accepts exact postcommit identity
+PASS read-only status leaves marker and ledger intact
+PASS reject public_resume_identity_mismatch
+PASS reject public_resume_identity_mismatch
+PASS server rejects stale identity and wrong transport before mutation
+PASS Local rejects differing target tree
+PASS Local rejects ambiguous mixed phase
+PASS Local rejects missing state field
+PASS malformed final release is visible but cannot continue
+PASS continuation after marker removal still recognized
+PASS changed stage is not eligible
+PASS ordinary precommit identity unchanged
+PASS reject public_resume_identity_mismatch
+PASS completed transaction is not eligible again
+PASS reject public_resume_identity_mismatch
+PASS explicit Local continuation returns confirmed completion
+PASS only one exact v3 commit, no upload activation rollback
+PASS v2 retains its original transport
+PASS reject public_resume_identity_mismatch
+PASS no implicit continuation without explicit identity
+PASS reject public_resume_identity_mismatch
+PASS stale client identity sends no commit
+PASS reject public_postcommit_resume_unverified
+PASS unready schema sends no commit
+PASS reject fixture_transport_failed
+PASS lost commit response never triggers activation or rollback
+PASS reject public_post_commit_schema_mismatch
+PASS pending health is not success even if status changed
+PASS reject public_post_commit_schema_mismatch
+PASS reject public_lifecycle_in_progress
+PASS rollback refused before request
+PASS reject public_lifecycle_in_progress
+PASS repair refused before request
+PASS LOCAL_POSTCOMMIT_TRANSPORT_DOUBLES_ONLY
