@@ -1,0 +1,128 @@
+name: Public HTTP database write drain and independent Clean source preflight QA ONLY
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-public-http-write-drain-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  http-drain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SOKNA_DB_BACKUP_QA: 'YES'
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: UI-NATIVE-EXACT-PUBLIC-INTAKE-QA
+          run-id: 47092306798
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact
+      - name: Materialize exact original migration catalog and storage guard
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          candidate=root/'exact/bridge-QA-NOT-INSTALL.zip'
+          assert hashlib.sha256(candidate.read_bytes()).hexdigest()=='686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b'
+          with zipfile.ZipFile(candidate) as z:
+              members=[n for n in z.namelist() if n.startswith('payload/database/migrations/') and n.endswith('.sql')]
+              assert len(members)==13
+              members.extend('payload/'+n for n in ['src/Core/Migrations.php','src/Core/ResumablePublicSchema.php','src/Maintenance/MaintenanceException.php','src/Maintenance/PublicMaintenanceStorage.php'])
+              for n in members:
+                  dest=root/'public-fixture'/n.removeprefix('payload/')
+                  dest.parent.mkdir(parents=True,exist_ok=True)
+                  dest.write_bytes(z.read(n))
+          PY
+      - name: Test two independent HTTP workers and actual MariaDB backup under contention
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql
+          C=release-ops/qa-local-public-field-ux-20261202/db-backup-qa
+          echo "cda91365400a7643b419d63ee8dd57f3d24207b1e16cea0d5d357a9905054bed  $C/PublicDatabaseWriteGate.php" | sha256sum -c -
+          php8.3 -l "$C/test_http_drain.php"
+          python3 "$C/test_http_drain.py" | tee "$RUNNER_TEMP/drain.log"
+          grep -q '^PASS HTTP_DB_DRAIN_QA_ONLY$' "$RUNNER_TEMP/drain.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-HTTP-DB-DRAIN-QA-PROOF-ONLY
+          path: |
+            ${{ runner.temp }}/drain.log
+            ${{ runner.temp }}/drain-proof/
+          if-no-files-found: warn
+  clean-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: UI-NATIVE-EXACT-PUBLIC-INTAKE-QA
+          run-id: 47092306798
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-FULL-R3-EXACT-PAIRED-QA-NOT-INSTALL
+          run-id: 46989299688
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original
+      - name: Independent clean source parity, no delivery ZIP
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,pathlib,hashlib,json,zipfile,ast
+          r=pathlib.Path(os.environ['RUNNER_TEMP'])
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          clean_sha='a7a1c94b40f4a565a0c6298686f84b2bd998a9dae8d15b7376effc9863fbb748'
+          candidates=[p for p in (r/'original').rglob('*.zip') if h(p.read_bytes())==clean_sha]
+          assert len(candidates)==1,'exact clean scaffold missing'
+          new=r/'exact/successor-QA-NOT-INSTALL.zip'
+          assert h(new.read_bytes())=='47bd21f45b96baabf137e7e2c86c8d6d706c24b52eef28c7f20b33a0036650bd'
+          source=pathlib.Path('release-ops/qa-local-public-field-ux-20261202/build_full_r3.py').read_text()
+          # Reuse the reviewed existing factory builder helpers, without running its historical CLI.
+          ns={};exec(source.split('local_zip,public_zip,delta_dir,out=map(P,sys.argv[1:]);',1)[0],ns)
+          old=ns['readzip'](candidates[0].read_bytes())
+          update=ns['readzip'](new.read_bytes()); manifest=json.loads(update['manifest.json'])
+          target={n.removeprefix('payload/'):b for n,b in update.items() if n.startswith('payload/')}
+          assert len(target)==len(manifest['files']) and ns['TREE'](target)==manifest['target_managed_tree_sha256']
+          assert all(h(target[x['path']])==x['sha256'] and len(target[x['path']])==x['size'] for x in manifest['files'])
+          assert all(not ns['stable'](n) and not ns['excluded'](n) for n in target)
+          retained={n:b for n,b in old.items() if ns['stable'](n) or ns['excluded'](n)}
+          assert all(n not in retained for n in target)
+          staged=ns['public_clean'](retained|target)
+          assert ns['managed'](staged)==target
+          assert all(staged[n]==b for n,b in old.items() if ns['stable'](n))
+          assert all(n not in staged for n in ['config.php','install.lock'])
+          assert not any(n.startswith('storage/') for n in staged)
+          identity=json.loads(staged['tools/clean-install-identity-v1.json'])
+          assert identity['managed_tree_sha256']==manifest['target_managed_tree_sha256']
+          assert len([n for n in target if n.startswith('database/migrations/') and n.endswith('.sql')])==13
+          out={'scope':'PREINTEGRATION_CLEAN_SOURCE_PREFLIGHT_NOT_INSTALL','production_authorized':False,'empty_install_tested':False,'source_scaffold_sha256':clean_sha,'successor_update_sha256':h(new.read_bytes()),'version':manifest['version'],'managed_tree_sha256':identity['managed_tree_sha256'],'managed_files':len(target),'protected_files':len(identity['protected_files']),'migration_count':13}
+          (r/'clean-preflight.json').write_text(json.dumps(out,indent=2)+'\n')
+          print('PASS independent Clean source parity, protected files and 13 migrations',out)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-CLEAN-SOURCE-PREFLIGHT-PROOF-ONLY
+          path: ${{ runner.temp }}/clean-preflight.json
+          if-no-files-found: error
