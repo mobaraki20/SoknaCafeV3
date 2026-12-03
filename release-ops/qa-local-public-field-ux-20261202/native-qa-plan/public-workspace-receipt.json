@@ -1,0 +1,19 @@
+{
+  "clean_file": "PUBLIC-35JV-CLEAN-QA-NOT-INSTALL.zip",
+  "clean_sha256": "8c924c9a05126068c695cfff9dd4ea33e999cefc998a8b263b204073f8a4b4d9",
+  "component": "public",
+  "factory_workflow_executed": false,
+  "managed_files": 261,
+  "migration_count": 13,
+  "native_acceptance": "NOT_INFERRED",
+  "production_authorized": false,
+  "shared_manifest_sha256": "c6d694ab3510ff7a843b64471ed08698cc793116db566543dbaab298a11028ef",
+  "source_bytes_preserved_except_metadata": true,
+  "source_catalog_sha256": "d42161d0e2267c95680720e94aa5d0bfc349d000ab479b1668fcef254b81cc98",
+  "source_files": 267,
+  "status": "PASS_WORKSPACE_EXACT_PAIR_ONLY",
+  "target_tree_sha256": "601cf4a71b015955bcd97208cf4dea6fc8eb6320708c576137d9395d97629a07",
+  "update_file": "PUBLIC-35JV-UPDATE-QA-NOT-INSTALL.zip",
+  "update_sha256": "ec09f988aedf44de03b190d539e7d7322ffda7c7fbcd2c1da654f4442d5597ab",
+  "version": "3.0.0-g3.6-workspace.35jv-cumulative-qa-20261204"
+}

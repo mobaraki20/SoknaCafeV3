@@ -87,9 +87,25 @@
     {
       "case": "historical_successor_drift",
       "result": "PASS_REJECTED"
+    },
+    {
+      "case": "public_receipt_drift",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "wrong_public_sha",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "wrong_public_tree",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "missing_public_candidate",
+      "result": "PASS_REJECTED"
     }
   ],
-  "checks": 22,
+  "checks": 26,
   "status": "PASS_PLAN_DATA_TESTS_ONLY",
   "valid_plan": {
     "factory_workflow_executed": false,
@@ -97,7 +113,7 @@
     "local_case_count": 6,
     "native_tests_executed": false,
     "production_authorized": false,
-    "public_candidate": "NOT_BUILT",
+    "public_candidate": "QA_CANDIDATE_PINNED_NOT_NATIVE_QUALIFIED",
     "public_route_count": 2,
     "status": "PASS_PLAN_DATA_CONSISTENCY_ONLY"
   }

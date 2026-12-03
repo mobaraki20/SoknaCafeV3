@@ -1,13 +1,25 @@
-name: 231hf exact QA replay - existing repository, receipt only
+name: Local exact QA replay - existing repository, receipt only
 on:
   push:
     branches: [qa/local-public-field-ux-20261202]
-    paths: ['.github/workflows/sokna-231hf-exact-private-replay-qa.yml']
+    paths:
+      - '.github/workflows/sokna-231hf-exact-private-replay-qa.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-receipt.json'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-replay.json'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Select the existing QA profile; never deployment'
+        type: choice
+        options: [windows-clean, static-audit, all]
+        default: windows-clean
+        required: true
 permissions:
   contents: read
   actions: read
 jobs:
   static-audit:
+    if: ${{ inputs.profile == 'static-audit' || inputs.profile == 'all' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -17,6 +29,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13.5'
+      - name: Validate registered candidate input
+        id: params
+        shell: bash
+        run: python release-ops/qa-local-public-field-ux-20261202/native-qa-plan/qa_candidate.py local release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-native-qa-plan.json release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-receipt.json --replay-source release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-replay.json --github-output "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           ref: 72736365c9cd857bb8e6d0a40b89ec5433bf30a0
@@ -24,24 +40,31 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
-          run-id: 47094243083
+          name: ${{ steps.params.outputs.parent_artifact }}
+          run-id: ${{ steps.params.outputs.parent_run_id }}
           github-token: ${{ github.token }}
           path: parent
       - name: Replay exact bytes only inside runner; audit both with existing factory tool
         shell: bash
+        env:
+          PARENT_FILE: ${{ steps.params.outputs.parent_file }}
+          CLEAN_FILE: ${{ steps.params.outputs.clean_file }}
+          UPDATE_FILE: ${{ steps.params.outputs.update_file }}
+          CLEAN_SHA: ${{ steps.params.outputs.clean_sha256 }}
+          UPDATE_SHA: ${{ steps.params.outputs.update_sha256 }}
         run: |
           set -euo pipefail
-          python release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/replay_exact.py parent/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip exact
+          python release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/replay_exact.py "parent/$PARENT_FILE" exact
           mkdir receipts
-          python factory-tools/release-ops/audit.py exact/LOCAL-231HF-HB-GF-UPDATE-QA-NOT-INSTALL.zip --kind local-update --expected-sha256 64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d --paired-package exact/LOCAL-231HF-CLEAN-WEB-QA-NOT-INSTALL.zip --version-registry factory-tools/release-ops/version-registry.json --report receipts/update.json
-          python factory-tools/release-ops/audit.py exact/LOCAL-231HF-CLEAN-WEB-QA-NOT-INSTALL.zip --kind local-clean --expected-sha256 386b5d05e94c7515e04bea47c80a65463ed475507179bbd7d3b3697367384b86 --paired-package exact/LOCAL-231HF-HB-GF-UPDATE-QA-NOT-INSTALL.zip --version-registry factory-tools/release-ops/version-registry.json --report receipts/clean.json
+          python factory-tools/release-ops/audit.py "exact/$UPDATE_FILE" --kind local-update --expected-sha256 "$UPDATE_SHA" --paired-package "exact/$CLEAN_FILE" --version-registry factory-tools/release-ops/version-registry.json --report receipts/update.json
+          python factory-tools/release-ops/audit.py "exact/$CLEAN_FILE" --kind local-clean --expected-sha256 "$CLEAN_SHA" --paired-package "exact/$UPDATE_FILE" --version-registry factory-tools/release-ops/version-registry.json --report receipts/clean.json
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-231HF-EXACT-STATIC-AUDIT-RECEIPTS-ONLY
+          name: SOKNA-LOCAL-EXACT-STATIC-AUDIT-RECEIPTS-ONLY
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
+    if: ${{ inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -53,6 +76,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13.5'
+      - name: Validate registered candidate input
+        id: params
+        shell: pwsh
+        run: python release-ops/qa-local-public-field-ux-20261202/native-qa-plan/qa_candidate.py local release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-native-qa-plan.json release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-receipt.json --replay-source release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-replay.json --github-output "$env:GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           ref: c0316cf3485467241315c2638dcff47fec3f129d
@@ -60,15 +87,17 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
-          run-id: 47094243083
+          name: ${{ steps.params.outputs.parent_artifact }}
+          run-id: ${{ steps.params.outputs.parent_run_id }}
           github-token: ${{ github.token }}
           path: parent
       - name: Replay exact pair from pinned Git blobs; reject any byte drift
         shell: pwsh
+        env:
+          PARENT_FILE: ${{ steps.params.outputs.parent_file }}
         run: |
           $ErrorActionPreference='Stop'
-          python release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/replay_exact.py parent/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip "$env:RUNNER_TEMP/frozen"
+          python release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/replay_exact.py (Join-Path 'parent' $env:PARENT_FILE) "$env:RUNNER_TEMP/frozen"
           if($LASTEXITCODE-ne0){throw 'EXACT_REPLAY_FAILED'}
       - uses: actions/download-artifact@v4
         with:
@@ -89,23 +118,34 @@ jobs:
           if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
       - name: Existing exact clean Windows harness; no private logs or package artifacts
         shell: pwsh
+        env:
+          CLEAN_FILE: ${{ steps.params.outputs.clean_file }}
+          CLEAN_SHA: ${{ steps.params.outputs.clean_sha256 }}
+          TARGET_VERSION: ${{ steps.params.outputs.version }}
+          MIGRATION_COUNT: ${{ steps.params.outputs.migration_count }}
         run: |
           $ErrorActionPreference='Stop'
-          $p="$env:RUNNER_TEMP/frozen/LOCAL-231HF-CLEAN-WEB-QA-NOT-INSTALL.zip"
-          $h='386b5d05e94c7515e04bea47c80a65463ed475507179bbd7d3b3697367384b86'
+          $p=Join-Path "$env:RUNNER_TEMP/frozen" $env:CLEAN_FILE
+          $h=$env:CLEAN_SHA
+          $count=[int]$env:MIGRATION_COUNT
           if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne$h){throw 'FROZEN_SHA_DRIFT'}
           $original=Get-Content 'clean-harness/qa/factory/checkpoint78-standard-clean-web.ps1' -Raw
-          $test=$original.Replace('cp76/out/LOCAL-231GG-CLEAN-WEB-QA-DO-NOT-INSTALL.zip','frozen/LOCAL-231HF-CLEAN-WEB-QA-NOT-INSTALL.zip').Replace('2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6',$h).Replace('3.0.0-g6.2-workspace.231gg-checkpoint76-qa','3.0.0-g6.2-workspace.231hf-cumulative-qa-20261204').Replace('migrations_applied -eq 93','migrations_applied -eq 94').Replace('migration_files -eq 93','migration_files -eq 94').Replace("[string]$"+'ledger'+" -eq '93'","[string]$"+'ledger'+" -eq '94'").Replace('db_migrations=93','db_migrations=94')
-          if($test-ceq$original -or $test.Contains('231gg-checkpoint76-qa') -or $test.Contains('db_migrations=93') -or $test.Contains('migration_files -eq 93')){throw 'HARNESS_ANCHOR_DRIFT'}
-          $script="$env:RUNNER_TEMP/231hf-clean.ps1"
+          $anchors=@('cp76/out/LOCAL-231GG-CLEAN-WEB-QA-DO-NOT-INSTALL.zip','2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6','3.0.0-g6.2-workspace.231gg-checkpoint76-qa','migrations_applied -eq 93','migration_files -eq 93',("[string]$"+'ledger'+" -eq '93'"),'db_migrations=93')
+          $replacements=@(('frozen/'+$env:CLEAN_FILE),$h,$env:TARGET_VERSION,('migrations_applied -eq '+$count),('migration_files -eq '+$count),("[string]$"+'ledger'+" -eq '"+$count+"'"),('db_migrations='+$count))
+          $test=$original
+          for($i=0;$i-lt$anchors.Count;$i++){
+            if(!$test.Contains($anchors[$i])){throw 'HARNESS_ANCHOR_DRIFT'}
+            $test=$test.Replace($anchors[$i],$replacements[$i])
+          }
+          $script="$env:RUNNER_TEMP/local-exact-clean.ps1"
           Set-Content $script $test -Encoding utf8NoBOM
           try { & $script *> "$env:RUNNER_TEMP/clean-private.log"; if($LASTEXITCODE-ne0){throw 'NONZERO'} } catch { throw 'WINDOWS_CLEAN_QA_FAILED' }
           $r=Get-Content "$env:RUNNER_TEMP/checkpoint78-standard-clean-web-receipt.json" -Raw|ConvertFrom-Json
-          if($r.status-ne'PASS' -or $r.package_sha256-cne$h -or !$r.actual_windows -or !$r.actual_http_setup -or $r.db_migrations-ne94 -or !$r.duplicate_rejected -or !$r.exact_candidate_runtime -or $r.distribution_authorized){throw 'CLEAN_RECEIPT_INVALID'}
+          if($r.status-ne'PASS' -or $r.package_sha256-cne$h -or !$r.actual_windows -or !$r.actual_http_setup -or $r.db_migrations-ne$count -or !$r.duplicate_rejected -or !$r.exact_candidate_runtime -or $r.distribution_authorized){throw 'CLEAN_RECEIPT_INVALID'}
           if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne$h){throw 'PAYLOAD_MUTATED'}
-          Write-Host 'PASS exact 231hf clean Windows HTTP and MariaDB; receipt only'
+          Write-Host 'PASS exact registered Local clean Windows HTTP and MariaDB; receipt only'
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-231HF-EXACT-WINDOWS-CLEAN-RECEIPT-ONLY
+          name: SOKNA-LOCAL-EXACT-WINDOWS-CLEAN-RECEIPT-ONLY
           path: ${{ runner.temp }}/checkpoint78-standard-clean-web-receipt.json
           if-no-files-found: error

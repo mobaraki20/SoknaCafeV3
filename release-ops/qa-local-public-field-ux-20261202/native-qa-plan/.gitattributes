@@ -1,0 +1,3 @@
+# Preserve the registered bytes of QA input and receipt JSON across platforms.
+*.json -text
+*.py text eol=lf

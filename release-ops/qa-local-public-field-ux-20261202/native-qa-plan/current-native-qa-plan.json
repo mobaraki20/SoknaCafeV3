@@ -74,7 +74,13 @@
   },
   "production_authorized": false,
   "public": {
-    "candidate": null,
+    "candidate": {
+      "clean_sha256": "8c924c9a05126068c695cfff9dd4ea33e999cefc998a8b263b204073f8a4b4d9",
+      "source_receipt_sha256": "72ddcbc83c6edffa7e645fabb91f7af76981e43d7659b27daa292415270b191d",
+      "target_tree_sha256": "601cf4a71b015955bcd97208cf4dea6fc8eb6320708c576137d9395d97629a07",
+      "update_sha256": "ec09f988aedf44de03b190d539e7d7322ffda7c7fbcd2c1da654f4442d5597ab",
+      "version": "3.0.0-g3.6-workspace.35jv-cumulative-qa-20261204"
+    },
     "foundation_origin": "35jo",
     "foundation_profile": "public-foundation",
     "historical_bridge_sha256": "686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b",

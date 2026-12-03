@@ -1,0 +1,15 @@
+{
+  "status": "PASS_INPUT_READER_ONLY",
+  "checks": 8,
+  "cases": [
+    "local_valid",
+    "public_valid",
+    "reject_file",
+    "reject_artifact",
+    "reject_run_id",
+    "reject_sha256",
+    "reject_local_sha",
+    "reject_public_sha"
+  ],
+  "production_authorized": false
+}
