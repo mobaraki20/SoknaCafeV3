@@ -1,0 +1,39 @@
+{
+  "schema": "sokna-recovered-historical-byte-proof-v1",
+  "date": "2026-12-03",
+  "original_run_id": 44025587468,
+  "source": "owner archive; independently re-read exact bytes in isolated workspace",
+  "original_actions_artifact_available": false,
+  "full_archive_sha_and_manifest_verified": true,
+  "steps": [
+    {
+      "file": "SOKNA-R265-PUBLIC-35IF-EMERGENCY-BRIDGE-CODE-ONLY-QA.zip",
+      "sha256": "692aa40939d788aea56efa4e3b62c46a568da0ce5c508cc87844aa63366b8892",
+      "version": "3.0.0-g3.6-workspace.35if-r265-emergency-schema-bridge",
+      "managed_tree_sha256": "cc6cd692f23db6c80e1ea3f2e6337b36b6c87054d492f439783c3f6945594ebb",
+      "baseline_version": "3.0.0-g3.6-workspace.35ic-r249-cumulative-forward-gate",
+      "baseline_tree_sha256": "1a5d041fd63ec5425ed9f01f0eff63c86c90c5c76f26530b773784c74884c928",
+      "managed_files": 228,
+      "migrations": 8,
+      "protected_recovery_unchanged": true,
+      "qa_only": true
+    },
+    {
+      "file": "SOKNA-R266-PUBLIC-35IG-SCHEMA-MOVE-CUMULATIVE-QA.zip",
+      "sha256": "b6d4d2236ab3da126a4070d75802a9cac6719c139a188808d1712b8c1827bd35",
+      "version": "3.0.0-g3.6-workspace.35ig-r266-public-move-schema-recovery",
+      "managed_tree_sha256": "60323f0dc0b28e4795ee4ca6789c9898e5be9113230683b210216f424b8e4274",
+      "baseline_version": "3.0.0-g3.6-workspace.35if-r265-emergency-schema-bridge",
+      "baseline_tree_sha256": "cc6cd692f23db6c80e1ea3f2e6337b36b6c87054d492f439783c3f6945594ebb",
+      "managed_files": 244,
+      "migrations": 11,
+      "protected_recovery_unchanged": true,
+      "qa_only": true
+    }
+  ],
+  "offline_manifest_sha256": "1be6864f3159178f8307e6fb752bae1488d097f039fadce2fd8be35567d03918",
+  "factory_used": false,
+  "release_authorized": false,
+  "field_acceptance": "NOT_RUN",
+  "scope": "recorded independent read-only archive re-verification; not current product release gate"
+}

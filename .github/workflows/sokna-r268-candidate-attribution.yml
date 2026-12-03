@@ -1,27 +1,56 @@
-name: SOKNA R265 R266 Candidate Origin Receipt - External vs Unified Factory
+name: R268 historical attribution - receipt contract / explicit byte replay
 
 on:
   push:
-    branches: [main]
+    branches: [main, qa/local-public-field-ux-20261202]
     paths:
       - 'release-ops/external-public-r268-provenance.json'
+      - 'release-ops/external-public-r268-recovered-byte-proof-20261203.json'
+      - 'release-ops/verify_r268_archival_receipt.py'
       - 'release-ops/trace_external_public_candidate.py'
       - 'release-ops/tests/test_external_public_trace.py'
       - '.github/workflows/sokna-r268-candidate-attribution.yml'
   pull_request:
     paths:
       - 'release-ops/external-public-r268-provenance.json'
+      - 'release-ops/external-public-r268-recovered-byte-proof-20261203.json'
+      - 'release-ops/verify_r268_archival_receipt.py'
       - 'release-ops/trace_external_public_candidate.py'
-      - 'release-ops/PUBLIC_R265_R266_FACTORY_ATTRIBUTION_FA.md'
+      - 'release-ops/tests/test_external_public_trace.py'
       - '.github/workflows/sokna-r268-candidate-attribution.yml'
   workflow_dispatch:
+    inputs:
+      archive_run_id:
+        description: 'Existing same-repository artifact transport run (original QA ZIP hashes remain pinned)'
+        required: true
+        default: '44025587468'
+      archive_name:
+        description: 'Artifact containing original R265/R266 ZIPs and offline manifest'
+        required: true
+        default: 'R267-EMERGENCY-SCHEMA-QA-NO-HOST-DEPLOY'
 
 permissions:
   contents: read
   actions: read
 
 jobs:
+  verify-recorded-contract:
+    name: Historical R268 receipt consistency (not ZIP replay or release gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          python3 release-ops/verify_r268_archival_receipt.py
+          python3 -m unittest discover -s release-ops/tests -p test_external_public_trace.py -v
+      - name: Record precise scope
+        run: |
+          echo 'Historical receipt contract only; actual archive replay requires explicit dispatch and exact hashes. No release authorization.' >> "$GITHUB_STEP_SUMMARY"
   verify-exact-origin:
+    if: github.event_name == 'workflow_dispatch'
     name: Verify actual R265/R266 QA ZIP bytes and record Factory NOT_USED
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -30,8 +59,8 @@ jobs:
       - name: Download EXACT external producer's two historical QA ZIPs (never deploy)
         uses: actions/download-artifact@v4
         with:
-          name: R267-EMERGENCY-SCHEMA-QA-NO-HOST-DEPLOY
-          run-id: 44025587468
+          name: ${{ inputs.archive_name }}
+          run-id: ${{ inputs.archive_run_id }}
           github-token: ${{ github.token }}
           path: external-output
       - name: Verify component manifests, both SHA, SQL 8-to-11 continuity and producer identity
