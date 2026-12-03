@@ -1,0 +1,44 @@
+name: 231he immutable two-origin shared factory intake QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-231he-factory-intake.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  intake:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
+          run-id: 47094243083
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Pin original archive for shared read-only gate
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,pathlib,shutil
+          p=pathlib.Path('candidate');r=json.loads((p/'receipt.json').read_text());l=r['local'];f=p/l['filename'];h=hashlib.sha256(f.read_bytes()).hexdigest()
+          assert r['production_authorized'] is False and h==l['sha256']=='97afd01e545c12ca072f2ffe6aae6ab9924c40cf3716070694e67f3f8e2fdc2c'
+          assert len(l['baselines'])==2 and r['functional_bytes_unchanged_from_231hd'] is True
+          d=pathlib.Path('out');d.mkdir();shutil.copyfile(f,d/f.name)
+          c=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='SOKNA-231HE-IMMUTABLE-FACTORY-INTAKE-QA'),component='local',source_authority=dict(approved_checkpoint='231he-exact-HB-GF-QA-only',source_sha256=r['source_delta_sha256']),packages=[dict(file=f.name,sha256=h,component='local',kind='local-update',version=l['target']['version'])],production_authorized=False)
+          (d/'candidate-contract.json').write_text(json.dumps(c))
+          print('PASS immutable two-origin candidate bytes')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HE-IMMUTABLE-FACTORY-INTAKE-QA
+          path: out/
+          if-no-files-found: error
+  gate:
+    needs: intake
+    uses: mobaraki20/SoknaCafeV3/.github/workflows/sokna-release-candidate-gate.yml@af596fc3c20064f036c24bdc5ba7617962d3e23e
+    with:
+      contract_path: artifact:candidate-contract.json
+      producer_run_id: ${{ github.run_id }}
+      producer_artifact: SOKNA-231HE-IMMUTABLE-FACTORY-INTAKE-QA
