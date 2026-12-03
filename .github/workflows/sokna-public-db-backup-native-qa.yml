@@ -1,0 +1,72 @@
+name: Public consistent encrypted database backup native QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths:
+      - '.github/workflows/sokna-public-db-backup-native-qa.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/db-backup-qa/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SOKNA_DB_BACKUP_QA: 'YES'
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: UI-NATIVE-EXACT-PUBLIC-INTAKE-QA
+          run-id: 47092306798
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact
+      - name: Materialize unchanged 13 migration catalog and existing storage guard
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, os, pathlib, zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          candidate=root/'exact/bridge-QA-NOT-INSTALL.zip'
+          assert hashlib.sha256(candidate.read_bytes()).hexdigest()=='686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b'
+          with zipfile.ZipFile(candidate) as z:
+              members=[n for n in z.namelist() if n.startswith('payload/database/migrations/') and n.endswith('.sql')]
+              assert len(members)==13
+              members.extend('payload/'+n for n in ['src/Core/Migrations.php','src/Core/ResumablePublicSchema.php','src/Maintenance/MaintenanceException.php','src/Maintenance/PublicMaintenanceStorage.php'])
+              for n in members:
+                  dest=root/'public-fixture'/n.removeprefix('payload/')
+                  dest.parent.mkdir(parents=True,exist_ok=True)
+                  dest.write_bytes(z.read(n))
+          PY
+      - name: Real isolated MariaDB full encrypted backup and independent empty-schema restore
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql
+          mkdir -p "$RUNNER_TEMP/proof"
+          C=release-ops/qa-local-public-field-ux-20261202/db-backup-qa/
+          /usr/bin/php8.3 -l "${C}PublicBackupEnvelope.php"
+          /usr/bin/php8.3 -l "${C}PublicDatabaseRecovery.php"
+          /usr/bin/php8.3 -l "${C}test_native.php"
+          /usr/bin/php8.3 "${C}test_native.php" | tee "$RUNNER_TEMP/proof/native.log"
+          grep -q '^PASS EXACT_PUBLIC_DB_BACKUP_NATIVE_QA_ONLY$' "$RUNNER_TEMP/proof/native.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-PUBLIC-DB-BACKUP-NATIVE-QA-PROOF
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 30
