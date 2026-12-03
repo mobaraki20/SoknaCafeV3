@@ -1,0 +1,25 @@
+name: SOKNA native test environment health
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-qa-native-environment.yml']
+permissions:
+  contents: read
+jobs:
+  environment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: disposable-environment-test
+          MARIADB_DATABASE: qa_environment
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - name: Confirm native PHP archive and database connectivity
+        run: |
+          php -r '$p=new PDO("mysql:host=127.0.0.1;port=3306;dbname=qa_environment","root","disposable-environment-test",[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]); if ((int)$p->query("SELECT 1")->fetchColumn()!==1) exit(1); echo "MariaDB connectivity PASS\n"; $z=new ZipArchive(); $f=tempnam(sys_get_temp_dir(),"qa"); if($z->open($f,ZipArchive::OVERWRITE)!==true)exit(2); $z->addFromString("health.txt","ok"); $z->close(); if($z->open($f)!==true||$z->getFromName("health.txt")!=="ok")exit(3); $z->close(); unlink($f); echo "Native ZIP round trip PASS\n";'
