@@ -1,31 +1,58 @@
-name: 231he exact HB GF native Maintenance panel qualification - QA only
+name: Local exact quarantined native bridge QA - registered inputs
 on:
   push:
     branches: [qa/local-public-field-ux-20261202]
-    paths: [.github/workflows/sokna-231he-native-panel.yml]
+    paths:
+      - '.github/workflows/sokna-231he-native-panel.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-origins.json'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-receipt.json'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-replay.json'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_local_native_bridge.py'
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
+  inputs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.params.outputs.matrix }}
+      update_file: ${{ steps.params.outputs.update_file }}
+      update_sha256: ${{ steps.params.outputs.update_sha256 }}
+      parent_run_id: ${{ steps.params.outputs.parent_run_id }}
+      parent_artifact: ${{ steps.params.outputs.parent_artifact }}
+      parent_file: ${{ steps.params.outputs.parent_file }}
+      migration_count: ${{ steps.params.outputs.migration_count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Read registered matrix for necessary native jobs only
+        id: params
+        run: python release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_local_native_bridge.py --github-output "$GITHUB_OUTPUT"
   native:
+    needs: inputs
     runs-on: windows-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       max-parallel: 6
-      matrix:
-        include:
-          - {origin: HB, fault: none, ledger: '94', run: '46954809172', artifact: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL, file: LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip}
-          - {origin: HB, fault: APACHE_STOPPED, ledger: '94', run: '46954809172', artifact: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL, file: LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip}
-          - {origin: HB, fault: POINTER_SWITCHED, ledger: '94', run: '46954809172', artifact: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL, file: LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip}
-          - {origin: GF, fault: none, ledger: '93', run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
-          - {origin: GF, fault: APACHE_STOPPED, ledger: '93', run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
-          - {origin: GF, fault: DATABASE_FORWARD_INTENT, ledger: '93', run: '45718662312', artifact: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY, file: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip}
+      matrix: ${{ fromJSON(needs.inputs.outputs.matrix) }}
     env:
       SOKNA_R186_CI_ONLY: 'YES'
       SOKNA_BASE_LEDGER: ${{ matrix.ledger }}
       SOKNA_ORIGIN: ${{ matrix.origin }}
       SOKNA_FAULT: ${{ matrix.fault }}
+      SOKNA_QA_PACKAGE_SHA: ${{ needs.inputs.outputs.update_sha256 }}
+      SOKNA_QA_PACKAGE_FILE: ${{ needs.inputs.outputs.update_file }}
+      SOKNA_QA_PARENT_FILE: ${{ needs.inputs.outputs.parent_file }}
+      SOKNA_ORIGIN_ARCHIVE_FILE: ${{ matrix.file }}
+      SOKNA_ORIGIN_ARCHIVE_SHA: ${{ matrix.sha256 }}
+      SOKNA_TARGET_LEDGER: ${{ needs.inputs.outputs.migration_count }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,26 +70,61 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
           path: scoped-fix
           persist-credentials: false
       - uses: actions/setup-python@v5
-        with: {python-version: '3.13.5'}
+        with:
+          python-version: '3.13.5'
       - uses: actions/setup-dotnet@v4
-        with: {dotnet-version: '8.0.x'}
+        with:
+          dotnet-version: '8.0.x'
       - uses: actions/download-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          run-id: ${{ matrix.run }}
+          run-id: ${{ matrix.run_id }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.inputs.outputs.parent_artifact }}
+          run-id: ${{ needs.inputs.outputs.parent_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-pair
       - uses: actions/download-artifact@v4
         with:
           name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
           run-id: 45707538026
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/helper
-      - name: Recover expired exact Apache dependency from its original vendor
+      - name: Replay the unchanged quarantined package; verify exact source dependencies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:GITHUB_ACTIONS-ne'true' -or $env:RUNNER_OS-ne'Windows'){throw 'DISPOSABLE_ONLY'}
+          $p=Get-ChildItem "$env:RUNNER_TEMP/exact-pair" -Recurse -File -Filter $env:SOKNA_QA_PARENT_FILE|Select-Object -First 1
+          if(!$p){throw 'EXACT_PARENT_MISSING'}
+          $b='scoped-fix/release-ops/qa-local-public-field-ux-20261202'
+          python "$b/local-231hf-ci-replay/replay_exact.py" $p.FullName "$env:RUNNER_TEMP/frozen"
+          if($LASTEXITCODE-ne0){throw 'EXACT_REPLAY_FAILED'}
+          $target=Join-Path "$env:RUNNER_TEMP/frozen" $env:SOKNA_QA_PACKAGE_FILE
+          if((Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()-cne$env:SOKNA_QA_PACKAGE_SHA){throw 'EXACT_CANDIDATE_SHA_MISMATCH'}
+          @'
+          import hashlib,pathlib,shutil,json,os
+          P=pathlib.Path
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          x=P('native-src/windows/maintenance/src');y=P('maint0327/windows/maintenance/src')
+          def inventory(root):return {f.relative_to(root).as_posix():H(f.read_bytes()) for f in root.rglob('*') if f.is_file()}
+          before=inventory(x);after=inventory(y)
+          assert len(before)==len(after)==89 and before.keys()==after.keys()
+          changed={k for k in before if before[k]!=after[k]}
+          assert changed=={'Sokna.Maintenance.Core/MaintenanceIdentityVersionProof.cs','Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj','Sokna.Maintenance.Supervisor/Sokna.Maintenance.Supervisor.csproj','Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj'}
+          for k in changed:shutil.copyfile(y/k,x/k)
+          assert inventory(x)==after
+          (P(os.environ['RUNNER_TEMP'])/'maintenance-source-receipt.json').write_text(json.dumps({'source_ref':'d4bf92845de03dbf781510deb34d313fe7b09724','exact_source_bytes':True,'actual_host':False,'distribution_authorized':False,'source_files':89,'published_exe_binary_tested':False}))
+          '@ | Set-Content "$env:RUNNER_TEMP/prepare-maint.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/prepare-maint.py"
+          if($LASTEXITCODE-ne0){throw 'MAINTENANCE_FIXTURE_FAILED'}
+      - name: Retrieve pinned Apache dependency
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -74,122 +136,50 @@ jobs:
           & curl.exe --location --fail --silent --show-error --max-time 90 --output $zip ('https://www.apachelounge.com/download/VS18/binaries/'+$name)
           if($LASTEXITCODE-ne0 -or !(Test-Path $zip)){throw 'EXACT_VENDOR_DOWNLOAD_FAILED'}
           if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne$hash){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
-          Write-Host "PASS exact previously verified Apache dependency $hash"
-      - uses: actions/download-artifact@v4
-        with:
-          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
-          run-id: 47094243083
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/exact-pair
-      - name: Use immutable native-tested producer archive, never rebuild
+      - name: Native admission refusal and existing QA-only component bridge
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          if($env:GITHUB_ACTIONS-ne'true' -or $env:RUNNER_OS-ne'Windows'){throw 'DISPOSABLE_ONLY'}
-          $target=Get-ChildItem "$env:RUNNER_TEMP/exact-pair" -Recurse -File -Filter 'LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip'|Select-Object -First 1
-          $receipt=Get-ChildItem "$env:RUNNER_TEMP/exact-pair" -Recurse -File -Filter 'receipt.json'|Select-Object -First 1
-          if(!$target -or !$receipt){throw 'EXACT_ARTIFACT_MISSING'}
-          if((Get-FileHash $target.FullName -Algorithm SHA256).Hash.ToLowerInvariant()-cne'97afd01e545c12ca072f2ffe6aae6ab9924c40cf3716070694e67f3f8e2fdc2c'){throw 'EXACT_CANDIDATE_SHA_MISMATCH'}
-          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/delivery"|Out-Null
-          Copy-Item $target.FullName "$env:RUNNER_TEMP/delivery/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip"
-          Copy-Item $receipt.FullName "$env:RUNNER_TEMP/delivery/a2359-native-receipt.json"
-          @'
-          import hashlib,pathlib,shutil,json
-          P=pathlib.Path
-          H=lambda b:hashlib.sha256(b).hexdigest()
-          x=P('native-src/windows/maintenance/src');y=P('maint0327/windows/maintenance/src')
-          def inventory(root):return {f.relative_to(root).as_posix():H(f.read_bytes()) for f in root.rglob('*') if f.is_file()}
-          before=inventory(x);after=inventory(y)
-          assert len(before)==len(after)==89 and before.keys()==after.keys()
-          changed={k for k in before if before[k]!=after[k]}
-          assert changed=={'Sokna.Maintenance.Core/MaintenanceIdentityVersionProof.cs','Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj','Sokna.Maintenance.Supervisor/Sokna.Maintenance.Supervisor.csproj','Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj'}
-          for k in changed:shutil.copyfile(y/k,x/k)
-          assert inventory(x)==after
-          import os
-          (P(os.environ['RUNNER_TEMP'])/'delivery/a2359-0327-source-scope.json').write_text(json.dumps({'source_ref':'d4bf92845de03dbf781510deb34d313fe7b09724','exact_source_bytes':True,'actual_host':False,'distribution_authorized':False,'source_files':89,'published_exe_binary_tested':False}))
-          '@ | Set-Content "$env:RUNNER_TEMP/prepare-maint.py" -Encoding utf8NoBOM
-          python "$env:RUNNER_TEMP/prepare-maint.py"
-          if($LASTEXITCODE-ne0){throw 'MAINTENANCE_FIXTURE_FAILED'}
-      - name: Exact final controlled archive via standard native panel on exact synthetic origin
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $base=Get-ChildItem "$env:RUNNER_TEMP/baseline" -Recurse -File -Filter '${{ matrix.file }}'|Select-Object -First 1
-          if(!$base){throw 'BASELINE_MISSING'}
+          $base=Get-ChildItem "$env:RUNNER_TEMP/baseline" -Recurse -File -Filter $env:SOKNA_ORIGIN_ARCHIVE_FILE|Select-Object -First 1
+          if(!$base -or (Get-FileHash $base.FullName -Algorithm SHA256).Hash.ToLowerInvariant()-cne$env:SOKNA_ORIGIN_ARCHIVE_SHA){throw 'BASELINE_MISSING_OR_DRIFT'}
           $env:SOKNA_BASELINE_ZIP=$base.FullName
-          $target=Join-Path $env:RUNNER_TEMP 'delivery/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip'
-          $r=Get-Content "$env:RUNNER_TEMP/delivery/a2359-native-receipt.json" -Raw|ConvertFrom-Json
-          if($r.status -ne 'QA_ONLY_NOT_INSTALL' -or $r.production_authorized -ne $false -or (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $r.local.sha256){throw 'CANDIDATE_DRIFT'}
-          $env:SOKNA_CURRENT_QA_ZIP=$target
-          $env:SOKNA_MATRIX_TARGET_ZIP=$target
-          $env:SOKNA_A21_WEB_SHA=[string]$r.local.web_sha256
-          @'
-          from pathlib import Path
-          import os
-          p=Path('qa/factory/prepare_checkpoint84_native.py')
-          s=p.read_text(encoding='utf-8')
-          s=s.replace('LOCAL-231GG-CONTROLLED-HOME-CANARY.zip','LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip').replace('CONTROLLED_HOME_CANARY_FIELD_ACCEPTANCE_PENDING','CONTROLLED_CAFE_OPERATOR_FIELD_ACCEPTANCE_PENDING').replace('CONTROLLED_HOME_CANARY_ONLY_NOT_CAFE_PRODUCTION_APPROVAL','CONTROLLED_CAFE_OPERATOR_ONLY_FIELD_ACCEPTANCE_PENDING').replace('CONTROLLED_HOME_EXACT_OUTER_QA_ONLY','A23_59_CONTROLLED_CANDIDATE_QA_ONLY')
-          s=s.replace('origin=os.environ["SOKNA_ORIGIN"]',"origins['HB']=('25bfd1ba2bb00bdbf0ebbdb3f6c9690ef8d2e368c1f778be779bb5f7c6a854cf','55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0')\norigin=os.environ[\"SOKNA_ORIGIN\"]")
-          s=s.replace("{t for _,t in origins.values()}","{origins['HB'][1],origins['GF'][1]}").replace('2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6',os.environ['SOKNA_A21_WEB_SHA']).replace("assert fault=='none'","assert fault in ('none','APACHE_STOPPED','POINTER_SWITCHED','DATABASE_FORWARD_INTENT')").replace("@('GE','GF')","@('GE','HB')").replace("$wantLedger=if($forward){'93'}","$wantLedger=if($forward){'94'}")
-          old=" $forward=$fault-in@('none','DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED')"
-          assert old in s
-          s=s.replace(old," $forward=$fault -in @('none','DATABASE_FORWARD_INTENT')")
-          p.with_name('prepare_a21_native.py').write_text(s,encoding='utf-8')
-          h=Path('qa/checkpoint61/BridgeHarness.cs')
-          code=h.read_text(encoding='utf-8')
-          old='if(evidence.MigrationPlan?.RequiresMigration!=true)throw new InvalidDataException("APPEND_ONLY_PLAN_NOT_PROVEN");'
-          assert code.count(old)==1
-          new='''var requiresSqlForInterruption=baseline.SchemaFingerprint!=t.GetProperty("schema_fingerprint").GetString();
-                  if(evidence.MigrationPlan is null || evidence.MigrationPlan.RequiresMigration!=requiresSqlForInterruption ||
-                     evidence.UnchangedMigrationsVerified==requiresSqlForInterruption || !evidence.SignedStageVerified ||
-                     !evidence.PhysicalSiblingVerified || evidence.ExecutionAuthorized || evidence.PanelUpdateReady)
-                      throw new InvalidDataException("EXACT_MIGRATION_PLAN_NOT_PROVEN");
-                  if(evidence.MigrationPlan.SourceFingerprint!=baseline.SchemaFingerprint ||
-                     evidence.MigrationPlan.TargetFingerprint!=t.GetProperty("schema_fingerprint").GetString() ||
-                     evidence.MigrationPlan.SourceHead!=baseline.MigrationHead ||
-                     evidence.MigrationPlan.TargetHead!=t.GetProperty("migration_head").GetString())
-                      throw new InvalidDataException("EXACT_MIGRATION_IDENTITY_NOT_PROVEN");'''
-          h.write_text(code.replace(old,new),encoding='utf-8')
-          '@ | Set-Content "$env:RUNNER_TEMP/prepare-a21.py" -Encoding utf8NoBOM
-          python "$env:RUNNER_TEMP/prepare-a21.py"
-          python qa/factory/prepare_a21_native.py
-          if($LASTEXITCODE -ne 0){throw 'BRIDGE_PREPARATION_FAILED'}
-          Copy-Item qa/checkpoint61/BridgeHarness.cs native-src/qa/sokna-r186/R186Harness.cs -Force
+          $env:SOKNA_CURRENT_QA_ZIP=Join-Path "$env:RUNNER_TEMP/frozen" $env:SOKNA_QA_PACKAGE_FILE
+          $env:SOKNA_MATRIX_TARGET_ZIP=$env:SOKNA_CURRENT_QA_ZIP
+          $b='scoped-fix/release-ops/qa-local-public-field-ux-20261202/native-qa-plan'
+          python "$b/prepare_local_native_bridge.py" --reference-root . --native-root native-src
+          if($LASTEXITCODE-ne0){throw 'BRIDGE_PREPARATION_FAILED'}
           Push-Location native-src
           try {
-            & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1')
-            if($LASTEXITCODE -ne 0){throw 'BRIDGE_TEST_FAILED'}
+            $privateLog="$env:RUNNER_TEMP/native-private.log"
+            try {
+              & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1') *> $privateLog
+              if($LASTEXITCODE-ne0){throw 'BRIDGE_TEST_NONZERO'}
+            } catch {
+              if(Test-Path $privateLog){
+                $known=[regex]::Matches((Get-Content $privateLog -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|QUARANTINE_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b') | ForEach-Object {$_.Value} | Select-Object -Unique
+                if($known){Write-Host ('SAFE_FAILURE_CODES '+($known -join ','))}
+              }
+              throw 'NATIVE_COMPONENT_BRIDGE_FAILED'
+            }
           }finally{Pop-Location}
-      - name: Verify exact native receipt, including interrupted recovery
+      - name: Verify native component and refusal receipts without claiming panel acceptance
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $r=Get-Content "$env:RUNNER_TEMP/delivery/a2359-native-receipt.json" -Raw|ConvertFrom-Json
           $x=Get-Content "$env:RUNNER_TEMP/matrix-receipt.json" -Raw|ConvertFrom-Json
-          $actual=(Get-FileHash "$env:RUNNER_TEMP/delivery/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
-          $expectedTree=if($env:SOKNA_ORIGIN -eq 'HB'){'55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0'}else{'490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36'}
-          $baseline=($r.local.baselines|Where-Object {$_.local.managed_tree_sha256 -ceq $expectedTree}).local
-          if(!$baseline){throw 'EXACT_BASELINE_MISSING'}
+          $q=Get-Content "$env:RUNNER_TEMP/quarantine-admission-receipt.json" -Raw|ConvertFrom-Json
+          $actual=(Get-FileHash "$env:RUNNER_TEMP/frozen/$env:SOKNA_QA_PACKAGE_FILE" -Algorithm SHA256).Hash.ToLowerInvariant()
           $forward=$env:SOKNA_FAULT -in @('none','DATABASE_FORWARD_INTENT')
-          $ledger=if($forward){94}else{[int]$env:SOKNA_BASE_LEDGER}
+          $ledger=if($forward){[int]$env:SOKNA_TARGET_LEDGER}else{[int]$env:SOKNA_BASE_LEDGER}
           $phase=if($forward){'COMMITTED'}else{'RECOVERED_TO_PREVIOUS_SLOT'}
-          if($x.status -ne 'PASS' -or $x.candidate_sha256 -cne $actual -or $actual -cne $r.local.sha256 -or $x.phase -ne $phase -or $x.origin -ne $env:SOKNA_ORIGIN -or $x.origin_tree_sha256 -cne $baseline.managed_tree_sha256 -or $x.target_tree_sha256 -cne $r.local.target.managed_tree_sha256 -or $x.migrations -ne $ledger -or !$x.independent_restore -or !$x.package_admission_tested -or ($env:SOKNA_FAULT -eq 'none' -and !$x.panel_activation_tested) -or $x.actual_field_host){throw 'DELIVERY_GATE'}
-          Write-Output "PASS EXACT NATIVE 231HE 0327 SOURCE $env:SOKNA_ORIGIN $env:SOKNA_FAULT $actual"
+          if($x.status-ne'PASS' -or $x.candidate_sha256-cne$actual -or $actual-cne$env:SOKNA_QA_PACKAGE_SHA -or $x.phase-ne$phase -or $x.origin-ne$env:SOKNA_ORIGIN -or $x.fault-ne$env:SOKNA_FAULT -or $x.migrations-ne$ledger -or !$x.independent_restore -or !$x.component_bridge_only -or $x.package_admission_tested -or $x.actual_panel_activation_tested -or $x.distribution_authorized){throw 'COMPONENT_RECEIPT_INVALID'}
+          if($q.status-ne'PASS' -or $q.package_sha256-cne$actual -or !$q.stage_rejected -or !$q.preflight_only -or $q.stage_or_sequence_created -or $q.distribution_authorized -or $q.actual_panel_activation_tested){throw 'QUARANTINE_RECEIPT_INVALID'}
+          Write-Host "PASS exact native component bridge and quarantine refusal $env:SOKNA_ORIGIN $env:SOKNA_FAULT"
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-231HE-${{ matrix.origin }}-${{ matrix.fault }}-RECEIPT
+          name: SOKNA-LOCAL-EXACT-BRIDGE-${{ matrix.origin }}-${{ matrix.fault }}-RECEIPTS-ONLY
           path: |
             ${{ runner.temp }}/matrix-receipt.json
-            ${{ runner.temp }}/delivery/a2359-native-receipt.json
-            ${{ runner.temp }}/delivery/a2359-0327-source-scope.json
-          retention-days: 30
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: ${{ matrix.fault == 'none' && matrix.origin == 'HB' }}
-        with:
-          name: SOKNA-231HE-CANDIDATE-QA-NOT-INSTALL
-          path: |
-            ${{ runner.temp }}/delivery/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip
-            ${{ runner.temp }}/delivery/a2359-native-receipt.json
-          retention-days: 30
+            ${{ runner.temp }}/quarantine-admission-receipt.json
+            ${{ runner.temp }}/maintenance-source-receipt.json
           if-no-files-found: error

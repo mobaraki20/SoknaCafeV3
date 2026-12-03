@@ -1,0 +1,11 @@
+{
+  "status": "PASS_REGISTERED_MATRIX_AND_QUARANTINE_INPUT_ONLY",
+  "cases": 6,
+  "origins": [
+    "GF",
+    "HB"
+  ],
+  "target_sha256": "64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d",
+  "native_acceptance": "NOT_RUN",
+  "distribution_authorized": false
+}

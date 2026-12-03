@@ -1,0 +1,4 @@
+{
+  "HB": {"run_id": 46954809172, "artifact": "SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL", "file": "LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip", "sha256": "25bfd1ba2bb00bdbf0ebbdb3f6c9690ef8d2e368c1f778be779bb5f7c6a854cf", "ledger": 94},
+  "GF": {"run_id": 45718662312, "artifact": "SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY", "file": "SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip", "sha256": "5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda", "ledger": 93}
+}
