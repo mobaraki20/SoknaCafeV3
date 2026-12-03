@@ -37,6 +37,7 @@ final class PublicDatabaseRecovery
             'SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA=DATABASE()',
             'SELECT COUNT(*) FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_SCHEMA IS NOT NULL AND REFERENCED_TABLE_SCHEMA<>DATABASE()',
         ] as $sql)if((int)$p->query($sql)->fetchColumn()!==0)throw new RuntimeException('backup_unsupported_schema_object');
+        sort($names,SORT_STRING);
         return $names;
     }
 
