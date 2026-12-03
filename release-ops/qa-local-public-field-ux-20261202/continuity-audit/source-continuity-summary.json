@@ -1,0 +1,382 @@
+{
+  "base_counts": {
+    "local": 628,
+    "public": 259
+  },
+  "candidate_source_counts": {
+    "local": 629,
+    "public": 267
+  },
+  "cumulative_delta_count": {
+    "local": 22,
+    "public": 19
+  },
+  "exact_cumulative_delta_to_candidates": {
+    "local_metadata_only": [
+      "VERSION.txt",
+      "resources/build-provenance.json",
+      "resources/release-identity-v1.json"
+    ],
+    "public_metadata_only": [
+      "VERSION.txt",
+      "resources/build-provenance.json",
+      "resources/release-identity-v1.json",
+      "src/Update/emergency-owner-v1.json"
+    ]
+  },
+  "historical_matrix": {
+    "changed_authorized": 6,
+    "exact": 63,
+    "missing": 0,
+    "path_occurrences": 69,
+    "prior_rows": 42
+  },
+  "integration_acceptance": "NOT_RUN",
+  "native_primitives_absent_from_previous_unit_fixture": [
+    "src/Backup/PublicBackupEnvelope.php",
+    "src/Backup/PublicDatabaseRecovery.php",
+    "src/Backup/PublicDatabaseWriteGate.php"
+  ],
+  "note": "Exact source continuity only; does not establish all historical features or runtime acceptance. Keep independent Clean and Update from the same materialized source.",
+  "original_migration_counts": {
+    "local": 94,
+    "public": 13
+  },
+  "overlay_lineage": [
+    {
+      "after": "facb941ff2f750b2bd44648f83ff924c72c4cefc1bad121d490ef59ecc1f8d24",
+      "before": "af1d1d5d4a66da73d9d5c7056e018a05760ad6bae556112f671b00474597c964",
+      "path": "authority-recovery.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "3ce961166765fe97d6277db3684c3abf30a85dab4a51d9350e4a291ce2fc8129",
+      "before": "eadd6ffed594abc28ec4a8ac202d75e2a233a0ffc0f6f537fdf5de3b42eb2cda",
+      "path": "deployment-binding.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "bc1649fe8cf86c78fdeabd02f98fcd2b20b42886646caaf311e1a2f52c92f4ac",
+      "before": "762ac3ddbb8e2dc7ca4e728d3feb32e6705cf4e2a02d354ca7f33af0b127b2f5",
+      "path": "index.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "2f9d1dae32b2dfe9252daf4dadb49d9f61228b44e6d5210409c57aa3f44230db",
+      "before": "0ad3bd6201e1424c33e6e23f2d62f3bed75878ae613bd8789da71c43072cf5fa",
+      "path": "maintenance.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "d862c490e5cf9202d9cd18bf166ffd5cce6a885f398692848afc757a70bbabf5",
+      "before": "537f29fc443629a0667c7447d3bbca0c7a5f12c372250833b968d15ffabd4ece",
+      "path": "setup/api.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "73f183b4c861ce60df075ae8d0ba4d14353adb5ac791ed18f5dfcba19005c167",
+      "before": "c2cf32d808469f13b1f73886782468c1f3a08448e0acb2b44ea7e5e888f19a71",
+      "path": "setup/index.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "12c33ef93a1f9363852a436142778b9f9ece82b4140e998fa8f4953bf6223d54",
+      "before": "f7ba062ccfea8cebc80ccf6d56e70afc069833305b1b2367a34f33674d684214",
+      "path": "src/Core/Database.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "8ae0c586a2af86cee0a4cacafd7c45202cd64d4a079613895c75ec8c96d2f6c1",
+      "before": null,
+      "path": "src/Core/PublicLifecycleAdmission.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "8bc100d476cd78fa6bae2452a4ace5cc93a9d66dc2857eac5760f9031a9a2d34",
+      "before": "b9cdf3f35e182b0c0e2366c9c9bc2693f95bd3efc06977c58e3e72b1fad9e1c5",
+      "path": "src/Setup/PublicSetupService.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "78824f2771928fd55f59938c3fbea06941dd4c094e6a60f929d6de3f49f00fd5",
+      "before": "9f48e8e101efa03ca449f5d3e992d6e42ffd35f3a0a6b8b15763e731653f9a05",
+      "path": "src/Update/EmergencyOwnerCandidate.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "1792382460b2f8db3228be21f60206ec0b2535ad756ae5acb70c79181df8c5eb",
+      "before": "bc49d46822f5517c8be6a29f369e9733bc1bbf675a5f6438aa76d5299fc66e50",
+      "path": "src/Update/RoutinePublicUpdateService.php",
+      "side": "public",
+      "stage": "admission"
+    },
+    {
+      "after": "6e575c738e9f5989f23c4703ba26cac4c1e2beb63020861a83aee728cd29cad7",
+      "before": "98076588e1eaf7d385ae64e1fe786fc579477e8e6bda499d96ebeea698bdff56",
+      "path": "emergency-next.php",
+      "side": "public",
+      "stage": "backup"
+    },
+    {
+      "after": "a0541d92d6346edbca7519910ffec5d98b3bf4fefbe36a6e26c5990f1323825d",
+      "before": null,
+      "path": "resources/public-db-backup-profile-v1.json",
+      "side": "public",
+      "stage": "backup"
+    },
+    {
+      "after": "4b5f8e0159b9c6bd8dbc2aa16051360f6e0adbd61e1a8040c818f9810fd872c0",
+      "before": null,
+      "path": "src/Backup/ActivationBackupReceipt.php",
+      "side": "public",
+      "stage": "backup"
+    },
+    {
+      "after": "6cf73d324a50cf03cd151f64ff1954a29155d2cce21d8ae1ffc97175e02fa5a0",
+      "before": null,
+      "path": "src/Backup/PublicUpdateDbBackupProvider.php",
+      "side": "public",
+      "stage": "backup"
+    },
+    {
+      "after": "407687ca6f624ee0b4b4f0519db599a4e4febd096add6f0afbf2d737c34b044a",
+      "before": "754c1816285ac99c396ab4c183b51e7c11d7f3400630960e5c8504c7650b040d",
+      "path": "src/Core/Bootstrap.php",
+      "side": "public",
+      "stage": "backup"
+    },
+    {
+      "after": "236452199c411c2418d9fd6e0cf73e9bdfb0f15c060a2b911abcd1eeb77e27c4",
+      "before": "d52635d15417ff75cf91886a9e4b8ca9ad2684be19145beaf526c8d2a8c039e1",
+      "path": "src/Http/EmergencyLocalHttpAdapter.php",
+      "side": "public",
+      "stage": "backup"
+    },
+    {
+      "after": "9bb74785d80975c55ae1cd87d36b5e4059dd0228b8ad3659303b1d8f65d90b89",
+      "before": "be037f333e0fd0bb3910b19e130a364c3bbfb04c1a10315500394af0d33b91bb",
+      "path": "src/Update/IndependentEmergencyRoutineBridge.php",
+      "side": "public",
+      "stage": "backup"
+    },
+    {
+      "after": "609e5327b3a7ef3696bd8e1aa74ccf9b48e38d1c92d21f116b84504112f3cf78",
+      "before": "1792382460b2f8db3228be21f60206ec0b2535ad756ae5acb70c79181df8c5eb",
+      "path": "src/Update/RoutinePublicUpdateService.php",
+      "side": "public",
+      "stage": "backup"
+    },
+    {
+      "after": "bb9746fa71494277c634979c72f5504718a6217620f265cec818d92434f38e90",
+      "before": null,
+      "path": "src/Backup/PublicDatabaseRecovery.php",
+      "side": "public",
+      "stage": "native-backup-primitives"
+    },
+    {
+      "after": "311bbc8eda66d7d088e495fda8f6714405b2a5308b2329c67485c3e40f1b20b9",
+      "before": null,
+      "path": "src/Backup/PublicBackupEnvelope.php",
+      "side": "public",
+      "stage": "native-backup-primitives"
+    },
+    {
+      "after": "cda91365400a7643b419d63ee8dd57f3d24207b1e16cea0d5d357a9905054bed",
+      "before": null,
+      "path": "src/Backup/PublicDatabaseWriteGate.php",
+      "side": "public",
+      "stage": "native-backup-primitives"
+    },
+    {
+      "after": "6288f31c7c5537bcbbc1b98fd2a338bce0cf7a8d344d52d02f5ac758e3f8db2d",
+      "before": "876666b2b06c2e217c0a443a893fd144d60402a7cfb4440b32af19fc1213d926",
+      "path": "src/Health/PublicHealthService.php",
+      "side": "public",
+      "stage": "release-visibility"
+    },
+    {
+      "after": "16e0429210417871d1a5295b4a2614e4ed065d6e5455204c81d5fbe9a729c9e7",
+      "before": "9bb74785d80975c55ae1cd87d36b5e4059dd0228b8ad3659303b1d8f65d90b89",
+      "path": "src/Update/IndependentEmergencyRoutineBridge.php",
+      "side": "public",
+      "stage": "release-visibility"
+    },
+    {
+      "after": "f26e9c1a2f27e65e4e44f5ea9d905873d2f0ed97fb3f4f88106a0034c287e5c4",
+      "before": "609e5327b3a7ef3696bd8e1aa74ccf9b48e38d1c92d21f116b84504112f3cf78",
+      "path": "src/Update/RoutinePublicUpdateService.php",
+      "side": "public",
+      "stage": "release-visibility"
+    },
+    {
+      "after": "8e6a597ae2b8aa82f0f5e03ee7cc7e5710d2ddd9cb4cb5c1ccc3145992b78051",
+      "before": "325541f4971f9a75d927ed0e81db579ce160822e503db7ff7d4479b527a1bad3",
+      "path": "public/assets/system-diagnostics.js",
+      "side": "local",
+      "stage": "resume"
+    },
+    {
+      "after": "7dfac4369a2c41796ac871182e76b891a79702554d53f70e38e7468c066d18bf",
+      "before": "268e45c71f0c3d280f3f1b8c90f6256f52834b6d21e5479cdb21af001cfbb9cf",
+      "path": "src/Domain/PublicEdge/PublicEdgePublisherService.php",
+      "side": "local",
+      "stage": "resume"
+    },
+    {
+      "after": "35ecfcc32b1f4f59d21a4eb18ed5a1b2b2aa9313fcdd386c6f5c09a4a02f2e28",
+      "before": "236452199c411c2418d9fd6e0cf73e9bdfb0f15c060a2b911abcd1eeb77e27c4",
+      "path": "src/Http/EmergencyLocalHttpAdapter.php",
+      "side": "public",
+      "stage": "resume"
+    },
+    {
+      "after": "8ca6a3cb47d6b737324f65d45d61375365df53ad9236e6e6fc3bba3c3219685a",
+      "before": "f26e9c1a2f27e65e4e44f5ea9d905873d2f0ed97fb3f4f88106a0034c287e5c4",
+      "path": "src/Update/RoutinePublicUpdateService.php",
+      "side": "public",
+      "stage": "resume"
+    }
+  ],
+  "production_authorized": false,
+  "protected_public_preserved": true,
+  "quiet_print": [
+    {
+      "current": "dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34",
+      "old": "dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34",
+      "path": "src/Domain/Printing/PrintService.php",
+      "qa_after": "743f5980fbd15a81d0846c06671655e0420d1fbe88af804e8576503531dfad71",
+      "status": "deferred-unmerged"
+    },
+    {
+      "current": "66ef1fd6dcc8e3946ad14138bbe291994a48462cd10e6e9fd09db13c6fd3773e",
+      "old": "c427a0e1564efa12d93d7e493b3e72658fd0010c98c61c89b5f571c1e9e506f3",
+      "path": "src/Domain/Account/UserUiPreferenceService.php",
+      "qa_after": "66ef1fd6dcc8e3946ad14138bbe291994a48462cd10e6e9fd09db13c6fd3773e",
+      "status": "exact"
+    },
+    {
+      "current": "b716cca3e67363cf1b826532ef992af16cec03d2a0bb28b05b8c9b3ceec4da6f",
+      "old": "cdb20201d4ed882370a3dc4f1ba8bfad1f98ee0021846bb89f3ef513f8dbd85b",
+      "path": "public/assets/user-ui-preferences.js",
+      "qa_after": "2b99abacb198238c47b6d38f14233f5ea44b31b901f1179dcdfbc4635d8b8d42",
+      "status": "subsequent-change"
+    },
+    {
+      "current": "c73c8b2549b60bf5239276896aaf98c302785ea78abf29d57f23df8dd84ff74f",
+      "old": "03e925ac2ad439c94cb1c07b8e9bd58d036ede3f39c3d03987114c526f52c1f9",
+      "path": "public/assets/product-ui.css",
+      "qa_after": "3644c886e9bed10422227241725699a920055db9bab11fb097d01260f549dc6e",
+      "status": "subsequent-change"
+    },
+    {
+      "current": "ee3d78668897e289fd1826e464c9675ce61c030150693f139aa49c895923eafa",
+      "old": "5f6fd879b7abef00205c4ddac6ccfadc46c3ef9a7b22de2ee48acb56ee205bcc",
+      "path": "public/assets/reports-workspace.js",
+      "qa_after": "ee3d78668897e289fd1826e464c9675ce61c030150693f139aa49c895923eafa",
+      "status": "exact"
+    },
+    {
+      "current": "f7d380d9cc182ac3ca92c5c627e15d3ffcaaa01be74e1b75860e198596a0a0b9",
+      "old": "20fa026a04b668039b589d1302ce4f772713375ca6131ecf2467ba75ad85f9c3",
+      "path": "public/assets/account-workspace.js",
+      "qa_after": "f7d380d9cc182ac3ca92c5c627e15d3ffcaaa01be74e1b75860e198596a0a0b9",
+      "status": "exact"
+    },
+    {
+      "current": "28edde18341ec7783a22d647720743436465abec282e305790b4e2e5069c9666",
+      "old": "b5bb4b0def605b10bd014995f64a1b31e0c621a31c6296d6f8a98935b690fd8a",
+      "path": "public/assets/guest-content-workspace.js",
+      "qa_after": "c74a577fccd895716b0e26dbb75c1fc7763cec946fb78dc47a5b99fc59a2f58a",
+      "status": "subsequent-change"
+    },
+    {
+      "current": "7e6c3d4965cf88445eac341d25253a1b76f8beb3521157c206bfb92835143b2a",
+      "old": "bd7d87e1d70474ea6b1c35d67b370ba55d6a5457b5e55fa35b191521b044e1dd",
+      "path": "public/assets/operations-workspace.js",
+      "qa_after": "7e6c3d4965cf88445eac341d25253a1b76f8beb3521157c206bfb92835143b2a",
+      "status": "exact"
+    },
+    {
+      "current": "2f8dae54b412404fe3b3d51b3d751b219a3c356cd2c46a2b3518f14cdd9a34eb",
+      "old": "ecb6583d16a9fba7cb24817284fc203f931a85988b172ee2553ad4ea2d0c3edb",
+      "path": "public/assets/hall-settlement-v32.js",
+      "qa_after": "58c99e72ff62d2c51e97fdae8b32fd53d0317a2c8912e8e59264232ea98fdf36",
+      "status": "subsequent-change"
+    },
+    {
+      "current": "d7584d73bb26bf1d5cc781276d35216801705c0d5091a4aa8ecc532ad6096bff",
+      "old": "611aaf7446107bacd59b81fc5022937fe7495f31bc836da32b7de9642eff4ea1",
+      "path": "public/assets/catalog-workspace.js",
+      "qa_after": "d7584d73bb26bf1d5cc781276d35216801705c0d5091a4aa8ecc532ad6096bff",
+      "status": "exact"
+    },
+    {
+      "current": "ac60ee034bc42395482349110808389db4a5cc808e2a05c9f93b6602c2ca8aa8",
+      "old": "93c61465aeb6409384fcc641d90c68837ccb501af84944bd0dcfb35c5b1c2c94",
+      "path": "public/assets/marketing-workspace.js",
+      "qa_after": "ac60ee034bc42395482349110808389db4a5cc808e2a05c9f93b6602c2ca8aa8",
+      "status": "exact"
+    },
+    {
+      "current": "bc552f21ca185c1b8b5874734a4ce508fb51480b1e4f63aebf00f2a8dff81956",
+      "old": "6cbfaad67fce0e18d80601f0cb34da94de4e2b36accaa5734948f9881b320fbc",
+      "path": "public/assets/ui-dialogs.js",
+      "qa_after": "bc552f21ca185c1b8b5874734a4ce508fb51480b1e4f63aebf00f2a8dff81956",
+      "status": "exact"
+    },
+    {
+      "current": "de6e83cdd6fe17c081a599c28fce170d9a3ba1c690d615cc7f687c83c7db6caf",
+      "old": "2ddfd78f5b20694eaf9e46b5daa508bdada6506e5b27ac93de06a3915efa4f86",
+      "path": "public/assets/finance-workspace.js",
+      "qa_after": "b8bbcac38c1c41411d6b2cc8cc24ee0618d594692ee0d847d2a09e17d1ffd8ca",
+      "status": "subsequent-change"
+    },
+    {
+      "current": "93d18019012fb3482c203378aa43d5ac7fed968ca3a9a0b96e2cb2174056462e",
+      "old": "93d18019012fb3482c203378aa43d5ac7fed968ca3a9a0b96e2cb2174056462e",
+      "path": "public/operator/api.php",
+      "qa_after": "2bf10e8dfab92eb64e70f3411ac276e68304a71032fc68193c0500ed5e1fc56a",
+      "status": "deferred-unmerged"
+    },
+    {
+      "current": "178a590170c48ddb768263b8197a10b84264cd7a96e08c0a7c8b16487b59b95b",
+      "old": "d7ef6cdd39cc3ebef373b97d2b1a9a47f322849ba8c26a64aacafa2748f9d61f",
+      "path": "public/account/index.php",
+      "qa_after": "178a590170c48ddb768263b8197a10b84264cd7a96e08c0a7c8b16487b59b95b",
+      "status": "exact"
+    },
+    {
+      "current": "a78a3c5c073335157ea1dd9856e5c8fb928aa2e00af0af65b3d7b267631cb472",
+      "old": "4114a1658a9c8d2ac1de4fb02892b2f428d15c0e124c59424086b895dac40f36",
+      "path": "public/assets/staff-app/hall-workspace.js",
+      "qa_after": "5bb71ae58612319183787babcd86cd101ee45a51665bacb9ce4afec30c3bd133",
+      "status": "subsequent-change"
+    },
+    {
+      "current": "9a7493adcb892ba1017f115bf20f3acb43ad1a558304057ccd493405e862f957",
+      "old": "9a7493adcb892ba1017f115bf20f3acb43ad1a558304057ccd493405e862f957",
+      "path": "src/Domain/Printing/PrintManagementService.php",
+      "qa_after": "a03a55ce8a3459f5035825dd2efa630eab0b163241da42d47be9ad9fe9d77591",
+      "status": "deferred-unmerged"
+    }
+  ],
+  "scope": "SOURCE_CONTINUITY_AUDIT_ONLY",
+  "shared_manifest": {
+    "entries": 27,
+    "equal": 25,
+    "known_host_differences": 2,
+    "ledger_formula_verified": true,
+    "refresh_required_at_factory": true,
+    "stale": 20
+  }
+}
