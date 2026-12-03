@@ -1,0 +1,18 @@
+name: SOKNA QA runner health
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-qa-runner-health.yml']
+permissions:
+  contents: read
+jobs:
+  environment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Report runner environment
+        run: |
+          php --version
+          php -m
+          command -v mysql || true
+          echo 'QA_RUNNER_HEALTH_OK'
