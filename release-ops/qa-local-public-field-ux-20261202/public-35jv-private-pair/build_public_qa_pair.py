@@ -31,11 +31,11 @@ def recovery(n):return n=='recovery.php' or n.startswith('src/Recovery/')
 def managed(d):return {n:b for n,b in d.items() if not excluded(n) and not stable(n)}
 def rows(d):return [{'path':n,'sha256':H(b),'size':len(b)} for n,b in sorted(d.items())]
 def main():
- p=argparse.ArgumentParser();p.add_argument('source',type=P);p.add_argument('pins',type=P);p.add_argument('clean_artifact',type=P);p.add_argument('bridge',type=P);p.add_argument('local_clean',type=P);p.add_argument('out',type=P);a=p.parse_args()
+ p=argparse.ArgumentParser();p.add_argument('source',type=P);p.add_argument('pins',type=P);p.add_argument('clean_artifact',type=P);p.add_argument('bridge',type=P);p.add_argument('local_clean',type=P);p.add_argument('out',type=P);p.add_argument('--shared-manifest',action='store_true',help='Use only the exact pinned shared metadata, not Local package bytes');a=p.parse_args()
  assert H(a.pins.read_bytes())==PINS
  source={f.relative_to(a.source).as_posix():f.read_bytes() for f in a.source.rglob('*') if f.is_file()}
  assert len(source)==267 and {n:H(b) for n,b in source.items()}==json.loads(a.pins.read_bytes())['files']
- oldraw=readzip(a.clean_artifact.read_bytes())['PUBLIC-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL.zip'];assert H(oldraw)==PRE
+ parentraw=a.clean_artifact.read_bytes();oldraw=parentraw if H(parentraw)==PRE else readzip(parentraw)['PUBLIC-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL.zip'];assert H(oldraw)==PRE
  old=readzip(oldraw);oldid=json.loads(old['tools/clean-install-identity-v1.json']);assert TREE(managed(old))==oldid['managed_tree_sha256']=='609fd2df3a1ba3578b5fd89a6a78c2d30a363def648980e7d5c7789272ef1f0b'
  assert set(old)-set(source)=={'tools/clean-install-identity-v1.json'}
  assert all(source[n]==b for n,b in old.items() if stable(n) or recovery(n))
@@ -47,7 +47,11 @@ def main():
  sql={n:b for n,b in source.items() if n.startswith('database/migrations/') and n.endswith('.sql')}
  assert len(sql)==13 and sql=={n:b for n,b in base.items() if n.startswith('database/migrations/') and n.endswith('.sql')}
  profile=json.loads(source['resources/public-db-backup-profile-v1.json']);assert profile['sql_sha256']=={P(n).stem:H(b) for n,b in sql.items()} and len(profile['tables'])==28
- localraw=a.local_clean.read_bytes();assert H(localraw)==LOCAL;shared=readzip(localraw)['resources/SHARED_STAFF_UI_MANIFEST.json'];assert H(shared)==SHARED
+ localraw=a.local_clean.read_bytes()
+ if a.shared_manifest:shared=localraw
+ else:
+  assert H(localraw)==LOCAL;shared=readzip(localraw)['resources/SHARED_STAFF_UI_MANIFEST.json']
+ assert H(shared)==SHARED
  d=source.copy();rid='sokna-qa-only-'+VERSION;d['VERSION.txt']=(VERSION+'\n').encode();d['resources/SHARED_STAFF_UI_MANIFEST.json']=shared
  o=json.loads(d['src/Update/emergency-owner-v1.json']);o.update(release_version=VERSION,sha256=H(d['src/Update/EmergencyOwnerCandidate.php']));d['src/Update/emergency-owner-v1.json']=J(o)
  i=json.loads(d['resources/release-identity-v1.json']);v=json.loads(d['resources/build-provenance.json']);v.update(version=VERSION,release_set_id=rid,classification='QUARANTINED_EXACT_CANDIDATE',scope='Cumulative source QA only; integrated native acceptance NOT RUN',consolidated_source_sha256=PINS,operator_warning='NOT INSTALL; no field or native acceptance',production_host_install_verified=False,target_host_install_verified=False,installed_host_accepted=False,full_business_acceptance=False,public_unchanged=False);d['resources/build-provenance.json']=J(v)
