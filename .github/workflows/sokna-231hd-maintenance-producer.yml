@@ -1,0 +1,61 @@
+name: 231hd exact Maintenance candidate producer QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-231hd-maintenance-producer.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 740af2779f1335baa00f90f3dae46a9ddfdf3402
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hb
+      - name: Reproduce immutable QA archives and compare exact SHA256
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          C=candidate/release-ops/qa-local-public-field-ux-20261202
+          python "$C/ui-native/prepare_native.py" "$RUNNER_TEMP/hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip" "$C/ui-only-exact-source-archive.b64" "$C/ui-native/build_fixture.py" "$RUNNER_TEMP/ui-qa" | tee "$RUNNER_TEMP/proof/source.log"
+          cp "$RUNNER_TEMP/ui-qa/fixture/receipt.json" "$RUNNER_TEMP/proof/"
+      - name: Wrap exact already tested Local web archive, verify outer hash
+        run: |
+          set -euo pipefail
+          python candidate/release-ops/qa-local-public-field-ux-20261202/ui-native/wrap_local.py "$RUNNER_TEMP/hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/ui-qa/fixture/local-web-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/maintenance"
+          echo "9ff786965787ea22aa5684125703a5ce98deae86666303758470fb77d721da33  $RUNNER_TEMP/maintenance/LOCAL-231HD-UI-ONLY-QA-NOT-INSTALL.zip" | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HD-MAINTENANCE-EXACT-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/maintenance/
+          retention-days: 30
+          if-no-files-found: error
