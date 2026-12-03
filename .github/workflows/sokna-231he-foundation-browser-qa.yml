@@ -122,7 +122,7 @@ jobs:
           sudo apache2ctl configtest
           sudo service apache2 restart
           curl --noproxy '*' -fsS https://native.sokna.test:18443/setup/api.php?action=status > "$RUNNER_TEMP/proof/setup-status.json"
-      - name: Native exact 231he Local and Emergency browser integration
+      - name: Native exact 231he browser integration (single-account chooser correctly selected)
         run: |
           set -euo pipefail
           export NO_PROXY='native.sokna.test,127.0.0.1' no_proxy='native.sokna.test,127.0.0.1'

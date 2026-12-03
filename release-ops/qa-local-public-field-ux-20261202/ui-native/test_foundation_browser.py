@@ -22,7 +22,9 @@ with sync_playwright() as pw:
     # fixture. Do not treat Chromium's fixture-only TLS exception as TLS proof.
     ctx=browser.new_context(viewport={'width':1366,'height':768},ignore_https_errors=(mode=='emergency'))
     page=ctx.new_page()
-    page.set_default_timeout(120000)
+    page.set_default_timeout(30000)
+    expect.set_options(timeout=30000)
+    page.on('pageerror',lambda error:print('BROWSER PAGE ERROR',error,flush=True))
     if mode=='emergency':
         page.goto(public+'/emergency.php',wait_until='domcontentloaded')
         login=page.locator('form[action="?action=login"]')
@@ -51,7 +53,10 @@ with sync_playwright() as pw:
         page.goto(local+'/login.php',wait_until='domcontentloaded')
         form=page.locator('[data-login-form]')
         account=form.locator('[data-login-account][data-username="qa-admin"]')
-        if account.count(): account.click()
+        if account.count():
+            # The single-account UI deliberately hides its chooser; its native
+            # checked radio still carries the already-selected identity.
+            expect(account.locator('input[type=radio]')).to_be_checked()
         else: form.locator('input[name=username]').fill('qa-admin')
         form.locator('input[name=password]').fill('disposable-admin-native-ci')
         form.locator('button[type=submit]').click()
