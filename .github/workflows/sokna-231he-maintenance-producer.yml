@@ -1,0 +1,47 @@
+name: 231he exact two origin Maintenance producer QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-231he-maintenance-producer.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7074a86267e52d249466bc982103961b66d45f01
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: hb
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY
+          run-id: 45718662312
+          github-token: ${{ github.token }}
+          path: gf
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HD-MAINTENANCE-EXACT-QA-NOT-INSTALL
+          run-id: 47091323182
+          github-token: ${{ github.token }}
+          path: hd
+      - name: Produce one exact HB and GF candidate, no functional changes
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/ui-native/wrap_hb_gf.py hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip gf/SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip hd/LOCAL-231HD-UI-ONLY-QA-NOT-INSTALL.zip out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
+          path: out/
+          retention-days: 30
+          if-no-files-found: error
