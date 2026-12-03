@@ -1,0 +1,104 @@
+{
+  "cases": [
+    {
+      "case": "valid_current_plan",
+      "result": "PASS"
+    },
+    {
+      "case": "production_flag",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "arbitrary_command",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "new_repository",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "unknown_profile",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "invented_pass",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "wrong_clean_sha",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "wrong_update_sha",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "wrong_tree_sha",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "wrong_migration_count",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "missing_recovery_case",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "wrong_recovery_case",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "swapped_origin_labels",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "missing_public_route",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "historical_public_promoted",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "wrong_foundation_origin",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "unreviewed_factory_tools",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "local_catalog_drift",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "public_catalog_drift",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "receipt_drift",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "historical_bridge_drift",
+      "result": "PASS_REJECTED"
+    },
+    {
+      "case": "historical_successor_drift",
+      "result": "PASS_REJECTED"
+    }
+  ],
+  "checks": 22,
+  "status": "PASS_PLAN_DATA_TESTS_ONLY",
+  "valid_plan": {
+    "factory_workflow_executed": false,
+    "local_candidate_identity_checked": true,
+    "local_case_count": 6,
+    "native_tests_executed": false,
+    "production_authorized": false,
+    "public_candidate": "NOT_BUILT",
+    "public_route_count": 2,
+    "status": "PASS_PLAN_DATA_CONSISTENCY_ONLY"
+  }
+}

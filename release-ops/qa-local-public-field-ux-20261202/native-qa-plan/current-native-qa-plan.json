@@ -1,0 +1,93 @@
+{
+  "execution_scope": "DISPOSABLE_QA_ONLY",
+  "factory": {
+    "contract_schema": "sokna-candidate-contract-v1",
+    "tools_commit": "72736365c9cd857bb8e6d0a40b89ec5433bf30a0",
+    "track": "registered-candidate",
+    "workflow": "sokna-release-factory.yml"
+  },
+  "local": {
+    "candidate": {
+      "clean_sha256": "386b5d05e94c7515e04bea47c80a65463ed475507179bbd7d3b3697367384b86",
+      "source_receipt_sha256": "3aab915a89552f942adb06f1a1c385e28919539dd2023929849bc0ebf0dd8ee7",
+      "target_tree_sha256": "902a0ad77b7b1287767cad491b813fda8b9c48d28228af1269cfe4725856255b",
+      "update_sha256": "64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d",
+      "version": "3.0.0-g6.2-workspace.231hf-cumulative-qa-20261204"
+    },
+    "clean_profile": "local-clean-windows",
+    "migration_count": 94,
+    "origins": [
+      {
+        "id": "HB",
+        "identity": {
+          "authority_epoch_policy": "preserved",
+          "managed_files": 628,
+          "managed_tree_sha256": "55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0",
+          "migration_head": "0094_item_sale_discount",
+          "release_id": "sokna-local-231hb-local-toast-preferences-qa-20261202",
+          "schema_fingerprint": "migration-ledger-sha256-v1:d326a7a833e62b0854bc17daa94b8d93e8fa3d660de0ec0308415958dd7cde48",
+          "version": "3.0.0-g6.2-workspace.231hb-local-toast-preferences-qa-20261202"
+        }
+      },
+      {
+        "id": "GF",
+        "identity": {
+          "authority_epoch_policy": "preserved",
+          "managed_files": 624,
+          "managed_tree_sha256": "490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36",
+          "migration_head": "0093_bundle_distribution_provenance",
+          "release_id": "sokna-local-231gf-checkpoint46-qa",
+          "schema_fingerprint": "migration-ledger-sha256-v1:8e9a6b529c19fe238cec877c1214f3f1b23a2ddd37c5463a45eb9fe5385edf88",
+          "version": "3.0.0-g6.2-workspace.231gf-checkpoint46-qa"
+        }
+      }
+    ],
+    "source_catalog_sha256": "2788851b3d8b6035b8e86084dfe4ff0fff9a92efd35a6f14cbe30ae5c62750d0",
+    "source_file_count": 629,
+    "update_cases": [
+      {
+        "fault": "none",
+        "origin": "HB"
+      },
+      {
+        "fault": "APACHE_STOPPED",
+        "origin": "HB"
+      },
+      {
+        "fault": "POINTER_SWITCHED",
+        "origin": "HB"
+      },
+      {
+        "fault": "none",
+        "origin": "GF"
+      },
+      {
+        "fault": "APACHE_STOPPED",
+        "origin": "GF"
+      },
+      {
+        "fault": "DATABASE_FORWARD_INTENT",
+        "origin": "GF"
+      }
+    ],
+    "update_profile": "local-update-windows"
+  },
+  "production_authorized": false,
+  "public": {
+    "candidate": null,
+    "foundation_origin": "35jo",
+    "foundation_profile": "public-foundation",
+    "historical_bridge_sha256": "686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b",
+    "historical_successor_sha256": "47bd21f45b96baabf137e7e2c86c8d6d706c24b52eef28c7f20b33a0036650bd",
+    "migration_count": 13,
+    "routes": [
+      "routine",
+      "emergency"
+    ],
+    "source_catalog_sha256": "d42161d0e2267c95680720e94aa5d0bfc349d000ab479b1668fcef254b81cc98",
+    "source_file_count": 267,
+    "update_profile": "public-integrated-backup"
+  },
+  "repository": "mobaraki20/SoknaCafeV3",
+  "schema": "sokna-native-qa-plan-v1"
+}

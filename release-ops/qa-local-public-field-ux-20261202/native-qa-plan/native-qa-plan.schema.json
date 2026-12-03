@@ -1,0 +1,332 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "execution_scope": {
+      "const": "DISPOSABLE_QA_ONLY"
+    },
+    "factory": {
+      "additionalProperties": false,
+      "properties": {
+        "contract_schema": {
+          "const": "sokna-candidate-contract-v1"
+        },
+        "tools_commit": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "track": {
+          "const": "registered-candidate"
+        },
+        "workflow": {
+          "const": "sokna-release-factory.yml"
+        }
+      },
+      "required": [
+        "workflow",
+        "track",
+        "contract_schema",
+        "tools_commit"
+      ],
+      "type": "object"
+    },
+    "local": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "additionalProperties": false,
+          "properties": {
+            "clean_sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "source_receipt_sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "target_tree_sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "update_sha256": {
+              "pattern": "^[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "version": {
+              "maxLength": 180,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "version",
+            "source_receipt_sha256",
+            "target_tree_sha256",
+            "clean_sha256",
+            "update_sha256"
+          ],
+          "type": "object"
+        },
+        "clean_profile": {
+          "const": "local-clean-windows"
+        },
+        "migration_count": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "origins": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "enum": [
+                  "HB",
+                  "GF"
+                ]
+              },
+              "identity": {
+                "additionalProperties": false,
+                "properties": {
+                  "authority_epoch_policy": {
+                    "const": "preserved"
+                  },
+                  "managed_files": {
+                    "maximum": 10000,
+                    "minimum": 1,
+                    "type": "integer"
+                  },
+                  "managed_tree_sha256": {
+                    "pattern": "^[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "migration_head": {
+                    "maxLength": 180,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "type": "string"
+                  },
+                  "release_id": {
+                    "maxLength": 180,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "type": "string"
+                  },
+                  "schema_fingerprint": {
+                    "pattern": "^migration-ledger-sha256-v1:[0-9a-f]{64}$",
+                    "type": "string"
+                  },
+                  "version": {
+                    "maxLength": 180,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "authority_epoch_policy",
+                  "managed_files",
+                  "managed_tree_sha256",
+                  "migration_head",
+                  "release_id",
+                  "schema_fingerprint",
+                  "version"
+                ],
+                "type": "object"
+              }
+            },
+            "required": [
+              "id",
+              "identity"
+            ],
+            "type": "object"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "source_catalog_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "source_file_count": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "update_cases": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "fault": {
+                "enum": [
+                  "none",
+                  "APACHE_STOPPED",
+                  "POINTER_SWITCHED",
+                  "DATABASE_FORWARD_INTENT"
+                ]
+              },
+              "origin": {
+                "enum": [
+                  "HB",
+                  "GF"
+                ]
+              }
+            },
+            "required": [
+              "origin",
+              "fault"
+            ],
+            "type": "object"
+          },
+          "maxItems": 6,
+          "minItems": 6,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "update_profile": {
+          "const": "local-update-windows"
+        }
+      },
+      "required": [
+        "source_catalog_sha256",
+        "source_file_count",
+        "migration_count",
+        "candidate",
+        "origins",
+        "clean_profile",
+        "update_profile",
+        "update_cases"
+      ],
+      "type": "object"
+    },
+    "production_authorized": {
+      "const": false
+    },
+    "public": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "clean_sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "source_receipt_sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "target_tree_sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "update_sha256": {
+                  "pattern": "^[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "version": {
+                  "maxLength": 180,
+                  "minLength": 1,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "version",
+                "source_receipt_sha256",
+                "target_tree_sha256",
+                "clean_sha256",
+                "update_sha256"
+              ],
+              "type": "object"
+            }
+          ]
+        },
+        "foundation_origin": {
+          "maxLength": 180,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+          "type": "string"
+        },
+        "foundation_profile": {
+          "const": "public-foundation"
+        },
+        "historical_bridge_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "historical_successor_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "migration_count": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "routes": {
+          "items": {
+            "enum": [
+              "routine",
+              "emergency"
+            ]
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array",
+          "uniqueItems": true
+        },
+        "source_catalog_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "source_file_count": {
+          "maximum": 10000,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "update_profile": {
+          "const": "public-integrated-backup"
+        }
+      },
+      "required": [
+        "source_catalog_sha256",
+        "source_file_count",
+        "migration_count",
+        "candidate",
+        "update_profile",
+        "routes",
+        "foundation_profile",
+        "foundation_origin",
+        "historical_bridge_sha256",
+        "historical_successor_sha256"
+      ],
+      "type": "object"
+    },
+    "repository": {
+      "const": "mobaraki20/SoknaCafeV3"
+    },
+    "schema": {
+      "const": "sokna-native-qa-plan-v1"
+    }
+  },
+  "required": [
+    "schema",
+    "production_authorized",
+    "repository",
+    "execution_scope",
+    "local",
+    "public",
+    "factory"
+  ],
+  "title": "SOKNA native QA plan (data only; never authorizes or executes tests)",
+  "type": "object"
+}
