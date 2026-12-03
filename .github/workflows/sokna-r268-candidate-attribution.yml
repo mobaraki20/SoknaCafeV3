@@ -89,7 +89,7 @@ jobs:
               f.write('**نصب عملیاتی خودکار/تأیید نهایی: خیر، هنوز BLOCKED.**\n\n')
           print('PASS_REAL_R265_R266_EXACT_QA_BYTES_FACTORY_NOT_USED_OPERATOR_BLOCKED')
           PY
-      - name: Negative proof: wrong SHA or false factory claim must fail
+      - name: 'Negative proof: wrong SHA or false factory claim must fail'
         shell: bash
         run: |
           set -euo pipefail
