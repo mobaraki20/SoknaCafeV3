@@ -1,0 +1,153 @@
+name: Public admission overlay on exact Clean source - native install QA
+on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths: ['.github/workflows/sokna-public-admission-native-clean-qa.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-clean:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL
+          run-id: 47166376771
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact
+      - name: Apply only the reviewed request admission overlay to the immutable Clean source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,subprocess,sys,zipfile
+          P=pathlib.Path
+          r=P(os.environ['RUNNER_TEMP'])
+          src=r/'exact/PUBLIC-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL.zip'
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          assert h(src.read_bytes())=='b6be37e7adcd917da65e51fea6a13a5cd872733fcddd8df32fc59f7f310431a6'
+          root=r/'overlay';root.mkdir()
+          with zipfile.ZipFile(src) as z:
+              assert z.testzip() is None
+              z.extractall(root)
+          base=P('release-ops/qa-local-public-field-ux-20261202')
+          patch=base/'db-backup-qa/admission'
+          result=json.loads(subprocess.check_output([sys.executable,str(patch/'apply_admission.py'),str(root)]))
+          assert result==json.loads((patch/'admission-static.json').read_text())
+          ns={};exec((base/'build_full_r3.py').read_text().split('local_zip,public_zip,delta_dir,out=map(P,sys.argv[1:]);',1)[0],ns)
+          d={p.relative_to(root).as_posix():p.read_bytes() for p in root.rglob('*') if p.is_file()}
+          v=d['VERSION.txt'].decode().strip()
+          assert v=='3.0.0-g3.6-workspace.35ju-ui-only-qa'
+          n='src/Update/emergency-owner-v1.json'
+          o=json.loads(d[n]);o['sha256']=h(d['src/Update/EmergencyOwnerCandidate.php']);d[n]=ns['J'](o)
+          n='resources/release-identity-v1.json'
+          i=json.loads(d[n]);a=ns['managed'](d);ex=set(i['source']['digest_excludes'])
+          i['source'].update(managed_file_count=len(a),canonical_file_count=len(set(a)-ex),canonical_tree_sha256=ns['CANON'](a,ex));d[n]=ns['J'](i)
+          d=ns['public_clean'](d)
+          old=ns['readzip'](src.read_bytes())
+          assert all(d[n]==old[n] for n in old if ns['stable'](n) or n.startswith('database/migrations/') or n in ('recovery.php','src/Recovery/StableRecoveryService.php'))
+          out=r/'clean-candidate';out.mkdir()
+          name='PUBLIC-ADMISSION-TEST-FIXTURE-NOT-INSTALL.zip';raw=ns['pack'](d)
+          (out/name).write_bytes(raw)
+          (out/'candidate-contract.json').write_text(json.dumps({'packages':[{'file':name,'sha256':h(raw),'version':v}],'production_authorized':False}))
+          (r/'admission-scope.json').write_text(json.dumps(result,indent=2))
+          print('PASS exact reviewed overlay, original protected and migration bytes',h(raw))
+          PY
+      - name: Empty Public install and pairing on actual MariaDB
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
+          python3 - <<'PY'
+          import fcntl,hashlib,http.cookiejar,json,os,pathlib,secrets,subprocess,time,urllib.request,urllib.error,zipfile
+          r=pathlib.Path(os.environ['RUNNER_TEMP'])
+          candidate=r/'clean-candidate'
+          contract=json.loads((candidate/'candidate-contract.json').read_text())
+          p=candidate/contract['packages'][0]['file']; sha=lambda x:hashlib.sha256(x).hexdigest()
+          assert sha(p.read_bytes())==contract['packages'][0]['sha256']
+          root=r/'empty-public';root.mkdir()
+          storage=r/'private-public';storage.mkdir()
+          with zipfile.ZipFile(p) as z:
+              z.extractall(root)
+          identity=json.loads((root/'tools/clean-install-identity-v1.json').read_text())
+          assert not (root/'config.php').exists() and not (root/'install.lock').exists()
+          log=(r/'clean-server.log').open('w')
+          proc=subprocess.Popen(['php8.3','-S','127.0.0.1:18080','-t',str(root),str(root/'index.php')],cwd=root,stdout=log,stderr=log)
+          opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+          def req(path,body=None):
+              data=None if body is None else json.dumps(body).encode()
+              request=urllib.request.Request('http://127.0.0.1:18080'+path,data=data,headers={'Content-Type':'application/json'})
+              try: res=opener.open(request,timeout=40)
+              except urllib.error.HTTPError as ex: res=ex
+              return res.status,res.read()
+          def api(action,body=None):
+              status,raw=req('/setup/api.php?action='+action,body)
+              return status,json.loads(raw)
+          try:
+              for _ in range(50):
+                  try:
+                      status,raw=req('/__sokna_route_probe__')
+                      if status==204:break
+                  except OSError:pass
+                  time.sleep(.2)
+              else:raise AssertionError('router did not start')
+              status,start=api('status');assert status==200 and start['success'] and not start['setup']['installed'],start
+              body=dict(csrf=start['csrf'],storage_dir=str(storage),db=dict(host='127.0.0.1',port='3306',name='sokna_clean_35ju_qa',user='root',password='fixture-db-only',pass_='fixture-db-only'),create_database=True,routing_probe_ok=True,owner_password='DisposableOwnerQA-123',emergency_password='DisposableEmergencyQA-123')
+              body['db']['pass']=body['db'].pop('pass_')
+              status,denied=api('install',dict(body,csrf='invalid'));assert status==403 and not (root/'config.php').exists(),denied
+              status,installed=api('install',body)
+              assert status==200 and installed['success'] and installed['installed'] and installed['owner_initialized'] and not installed['paired'],{k:v for k,v in installed.items() if k!='pairing_code'}
+              status,raw=req('/health');health=json.loads(raw)
+              assert status==200 and health['ok'] and health['applied_migrations']==13 and health['pending_migrations']==0 and health['emergency_ready'] and health['version']==contract['packages'][0]['version'],health
+              ledger=json.loads((storage/'routine-update-v2/state.json').read_text())
+              assert ledger['active_managed_tree_sha256']==identity['managed_tree_sha256']
+              pair=dict(pairing_code='000000000000000000',installation_id='fixture-clean-35ju',shared_secret=secrets.token_hex(32),display_name='Synthetic QA')
+              status,bad=api('pair',pair);assert status==401,bad
+              pair['pairing_code']=installed['pairing_code']
+              status,paired=api('pair',pair)
+              assert status==200 and paired['paired'] and paired['authority_epoch']==1 and paired['guest_intake_enabled'],paired
+              status,again=api('pair',pair);assert status==409,again
+              status,end=api('status');assert status==200 and end['setup']['paired']
+              # A separate process/owner uses the existing lifecycle mutex.
+              # Check read-only health and installed Setup admission, then release.
+              with (storage/'public-update-lifecycle.lock').open('rb') as guard:
+                  fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
+                  status,raw=req('/health');assert status==503
+                  status,raw=req('/setup/api.php?action=status');assert status==503
+                  fcntl.flock(guard,fcntl.LOCK_UN)
+              status,raw=req('/health');assert status==200 and json.loads(raw)['ok']
+              status,end=api('status');assert status==200 and end['setup']['paired']
+              print('PASS installed native HTTP admission under exclusive lifecycle lease and recovery after release')
+
+              with zipfile.ZipFile(p) as z:
+                  assert all(sha((root/n).read_bytes())==sha(z.read(n)) for n in z.namelist() if not n.endswith('/'))
+              assert sha(p.read_bytes())==contract['packages'][0]['sha256']
+              proof=dict(scope='ADMISSION_NATIVE_CLEAN_QA_NOT_FINAL',production_authorized=False,origin='empty directory and new MariaDB schema',target=health['version'],sha256=sha(p.read_bytes()),migrations=13,owner_initialized=True,pairing=True,replay_pair_rejected=True,managed_tree=identity['managed_tree_sha256'],all_zip_files_unchanged=True,exclusive_lease_admission=True)
+              (r/'clean-acceptance.json').write_text(json.dumps(proof,indent=2))
+              print('PASS CLEAN EMPTY INSTALL AND PAIRING QA ONLY',proof)
+          finally:
+              proc.terminate();proc.wait(timeout=10);log.close()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-PUBLIC-ADMISSION-NATIVE-CLEAN-PROOF-ONLY
+          path: |
+            ${{ runner.temp }}/clean-acceptance.json
+            ${{ runner.temp }}/admission-scope.json
+            ${{ runner.temp }}/clean-server.log
+          if-no-files-found: warn
