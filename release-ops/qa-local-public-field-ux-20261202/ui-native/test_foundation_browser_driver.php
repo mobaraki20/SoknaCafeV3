@@ -1,0 +1,81 @@
+<?php
+declare(strict_types=1);
+// Disposable test driver: real app HTTP routes; no production hosts or credentials.
+if(getenv('GITHUB_ACTIONS')!=='true'||getenv('SOKNA_UI_NATIVE_QA')!=='YES')throw new RuntimeException('isolated QA required');
+$root='/var/www/sokna-ui-native-qa';$fixture=getenv('RUNNER_TEMP').'/ui-qa/fixture';$variant=getenv('QA_VARIANT');
+if(!in_array($variant,['plain','host-ini'],true))throw new RuntimeException('fixture variant');
+$pub='https://native.sokna.test:18443';$loc='http://127.0.0.1:18080';$pass='disposable-sokna-native-ci';$owner='disposable-owner-native-ci';$emergency='disposable-emergency-native-ci';$admin='disposable-admin-native-ci';$id='qa-ui-native-001';$localWeb=$root.'/local/web';$publicWeb=$root.'/public/webroot';$bridge=$fixture.'/bridge-QA-NOT-INSTALL.zip';$successor=$fixture.'/successor-QA-NOT-INSTALL.zip';$receipt=json_decode(file_get_contents($fixture.'/receipt.json'),true,64,JSON_THROW_ON_ERROR);
+function ck(bool $b,string $label):void{if(!$b)throw new RuntimeException($label);echo 'PASS '.$label.PHP_EOL;}
+function db(string $name=''):PDO{global $pass; if(!in_array($name,['','sokna_ui_local','sokna_ui_public'],true))throw new RuntimeException('fixture DB only');return new PDO('mysql:host=127.0.0.1;port=3306;charset=utf8mb4'.($name===''?'':';dbname='.$name),'root',$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);}
+function req(string $origin,string $path,?array $data=null,?string $cookie=null,string $kind='json'):array{
+ global $pub,$loc;if(!in_array($origin,[$pub,$loc],true)||!str_starts_with($path,'/'))throw new RuntimeException('fixture URL only');
+ $c=curl_init($origin.$path);$headers=['Origin: '.$origin,'Sec-Fetch-Site: same-origin'];
+ if($data!==null){curl_setopt($c,CURLOPT_POST,true);if($kind==='json'){$headers[]='Content-Type: application/json';curl_setopt($c,CURLOPT_POSTFIELDS,json_encode($data,JSON_THROW_ON_ERROR));}elseif($kind==='form'){curl_setopt($c,CURLOPT_POSTFIELDS,http_build_query($data));}else{curl_setopt($c,CURLOPT_POSTFIELDS,$data);}}
+ curl_setopt_array($c,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>5,CURLOPT_TIMEOUT=>240,CURLOPT_HTTPHEADER=>$headers,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_NOPROXY=>'*',CURLOPT_SSL_VERIFYPEER=>true,CURLOPT_SSL_VERIFYHOST=>2]);
+ if($cookie!==null)curl_setopt_array($c,[CURLOPT_COOKIEFILE=>$cookie,CURLOPT_COOKIEJAR=>$cookie]);
+ $raw=curl_exec($c);$status=(int)curl_getinfo($c,CURLINFO_RESPONSE_CODE);$err=curl_error($c);curl_close($c);if($raw===false)throw new RuntimeException('HTTP transport '.$path.' '.$err);$body=json_decode($raw,true);return ['status'=>$status,'body'=>is_array($body)?$body:[],'html'=>$raw];
+}
+function browserQa(string $mode,string $archive):void{
+ if(getenv('QA_VARIANT')!=='plain'||!is_file($archive))throw new RuntimeException('browser fixture scope');
+ $script=getenv('QA_BROWSER_SCRIPT');if(!is_string($script)||!is_file($script))throw new RuntimeException('browser script unavailable');
+ $process=proc_open(['python',$script,$mode,$archive],[0=>['file','/dev/null','r'],1=>['pipe','w'],2=>['file',getenv('RUNNER_TEMP').'/proof/browser-error.log','a']],$pipes);
+ if(!is_resource($process))throw new RuntimeException('browser process failed');
+ echo stream_get_contents($pipes[1]);fclose($pipes[1]);ck(proc_close($process)===0,'real browser '.$mode);
+}
+function detail(array $r):string{return ' HTTP '.$r['status'].' code '.($r['body']['code']??$r['body']['error']??'');}
+function formToken(string $html,string $pattern):string{if(preg_match($pattern,$html,$m)!==1)throw new RuntimeException('CSRF token not found in actual response');return $m[1];}
+function readHash(string $file):?string{if(!is_file($file))return null;$out=[];$rc=1;exec('sudo -n sha256sum -- '.escapeshellarg($file),$out,$rc);if($rc!==0||preg_match('/^[a-f0-9]{64}/D',substr($out[0]??'',0,64),$m)!==1)throw new RuntimeException('fixture readback failed');return $m[0];}
+function fp(PDO $db,array $tables):array{$a=[];foreach($tables as $t){if(!preg_match('/^[a-z_]+$/D',$t))throw new RuntimeException('bad table');$r=$db->query('SELECT * FROM `'.$t.'`')->fetchAll();$rows=array_map(fn($x)=>json_encode($x,JSON_THROW_ON_ERROR),$r);sort($rows,SORT_STRING);$a[$t]=[count($rows),hash('sha256',implode("\n",$rows))];}return $a;}
+$cookie=$root.'/setup-cookie';$s=req($pub,'/setup/api.php?action=status',null,$cookie);ck($s['status']===200&&!$s['body']['setup']['installed']&&$s['body']['preflight']['ok'],'actual old 35jo setup preflight');
+$body=['csrf'=>$s['body']['csrf'],'db'=>['host'=>'127.0.0.1','port'=>'3306','name'=>'sokna_ui_public','user'=>'root','pass'=>$pass],'create_database'=>true,'routing_probe_ok'=>true,'owner_password'=>$owner,'emergency_password'=>$emergency,'storage_dir'=>'storage'];
+$bad=$body;$bad['csrf']='bad';$r=req($pub,'/setup/api.php?action=install',$bad,$cookie);ck($r['status']===403,'invalid Setup CSRF rejected');
+$r=req($pub,'/setup/api.php?action=install',$body,$cookie);ck($r['status']===200&&($r['body']['installed']??false)===true&&!$r['body']['paired'],'actual 35jo HTTP install'.detail($r));
+$secret=bin2hex(random_bytes(32));$r=req($pub,'/setup/api.php?action=pair',['installation_id'=>$id,'pairing_code'=>$r['body']['pairing_code'],'shared_secret'=>$secret,'display_name'=>'Disposable native QA']);ck($r['status']===200&&($r['body']['paired']??false),'actual paired Local binding'.detail($r));
+// Create a disposable existing Local fixture using its actual migration and seeding code.
+db()->exec('CREATE DATABASE sokna_ui_local CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');$cfg=['app'=>['timezone'=>'Asia/Tehran','data_dir'=>$root.'/local/data','session_lifetime'=>43200],'db'=>['host'=>'127.0.0.1','port'=>'3306','name'=>'sokna_ui_local','user'=>'root','pass'=>$pass,'charset'=>'utf8mb4'],'installation'=>['id'=>$id],'runtime'=>['local_token'=>bin2hex(random_bytes(32)),'local_base_url'=>$loc],'public'=>['base_url'=>$pub,'shared_secret'=>$secret]];
+file_put_contents($root.'/local/config.php','<?php return '.var_export($cfg,true).';');chmod($root.'/local/config.php',0600);
+file_put_contents($root.'/local/install.lock',json_encode(['format'=>'sokna-install-lock-v3','installation_id'=>$id]));file_put_contents($localWeb.'/.sokna-installation.json',json_encode(['format'=>'sokna-local-installation-binding-v1','installation_id'=>$id,'web_version'=>trim(file_get_contents($localWeb.'/VERSION.txt'))]));
+require $localWeb.'/bootstrap.php';$core=sokna_local_bootstrap($cfg);$p=$core->database();$core->migrations()->migrate('0059_menu_business_reconciliation_v4');$pw=password_hash($admin,PASSWORD_DEFAULT);$p->prepare("INSERT INTO users(username,password_hash,display_name,role,active) VALUES(?,?,?,'admin',1)")->execute(['qa-admin',$pw,'QA admin']);$uid=(int)$p->lastInsertId();$p->prepare("INSERT INTO remote_user_credentials(user_id,password_hash,credential_version,source_mode) VALUES(?,?,1,'local_password')")->execute([$uid,$pw]);$core->defaultContentSeeder()->seed($uid);$core->migrations()->migrate();ck(count($core->migrations()->appliedVersions())===94,'real Local 94-migration ledger');
+$localTables=['items','cafe_tables','orders','schema_migrations'];$localBefore=fp($p,$localTables);$pdo=db('sokna_ui_public');$pdo->prepare('INSERT INTO guest_publish_revisions(installation_id,revision_id,content_hash,snapshot_json,media_manifest_json,generated_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP())')->execute([$id,'qa-revision',hash('sha256','qa-revision'),'{}','[]']);$publicTables=['installations','installation_pairing_secrets','guest_publish_revisions','schema_migrations','auth_projections','remote_read_models','realtime_requests'];$publicBefore=fp($pdo,$publicTables);ck($publicBefore['schema_migrations'][0]===13&&$publicBefore['installations'][0]===1&&$publicBefore['guest_publish_revisions'][0]===1,'real Public ledger and nonempty synthetic data');
+$keep=[];foreach(['config.php','install.lock','php.ini','.user.ini','recovery.php','src/Recovery/StableRecoveryService.php','emergency.php','src/Emergency/PublicUpdateService.php'] as $n)$keep[$n]=readHash($publicWeb.'/'.$n);
+$log=getenv('RUNNER_TEMP').'/proof/local-http.log';$proc=proc_open([PHP_BINARY,'-d','upload_max_filesize=16M','-d','post_max_size=24M','-d','curl.cainfo=/etc/ssl/certs/ca-certificates.crt','-d','openssl.cafile=/etc/ssl/certs/ca-certificates.crt','-S','127.0.0.1:18080','-t',$localWeb.'/public'],[0=>['pipe','r'],1=>['file',$log,'a'],2=>['file',$log,'a']],$pipes,$localWeb);if(!is_resource($proc))throw new RuntimeException('Local server failed');
+try{
+ $lc=$root.'/local-cookie';$ready=false;for($i=0;$i<30;$i++){try{$s=req($loc,'/login.php',null,$lc);if($s['status']===200){$ready=true;break;}}catch(Throwable){}usleep(250000);}ck($ready,'real Local login page');
+ $r=req($loc,'/system/api.php',['action'=>'public_update_status']);ck($r['status']===401,'unauthenticated update denied');
+ $r=req($loc,'/login.php',['username'=>'qa-admin','password'=>$admin],$lc,'form');ck(in_array($r['status'],[302,303],true),'real Local admin session'.detail($r));
+ $r=req($loc,'/system/?tab=updates',null,$lc);ck($r['status']===200,'actual Local update panel');$csrf=formToken($r['html'],'/data-csrf="([a-f0-9]{64})"/');
+ $r=req($loc,'/system/api.php',['action'=>'public_update_status','csrf_token'=>'wrong'],$lc);ck($r['status']===419,'wrong Local CSRF denied');
+ $api=static function(string $action,array $extra=[])use($loc,$lc,$csrf):array{$r=req($loc,'/system/api.php',['action'=>$action,'csrf_token'=>$csrf]+$extra,$lc);ck($r['status']===200&&($r['body']['success']??false)===true,'Local HTTP '.$action.detail($r));return (array)$r['body']['public_update'];};
+ $state=static function()use($api):array{return $api('public_update_status')['routine_update'];};
+ $checkCommitted=static function(string $version,string $tree)use($state,$pub):void{$s=$state();ck(($s['active_version']??'')===$version&&($s['current_version']??'')===$version&&($s['managed_tree_sha256']??'')===$tree&&($s['managed_tree_matches_expected']??false)===true&&($s['pending_verification']??null)===null,'signed committed version and exact target tree '.$version);$h=req($pub,'/health');ck($h['status']===200&&($h['body']['ok']??false)===true&&($h['body']['database']??'')==='ready'&&($h['body']['applied_migrations']??0)===13&&($h['body']['pending_migrations']??-1)===0,'real Public health and unchanged 13 migrations');};
+ $upload=static function(string $path)use($loc,$lc,$csrf):array{$r=req($loc,'/system/public-update-upload.php',['csrf_token'=>$csrf,'package'=>new CURLFile($path,'application/zip',basename($path))],$lc,'multipart');ck($r['status']===200&&($r['body']['success']??false)===true,'actual Local multipart package stage'.detail($r));return $r['body']['public_update'];};
+ $before=$state();ck(($before['current_version']??'')===Sokna\Local\Domain\PublicEdge\PublicLegacyBridgePackage::ORIGIN,'exact legacy origin via signed status');
+
+ // First Emergency on the exact legacy installation must reject safely.
+ $legacyCookie=$root.'/legacy-emergency-cookie';$e=req($pub,'/emergency.php',null,$legacyCookie);ck($e['status']===200,'legacy Emergency login page');$et0=formToken($e['html'],'/name="csrf" value="([a-f0-9]{48})"/');$e=req($pub,'/emergency.php?action=login',['csrf'=>$et0,'emergency_password'=>$emergency],$legacyCookie,'form');ck($e['status']===303,'legacy Emergency authenticated');$e=req($pub,'/emergency.php',null,$legacyCookie);$et0=formToken($e['html'],'/name="csrf" value="([a-f0-9]{48})"/');
+ ck(array_key_exists('managed_tree_matches_expected',$before)&&$before['managed_tree_matches_expected']===null,'legacy clean has no committed Routine identity');
+ $e=req($pub,'/emergency.php?action=stage',['csrf'=>$et0,'package'=>new CURLFile($bridge,'application/zip',basename($bridge))],$legacyCookie,'multipart');ck($e['status']===200&&str_contains($e['html'],'(routine_owner_not_reconciled)'),'legacy first Emergency rejects unreconciled origin');$afterLegacy=$state();foreach(['current_version','active_version','managed_tree_sha256','expected_managed_tree_sha256','staged','pending_verification','activation_journal'] as $k)ck(($before[$k]??null)===($afterLegacy[$k]??null),'legacy refusal preserves '.$k);
+ // Independent complete database backup and restore, using only disposable schemas.
+ foreach(['sokna_ui_local'=>$p,'sokna_ui_public'=>$pdo] as $schema=>$db0){
+  $copy=$schema.'_backup';$names=$db0->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN);ck(count($names)>0,'complete backup table catalog '.$schema);$original=fp($db0,$names);
+  $dump=getenv('RUNNER_TEMP').'/'.$schema.'.sql';$env=getenv();$env['MYSQL_PWD']=$pass;$err=getenv('RUNNER_TEMP').'/proof/db-backup.log';
+  $args=['mariadb-dump','--no-defaults','--host=127.0.0.1','--port=3306','--user=root','--single-transaction','--quick',$schema];$procDump=proc_open($args,[0=>['file','/dev/null','r'],1=>['file',$dump,'w'],2=>['file',$err,'a']],$dumpPipes,null,$env);ck(is_resource($procDump)&&proc_close($procDump)===0&&filesize($dump)>100,'real full dump '.$schema);$dumpHash=hash_file('sha256',$dump);
+  db()->exec('CREATE DATABASE `'.$copy.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');$restore=proc_open(['mariadb','--no-defaults','--host=127.0.0.1','--port=3306','--user=root',$copy],[0=>['file',$dump,'r'],1=>['file','/dev/null','w'],2=>['file',$err,'a']],$restorePipes,null,$env);ck(is_resource($restore)&&proc_close($restore)===0&&hash_file('sha256',$dump)===$dumpHash,'independent complete restore '.$schema);
+  $other=new PDO('mysql:host=127.0.0.1;port=3306;dbname='.$copy.';charset=utf8mb4','root',$pass,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);$tz=(string)$db0->query('SELECT @@session.time_zone')->fetchColumn();$other->exec('SET time_zone = '.$other->quote($tz));ck((string)$other->query('SELECT @@session.time_zone')->fetchColumn()===$tz,'restore comparison uses identical session timezone '.$schema);$restoredNames=$other->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN);$actual=fp($other,$names);if($actual!==$original){$diff=[];foreach($original as $table=>$digest)if(($actual[$table]??null)!==$digest)$diff[]=$table;echo 'RESTORE_CONTENT_MISMATCH_TABLES '.implode(',',$diff).PHP_EOL;}ck($restoredNames===$names&&$actual===$original,'all restored table contents exact '.$schema);$other=null;
+ }
+
+ browserQa('foundation',$bridge);
+ $checkCommitted($receipt['public_bridge_version'],$receipt['bridge_tree']);
+ if($variant==='host-ini'){
+  // Model host-managed settings changing BETWEEN completed transactions.
+  $cmd=['sudo','-n','tee','-a',$publicWeb.'/php.ini'];$q=proc_open($cmd,[0=>['pipe','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']],$pp);ck(is_resource($q),'fixture host configuration edit');fwrite($pp[0],"\n; test host changed between completed updates\n");fclose($pp[0]);ck(proc_close($q)===0,'host configuration change applied');$changed=readHash($publicWeb.'/php.ini');ck($changed!==$keep['php.ini'],'host configuration has different hash');$keep['php.ini']=$changed;$checkCommitted($receipt['public_bridge_version'],$receipt['bridge_tree']);
+ }
+ // Browser exercises the actual independent Emergency forms.
+ browserQa('emergency',$successor);$checkCommitted($receipt['public_successor_version'],$receipt['successor_tree']);
+ $api('public_update_rollback');$checkCommitted($receipt['public_bridge_version'],$receipt['bridge_tree']);
+ browserQa('successor',$successor);$checkCommitted($receipt['public_successor_version'],$receipt['successor_tree']);
+ foreach($keep as $n=>$h)ck(readHash($publicWeb.'/'.$n)===$h,'preserved '.$n);
+ ck(fp($p,$localTables)===$localBefore,'Local business and migration rows unchanged');ck(fp($pdo,$publicTables)===$publicBefore,'Public business, pairing and migration rows unchanged');
+ ck(hash_file('sha256',$bridge)===$receipt['bridge_sha256']&&hash_file('sha256',$successor)===$receipt['successor_sha256'],'input archives unchanged');
+ echo 'PASS EXACT_231HE_FOUNDATION_BROWSER_DB_SCOPE'.PHP_EOL;
+}finally{proc_terminate($proc);proc_close($proc);}
