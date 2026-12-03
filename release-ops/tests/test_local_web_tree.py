@@ -64,3 +64,18 @@ class LocalWebTreeTest(unittest.TestCase):
     def test_wrong_version(self):
         d=fixture();d["VERSION.txt"]=b"wrong"
         self.assertIn("LOCAL_WEB_TREE_IDENTITY_MISMATCH",self.inspect(d)["errors"])
+
+    def test_exact_cumulative_qa_pin(self):
+        d=fixture();n="resources/release-identity-v1.json";i=json.loads(d[n])
+        i["source"]["source_ref"]="Exact cumulative QA source SHA256:"+"b"*64;d[n]=J(i)
+        r=self.inspect(d)
+        self.assertEqual(r["static"],"PASS",r["errors"])
+        self.assertFalse(r["release_authorized"])
+        self.assertIn("LOCAL_WEB_TREE_SOURCE_AUTHORITY_REQUIRES_INDEPENDENT_PINNED_ARCHIVE",r["not_proven"])
+    def test_cumulative_qa_pin_mismatch_and_ambiguous_suffix(self):
+        for ref in ("Exact cumulative QA source SHA256:"+"c"*64,
+                    "Exact cumulative QA source SHA256:"+"b"*64+" suffix",
+                    "prefix Exact cumulative QA source SHA256:"+"b"*64):
+            d=fixture();n="resources/release-identity-v1.json";i=json.loads(d[n])
+            i["source"]["source_ref"]=ref;d[n]=J(i)
+            self.assertIn("LOCAL_WEB_TREE_SOURCE_PIN_MISMATCH",self.inspect(d)["errors"])

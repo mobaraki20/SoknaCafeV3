@@ -57,8 +57,14 @@ def check_local_web_tree(z, actual, result):
             or source.get("canonical_tree_sha256") != digest):
         fail("LOCAL_WEB_TREE_CANONICAL_DIGEST_MISMATCH")
     pin = prov.get("consolidated_source_sha256")
+    # The 231hd/he producer wrote an exact SHA-pinned QA reference using
+    # a different literal prefix. Accept that exact historical grammar,
+    # never arbitrary suffix/prefix text and never a different digest.
+    ref = source.get("source_ref")
     if (not isinstance(pin, str) or not re.fullmatch(r"[a-f0-9]{64}", pin)
-            or not str(source.get("source_ref", "")).startswith("SHA256:" + pin + " ")):
+            or not isinstance(ref, str)
+            or not (ref.startswith("SHA256:" + pin + " ")
+                    or ref == "Exact cumulative QA source SHA256:" + pin)):
         fail("LOCAL_WEB_TREE_SOURCE_PIN_MISMATCH")
     imports = re.findall(r'''require_once\s+__DIR__\s*\.\s*['"]/([^'"]+)['"]''', z.read("bootstrap.php").decode("utf-8"))
     if any(p not in actual for p in imports):
