@@ -1,0 +1,19 @@
+{
+  "scope": "POSTCOMMIT_VISIBILITY_FIX_QA_ONLY",
+  "production_authorized": false,
+  "files": {
+    "src/Health/PublicHealthService.php": {
+      "before": "876666b2b06c2e217c0a443a893fd144d60402a7cfb4440b32af19fc1213d926",
+      "after": "6288f31c7c5537bcbbc1b98fd2a338bce0cf7a8d344d52d02f5ac758e3f8db2d"
+    },
+    "src/Update/IndependentEmergencyRoutineBridge.php": {
+      "before": "9bb74785d80975c55ae1cd87d36b5e4059dd0228b8ad3659303b1d8f65d90b89",
+      "after": "16e0429210417871d1a5295b4a2614e4ed065d6e5455204c81d5fbe9a729c9e7"
+    },
+    "src/Update/RoutinePublicUpdateService.php": {
+      "before": "609e5327b3a7ef3696bd8e1aa74ccf9b48e38d1c92d21f116b84504112f3cf78",
+      "after": "f26e9c1a2f27e65e4e44f5ea9d905873d2f0ed97fb3f4f88106a0034c287e5c4"
+    }
+  },
+  "other_files_unchanged": true
+}

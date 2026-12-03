@@ -1,0 +1,14 @@
+PASS canonical ledger is truthful and unfinished
+PASS status owner returns non-mutating pending state
+PASS status preserves ledger and marker
+PASS health does not advertise complete release
+PASS existing Emergency console commit condition is visible
+PASS Emergency presentation preserves authoritative state
+PASS exact frozen Local cannot identify postcommit-only continuation
+PASS exact frozen Local still recognizes ordinary precommit resume
+PASS interruption after marker removal still appears pending
+PASS partial final-release state cannot report success
+PASS malformed final-release state fails closed
+PASS changed staged bytes fail closed
+PASS completed canonical state still appears complete
+PASS READ_ONLY_CONTRACT_FIXTURE_NOT_NATIVE_DB_OR_HTTP
