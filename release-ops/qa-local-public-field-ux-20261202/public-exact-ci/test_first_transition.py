@@ -11,8 +11,13 @@ r=P(os.environ['RUNNER_TEMP']).resolve();scope=r/'origin-fixture';target_dir=r/'
 proof=json.loads((scope/'origin-receipt.json').read_bytes());receipt=json.loads((target_dir/'receipt.json').read_bytes())
 assert proof['production_authorized'] is False and receipt['production_authorized'] is False
 route=os.environ['QA_ROUTE'];assert route in ('routine','emergency')
+profile=os.environ.get('QA_PROFILE','exact-transition');assert profile in ('exact-transition','guarded-current')
+guarded=profile=='guarded-current'
+assert proof['scope']==('GUARDED_CURRENT_OWNER_FIXTURE_ONLY' if guarded else 'EXACT_ORIGIN_FIXTURE_ONLY')
 archive=scope/'origin-clean-fixture.zip';assert H(archive.read_bytes())==proof['origin_zip_sha256']
-update=target_dir/os.environ['UPDATE_FILE'];raw=update.read_bytes();assert H(raw)==os.environ['UPDATE_SHA']==proof['target_sha256']
+update=(scope/proof['target_file']) if guarded else target_dir/os.environ['UPDATE_FILE'];raw=update.read_bytes();assert H(raw)==proof['target_sha256']
+if not guarded:assert H(raw)==os.environ['UPDATE_SHA']
+else:assert proof['origin_zip_sha256']==receipt['packages'][next(n for n in receipt['packages'] if '-CLEAN-' in n)]
 with zipfile.ZipFile(update) as z:
     manifest=json.loads(z.read('manifest.json'));payload={n[8:]:H(z.read(n)) for n in z.namelist() if n.startswith('payload/')}
 assert manifest['version']==proof['target_version'] and manifest['compatibility']['supported_baselines']==[proof['origin']]
@@ -82,13 +87,14 @@ try:
     # before the independent snapshot. There are no external writers here.
     sql(DB,"INSERT INTO guest_publish_revisions(installation_id,revision_id,content_hash,snapshot_json,media_manifest_json,generated_at) VALUES('fixture-first-transition','qa-revision',SHA2('qa-revision',256),'{}','[]',UTC_TIMESTAMP())")
     stop();before=snapshot(DB);assert before['schema_migrations']['rows']==proof['migrations'] and before['guest_publish_revisions']['rows']==1
-    dump=r/'pretransition-fixture.sql'
-    with dump.open('xb') as f:subprocess.run(['mariadb-dump',*args,'--single-transaction','--quick',DB],env=env,stdout=f,stderr=log,check=True)
-    assert dump.stat().st_size>100;dump_sha=H(dump.read_bytes())
-    sql('',f'CREATE DATABASE {RESTORE} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')
-    with dump.open('rb') as f:subprocess.run(['mariadb',*args,RESTORE],env=env,stdin=f,stdout=subprocess.DEVNULL,stderr=log,check=True)
-    assert snapshot(RESTORE)==before and snapshot(DB)==before and H(dump.read_bytes())==dump_sha
-    print('PASS independent fixture backup and restore of all 28 tables before transition',flush=True)
+    if not guarded:
+        dump=r/'pretransition-fixture.sql'
+        with dump.open('xb') as f:subprocess.run(['mariadb-dump',*args,'--single-transaction','--quick',DB],env=env,stdout=f,stderr=log,check=True)
+        assert dump.stat().st_size>100;dump_sha=H(dump.read_bytes())
+        sql('',f'CREATE DATABASE {RESTORE} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')
+        with dump.open('rb') as f:subprocess.run(['mariadb',*args,RESTORE],env=env,stdin=f,stdout=subprocess.DEVNULL,stderr=log,check=True)
+        assert snapshot(RESTORE)==before and snapshot(DB)==before and H(dump.read_bytes())==dump_sha
+        print('PASS independent fixture backup and restore of all 28 tables before transition',flush=True)
     protected=['config.php','install.lock','emergency.php','recovery.php','src/Recovery/StableRecoveryService.php']
     with zipfile.ZipFile(archive) as z:protected+=list(n for n in z.namelist() if n.startswith('src/Emergency/'))
     keep={n:H((root/n).read_bytes()) for n in protected};trust=root/'resources/update-trust-v1.json';trust_hash=H(trust.read_bytes()) if trust.is_file() else None
@@ -125,6 +131,14 @@ try:
     pending=state()['pending_verification'];journal=state()['activation_journal'];marker=storage/'routine-update-v2/activation.lock'
     assert pending['version']==proof['target_version'] and marker.exists()
     assert all(H((root/n).read_bytes())==h for n,h in payload.items())
+    if guarded:
+        assert journal.get('lab_db_backup_required') is True and journal.get('lab_db_backup_verified') is True and pending.get('lab_db_backup_required') is True
+        tx=pending['transaction_id'];vault=storage/'maintenance-v4/public-db-recovery-v1';backup=vault/(tx+'.sokna-db');bound=vault/(tx+'.receipt')
+        assert backup.is_file() and bound.is_file() and backup.stat().st_size>100
+        dump_sha=H(backup.read_bytes());bound_sha=H(bound.read_bytes())
+        helper=P(__file__).resolve().parent.parent/'db-backup-qa/backup-integration/restore_actual_fixture.php'
+        subprocess.run(['php8.3',str(helper),str(root),str(storage),tx],check=True)
+        print('PASS actual guarded-owner encrypted transaction backup independently restored',flush=True)
     # Restart between activation and commit. This exercises an actual process
     # restart, not an injected failure during file replacement or DDL.
     stop();assert state()['pending_verification']==pending and marker.exists();start()
@@ -134,10 +148,11 @@ try:
     st=state();assert st['active_version']==proof['target_version'] and st['active_product_tree_sha256']==proof['target_tree_sha256'] and st['pending_verification'] is None and not marker.exists()
     code,h=req('/health');health=json.loads(h);assert code==200 and health['ok'] and health['version']==proof['target_version'] and health['applied_migrations']==proof['migrations'] and health['pending_migrations']==0
     stop();after=snapshot(DB);changed={n for n in before if before[n]!=after[n]};assert changed <= {'request_nonces','public_emergency_audit','auth_security_audit'},sorted(changed)
-    assert snapshot(RESTORE)==before and H(dump.read_bytes())==dump_sha
+    if guarded:assert H(backup.read_bytes())==dump_sha and H(bound.read_bytes())==bound_sha
+    else:assert snapshot(RESTORE)==before and H(dump.read_bytes())==dump_sha
     assert all(H((root/n).read_bytes())==h for n,h in keep.items()) and (H(trust.read_bytes()) if trust.is_file() else None)==trust_hash
     assert all(H((root/n).read_bytes())==h for n,h in payload.items()) and H(update.read_bytes())==H(raw)
-    result={**proof,'native_acceptance':'PASS_EXACT_DISPOSABLE_TRANSITION_ONLY','route':route,'exact_update_committed':True,'restart_before_commit':True,'independent_fixture_backup_restore':True,'backup_sha256':dump_sha,'tables_restored':28,'business_tables_preserved':True,'changed_audit_tables':sorted(changed),'automatic_first_transition_backup_proven':False,'guarded_origin_backup_required':bool(journal.get('lab_db_backup_required',False)),'production_authorized':False}
-    (r/'transition-receipt.json').write_text(json.dumps(result,indent=2)+'\n');print('PASS exact historical-origin transition in disposable CI only',flush=True)
+    result={**proof,'native_acceptance':('PASS_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY' if guarded else 'PASS_EXACT_DISPOSABLE_TRANSITION_ONLY'),'route':route,'exact_update_committed':True,'restart_before_commit':True,'independent_fixture_backup_restore':not guarded,'automatic_guarded_owner_backup_restore':guarded,'backup_sha256':dump_sha,'tables_restored':28,'business_tables_preserved':True,'changed_audit_tables':sorted(changed),'automatic_first_transition_backup_proven':False,'guarded_origin_backup_required':bool(journal.get('lab_db_backup_required',False)),'production_authorized':False}
+    (r/'transition-receipt.json').write_text(json.dumps(result,indent=2)+'\n');print('PASS '+profile+' in disposable CI only',flush=True)
 finally:
     stop();log.close()
