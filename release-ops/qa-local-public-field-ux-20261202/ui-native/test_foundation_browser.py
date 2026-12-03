@@ -37,12 +37,18 @@ with sync_playwright() as pw:
         with page.expect_response(lambda r:r.request.method=='POST' and 'action=stage' in r.url) as reply:
             stage.locator('button[type=submit]').click()
         check('Emergency stage form HTTP',reply.value.status==200)
+        # The independent owner places activation and fresh commit in a
+        # collapsed disclosure. Open the real visible summary on each response.
+        disclosure=page.locator('details').filter(has=page.locator('form[action="?action=activate"]')).first
+        if disclosure.get_attribute('open') is None: disclosure.locator('summary').first.click()
         activate=page.locator('form[action="?action=activate"]')
         expect(activate.locator('button[type=submit]')).to_be_enabled()
         activate.locator('input[name=confirmation]').check()
         with page.expect_response(lambda r:r.request.method=='POST' and 'action=activate' in r.url) as reply:
             activate.locator('button[type=submit]').click()
         check('Emergency activate form HTTP',reply.value.status==200)
+        disclosure=page.locator('details').filter(has=page.locator('form[action="?action=commit"]')).first
+        if disclosure.get_attribute('open') is None: disclosure.locator('summary').first.click()
         commit=page.locator('form[action="?action=commit"]')
         expect(commit).to_be_visible()
         commit.locator('input[name=confirmation]').check()
