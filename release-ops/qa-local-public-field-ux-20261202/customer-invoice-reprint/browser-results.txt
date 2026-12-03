@@ -1,0 +1,31 @@
+PASS 390: only completed, valid invoice exposes action
+PASS 390: action visible within expanded invoice
+PASS 390: disabled during in-flight
+PASS 390: duplicate click suppressed
+PASS 390: exact existing receipt API, subpath and CSRF, no payment fields
+PASS 390: truthful queued feedback, intentional reprint possible
+PASS 390: lost response is uncertain, no automatic retry
+PASS 390: explicit retry same request ID, separate deliberate print new ID
+PASS 390: blocked print warning
+PASS 390: wrong response identity not claimed success
+PASS 390: in-flight survives account refresh
+PASS 390: paid customer also has historical receipt action
+PASS 390: stale old account action cannot submit
+PASS 390: correct current invoice and server denial shown
+PASS 390: no runtime JS errors
+PASS 1280: only completed, valid invoice exposes action
+PASS 1280: action visible within expanded invoice
+PASS 1280: disabled during in-flight
+PASS 1280: duplicate click suppressed
+PASS 1280: exact existing receipt API, subpath and CSRF, no payment fields
+PASS 1280: truthful queued feedback, intentional reprint possible
+PASS 1280: lost response is uncertain, no automatic retry
+PASS 1280: explicit retry same request ID, separate deliberate print new ID
+PASS 1280: blocked print warning
+PASS 1280: wrong response identity not claimed success
+PASS 1280: in-flight survives account refresh
+PASS 1280: paid customer also has historical receipt action
+PASS 1280: stale old account action cannot submit
+PASS 1280: correct current invoice and server denial shown
+PASS 1280: no runtime JS errors
+PASS 30 real-browser assertions; synthetic transport only

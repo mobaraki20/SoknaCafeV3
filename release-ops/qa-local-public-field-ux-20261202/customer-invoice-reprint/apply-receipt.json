@@ -1,0 +1,41 @@
+{
+  "after_sha256": "b7ea6ddea8d0a920a5ba5667a40ddcaef54b00f16a607b2ff083ef8816f8f759",
+  "before_sha256": "19e1a32a3684381e6b682ea1b559887d912f808eb470a097ff2b7419288de648",
+  "browser_assertions": 30,
+  "browser_results_sha256": "98001813d7fd567d1c977b27a6c93f0acb74a3a5754eb6d15bc84ca8321b10dd",
+  "browser_scope": "actual Local template and JS/CSS, Chromium 390 and 1280, offline document and synthetic fetch, no live DB/print",
+  "changed_path": "public/assets/subscribers-workspace.js",
+  "existing_route": "finance/api.php action=receipt_reprint",
+  "limitations": "Manual explicit same-ID retry is page-scoped, no persisted or automatic retry; no live auth/MariaDB/printer. Public remote customer view unchanged. Initial navigation blocked by environment; offline fixture corrected.",
+  "local_files": 629,
+  "local_migrations": 94,
+  "local_other_files_unchanged": 628,
+  "local_source_pins_sha256": "2788851b3d8b6035b8e86084dfe4ff0fff9a92efd35a6f14cbe30ae5c62750d0",
+  "manifest_note": "preview only; regenerate using new immutable release version and exact updated pins before identity stamping; original source metadata remains unchanged",
+  "parent": "f276c343576a5ac405ff6674215076b8c7001612",
+  "production_authorized": false,
+  "public_files_unchanged": 267,
+  "public_migrations": 13,
+  "public_source_pins_sha256": "d42161d0e2267c95680720e94aa5d0bfc349d000ab479b1668fcef254b81cc98",
+  "scope": "USER_APPROVED_LOCAL_CUSTOMER_INVOICE_REPRINT_QA_ONLY",
+  "shared_manifest_preview_sha256": "87351c9cd5322fd69558ddee3290e2b096eac5b0d564dbd2104d3074d5fb0c2f",
+  "shared_manifest_preview_subscriber_exception": {
+    "comparison": "host-adapter-with-shared-visual-contract",
+    "local_path": "public/assets/subscribers-workspace.js",
+    "local_sha256": "b7ea6ddea8d0a920a5ba5667a40ddcaef54b00f16a607b2ff083ef8816f8f759",
+    "local_size_bytes": 37378,
+    "owner": "subscribers-host-capabilities",
+    "public_path": "assets/subscribers-workspace.js",
+    "public_sha256": "733a9a933307289b9a20f083826620b843a4ff2ddaed5d9dd46e57e1036a74b5",
+    "public_size_bytes": 21108,
+    "reason": "Local has client ledger pagination/payment and write forms; Public has projected account read and feature gating.",
+    "reviewed_at": "2026-10-24"
+  },
+  "unchanged_backend_sha256": {
+    "public/finance/api.php": "494e1decba6a421e203b74190b0a4b0afdb679d96307483aae402424c141fe8c",
+    "public/subscribers/api.php": "1894e7bf3d399142c5e0cb72374e29c3ef65d825485ef2780259fcb1ee45b183",
+    "src/Domain/Finance/FinanceWorkspaceService.php": "1e6c19ae6a07ce49a135da1c6062a6f9787596e048366c8dc182266742cd129e",
+    "src/Domain/Finance/SettlementService.php": "158b430f72817114f5b99a98fcee2a49071eb3ddc881230ac35a498a2ab638d5",
+    "src/Domain/Printing/PrintService.php": "dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34"
+  }
+}
