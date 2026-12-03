@@ -1,0 +1,15 @@
+{
+    "status": "PASS_READ_ONLY_PACKAGE_IDENTITY",
+    "checks": [
+        "real_clean_baseline_readonly",
+        "real_routine_managed_tree",
+        "real_emergency_managed_tree",
+        "reject_changed_managed_bytes",
+        "reject_changed_protected_bytes",
+        "restored_exact_fixture",
+        "no_install_or_state_created"
+    ],
+    "managed_tree": "601cf4a71b015955bcd97208cf4dea6fc8eb6320708c576137d9395d97629a07",
+    "native_install_executed": false,
+    "production_authorized": false
+}
