@@ -1,10 +1,18 @@
 #!/usr/bin/env python3
 """Exact QA replay from existing CI artifact; never export package or personal data."""
-import argparse, hashlib, io, json, pathlib, re, sys, tempfile
+import argparse, hashlib, io, json, pathlib, re, subprocess, sys, tempfile
 P=pathlib.Path
 BASE=P(__file__).resolve().parent.parent
 sys.path.insert(0,str(BASE/'local-231hf-private-pair'))
 from build_local_qa_pair import H,J,readzip,zipbytes,tree,VERSION,RID,META,FUNCTIONAL,PARENT,LOCAL_PINS,PREVIEW
+
+def pinned_git_bytes(path, expected):
+    # Git's immutable blob, not a platform-dependent CRLF worktree copy.
+    root=P(subprocess.check_output(['git','rev-parse','--show-toplevel'],cwd=BASE,text=True).strip())
+    rel=path.relative_to(root).as_posix()
+    raw=subprocess.check_output(['git','show','HEAD:'+rel],cwd=root)
+    assert H(raw)==expected, 'PINNED_GIT_BLOB_DRIFT:'+rel
+    return raw
 
 def patch_bytes(raw, diff):
     old=raw.decode('utf-8').splitlines(keepends=True)
@@ -48,11 +56,11 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         t=P(tmp);n='public/assets/subscribers-workspace.js';p=t/n;p.parent.mkdir(parents=True);p.write_bytes(local[n]);apply(t);local[n]=p.read_bytes()
     pin=BASE/'customer-invoice-reprint/local-source-pins.json'
-    assert H(pin.read_bytes())==LOCAL_PINS
-    assert {n:H(b) for n,b in local.items()}==json.loads(pin.read_bytes())['files']
+    pin_raw=pinned_git_bytes(pin,LOCAL_PINS)
+    assert {n:H(b) for n,b in local.items()}==json.loads(pin_raw)['files']
     assert {n for n in old if old[n]!=local[n]}==FUNCTIONAL
-    preview=BASE/'customer-invoice-reprint/SHARED_STAFF_UI_MANIFEST.preview.json';assert H(preview.read_bytes())==PREVIEW
-    shared=json.loads(preview.read_bytes());shared['local_version']=VERSION
+    preview=BASE/'customer-invoice-reprint/SHARED_STAFF_UI_MANIFEST.preview.json'
+    shared=json.loads(pinned_git_bytes(preview,PREVIEW));shared['local_version']=VERSION
     sharedbytes=(json.dumps(shared,ensure_ascii=False,sort_keys=True,indent=2)+'\n').encode();assert H(sharedbytes)==r['shared_manifest_sha256']
     local['resources/SHARED_STAFF_UI_MANIFEST.json']=sharedbytes;local['VERSION.txt']=(VERSION+'\n').encode()
     meta=json.loads(local['resources/release-identity-v1.json']);ex=set(meta['source']['digest_excludes']);assert ex=={'resources/release-identity-v1.json','resources/build-provenance.json'}

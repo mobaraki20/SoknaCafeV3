@@ -64,7 +64,7 @@ jobs:
           run-id: 47094243083
           github-token: ${{ github.token }}
           path: parent
-      - name: Replay exact pair locally; reject any byte drift
+      - name: Replay exact pair from pinned Git blobs; reject any byte drift
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
