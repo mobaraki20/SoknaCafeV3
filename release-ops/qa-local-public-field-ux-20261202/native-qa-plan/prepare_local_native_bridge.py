@@ -94,12 +94,17 @@ var paths=new MaintenancePaths(Path.Combine(root,"Maintenance"));''')
     print('PASS registered QA-only native bridge preparation; product admission unchanged')
 
 def main():
-    a=argparse.ArgumentParser(description=__doc__);a.add_argument('--github-output',type=P);a.add_argument('--reference-root',type=P);a.add_argument('--native-root',type=P);a.add_argument('--check-target',type=P);args=a.parse_args();loaded=load();p,r,v,origins,catalog,matrix=loaded
+    a=argparse.ArgumentParser(description=__doc__);a.add_argument('--github-output',type=P);a.add_argument('--reference-root',type=P);a.add_argument('--native-root',type=P);a.add_argument('--check-target',type=P);a.add_argument('--profile',choices=['bridge-only','controlled-panel'],default='bridge-only');args=a.parse_args();loaded=load();p,r,v,origins,catalog,matrix=loaded
     if args.github_output:
+        if args.profile=='controlled-panel':
+            c=json.loads((HERE/'controlled-panel-evidence-receipt.json').read_bytes())
+            need(c['status']=='PASS_EVIDENCE_REUSE_REVIEW_ONLY' and c['current_web_sha256']==v['clean_sha256'] and c['quarantine_sha256']==v['update_sha256'] and c['historical_engine_evidence_reused'] is True and c['new_controlled_outer_created'] is False and c['production_authorized'] is False and c['distribution_authorized'] is False and sha(c['expected_controlled_sha256']),'CONTROLLED_EVIDENCE_SCOPE')
+            matrix=[x for x in matrix if x['fault']=='none'];need(len(matrix)==2,'REMAINING_CASES')
+            v={**v,'expected_controlled_sha256':c['expected_controlled_sha256']}
         out={**v,'matrix':json.dumps({'include':matrix},separators=(',',':'))}
         with args.github_output.open('a',encoding='utf-8',newline='\n') as f:
             for k,x in out.items():
-                if k in ('update_file','update_sha256','parent_run_id','parent_artifact','parent_file','migration_count','matrix'):f.write(f'{k}={x}\n')
+                if k in ('update_file','update_sha256','parent_run_id','parent_artifact','parent_file','migration_count','matrix','expected_controlled_sha256'):f.write(f'{k}={x}\n')
     elif args.reference_root and args.native_root:prepare(args.reference_root.resolve(),args.native_root.resolve(),loaded)
     elif args.check_target:
         z=zipmap(args.check_target.read_bytes());m=json.loads(z['release-set.json']);need(H(args.check_target.read_bytes())==v['update_sha256'] and H(z['artifacts/local/web.zip'])==v['clean_sha256'],'TARGET_SHA');need(m['targets']['local']==r['target'] and m['for_install'] is False and m['production_pass'] is False and m['signature'] is None and m['status']=='QA_ONLY_NOT_INSTALL','TARGET_QUARANTINE');print(json.dumps({'status':'PASS_REGISTERED_MATRIX_AND_QUARANTINE_INPUT_ONLY','cases':len(matrix),'origins':sorted(origins),'target_sha256':v['update_sha256'],'native_acceptance':'NOT_RUN','distribution_authorized':False},indent=2))

@@ -1,4 +1,4 @@
-name: Local exact quarantined native bridge QA - registered inputs
+name: Local native QA - registered bridge or controlled panel
 on:
   push:
     branches: [qa/local-public-field-ux-20261202]
@@ -8,7 +8,16 @@ on:
       - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-receipt.json'
       - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-replay.json'
       - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_local_native_bridge.py'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/controlled_panel_evidence.py'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/controlled-panel-evidence.json'
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/controlled-panel-evidence-receipt.json'
   workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        options: [controlled-panel, bridge-only]
+        default: controlled-panel
+        required: true
 permissions:
   contents: read
   actions: read
@@ -24,6 +33,7 @@ jobs:
       parent_artifact: ${{ steps.params.outputs.parent_artifact }}
       parent_file: ${{ steps.params.outputs.parent_file }}
       migration_count: ${{ steps.params.outputs.migration_count }}
+      expected_controlled_sha256: ${{ steps.params.outputs.expected_controlled_sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +43,9 @@ jobs:
           python-version: '3.13.5'
       - name: Read registered matrix for necessary native jobs only
         id: params
-        run: python release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_local_native_bridge.py --github-output "$GITHUB_OUTPUT"
+        env:
+          QA_PROFILE: ${{ inputs.profile || 'controlled-panel' }}
+        run: python release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_local_native_bridge.py --profile "$QA_PROFILE" --github-output "$GITHUB_OUTPUT"
   native:
     needs: inputs
     runs-on: windows-latest
@@ -43,6 +55,8 @@ jobs:
       max-parallel: 6
       matrix: ${{ fromJSON(needs.inputs.outputs.matrix) }}
     env:
+      QA_PROFILE: ${{ inputs.profile || 'controlled-panel' }}
+      EXPECTED_CONTROLLED_SHA: ${{ needs.inputs.outputs.expected_controlled_sha256 }}
       SOKNA_R186_CI_ONLY: 'YES'
       SOKNA_BASE_LEDGER: ${{ matrix.ledger }}
       SOKNA_ORIGIN: ${{ matrix.origin }}
@@ -137,6 +151,7 @@ jobs:
           if($LASTEXITCODE-ne0 -or !(Test-Path $zip)){throw 'EXACT_VENDOR_DOWNLOAD_FAILED'}
           if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne$hash){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
       - name: Native admission refusal and existing QA-only component bridge
+        if: ${{ env.QA_PROFILE == 'bridge-only' }}
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -163,6 +178,7 @@ jobs:
             }
           }finally{Pop-Location}
       - name: Verify native component and refusal receipts without claiming panel acceptance
+        if: ${{ env.QA_PROFILE == 'bridge-only' }}
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -176,10 +192,63 @@ jobs:
           if($q.status-ne'PASS' -or $q.package_sha256-cne$actual -or !$q.stage_rejected -or !$q.preflight_only -or $q.stage_or_sequence_created -or $q.distribution_authorized -or $q.actual_panel_activation_tested){throw 'QUARANTINE_RECEIPT_INVALID'}
           Write-Host "PASS exact native component bridge and quarantine refusal $env:SOKNA_ORIGIN $env:SOKNA_FAULT"
       - uses: actions/upload-artifact@v4
+        if: ${{ env.QA_PROFILE == 'bridge-only' }}
         with:
           name: SOKNA-LOCAL-EXACT-BRIDGE-${{ matrix.origin }}-${{ matrix.fault }}-RECEIPTS-ONLY
           path: |
             ${{ runner.temp }}/matrix-receipt.json
             ${{ runner.temp }}/quarantine-admission-receipt.json
+            ${{ runner.temp }}/maintenance-source-receipt.json
+          if-no-files-found: error
+      - name: Normal panel acceptance only, with validated historical engine evidence
+        if: ${{ env.QA_PROFILE == 'controlled-panel' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $base=Get-ChildItem "$env:RUNNER_TEMP/baseline" -Recurse -File -Filter $env:SOKNA_ORIGIN_ARCHIVE_FILE|Select-Object -First 1
+          $parent=Get-ChildItem "$env:RUNNER_TEMP/exact-pair" -Recurse -File -Filter $env:SOKNA_QA_PARENT_FILE|Select-Object -First 1
+          if(!$base -or !$parent -or $env:SOKNA_FAULT-ne'none'){throw 'NORMAL_PANEL_INPUTS_REQUIRED'}
+          $env:SOKNA_BASELINE_ZIP=$base.FullName
+          $qa=Join-Path "$env:RUNNER_TEMP/frozen" $env:SOKNA_QA_PACKAGE_FILE
+          $b='scoped-fix/release-ops/qa-local-public-field-ux-20261202/native-qa-plan'
+          python "$b/controlled_panel_evidence.py" $parent.FullName $qa "$b/controlled-panel-evidence.json" --base $base.FullName --origin $env:SOKNA_ORIGIN --ci-prepare --reference-root . --native-root native-src --expected-controlled-sha $env:EXPECTED_CONTROLLED_SHA
+          if($LASTEXITCODE-ne0){throw 'CONTROLLED_EVIDENCE_OR_PREPARATION_FAILED'}
+          $target=Join-Path "$env:RUNNER_TEMP/controlled-panel-private" 'LOCAL-231HF-CONTROLLED-PANEL-CANDIDATE-QA-ONLY.zip'
+          if((Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()-cne$env:EXPECTED_CONTROLLED_SHA){throw 'CONTROLLED_OUTER_DRIFT'}
+          $env:SOKNA_CURRENT_QA_ZIP=$target
+          $env:SOKNA_MATRIX_TARGET_ZIP=$target
+          Push-Location native-src
+          try {
+            $privateLog="$env:RUNNER_TEMP/controlled-native-private.log"
+            try {
+              & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1') *> $privateLog
+              if($LASTEXITCODE-ne0){throw 'PANEL_TEST_NONZERO'}
+            } catch {
+              if(Test-Path $privateLog){
+                $known=[regex]::Matches((Get-Content $privateLog -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b') | ForEach-Object {$_.Value} | Select-Object -Unique
+                if($known){Write-Host ('SAFE_FAILURE_CODES '+($known -join ','))}
+              }
+              throw 'NORMAL_CONTROLLED_PANEL_FAILED'
+            }
+          }finally{Pop-Location}
+      - name: Require actual standard panel commit and exact controlled outer receipt
+        if: ${{ env.QA_PROFILE == 'controlled-panel' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $x=Get-Content "$env:RUNNER_TEMP/matrix-receipt.json" -Raw|ConvertFrom-Json
+          $c=Get-Content "$env:RUNNER_TEMP/controlled-envelope-receipt.json" -Raw|ConvertFrom-Json
+          $target=Join-Path "$env:RUNNER_TEMP/controlled-panel-private" 'LOCAL-231HF-CONTROLLED-PANEL-CANDIDATE-QA-ONLY.zip'
+          $actual=(Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($c.status-ne'CONTROLLED_QA_OUTER_PREPARED_PENDING_ACTUAL_PANEL' -or $c.controlled_sha256-cne$actual -or $actual-cne$env:EXPECTED_CONTROLLED_SHA -or $c.quarantine_sha256-cne$env:SOKNA_QA_PACKAGE_SHA -or !$c.original_quarantine_unchanged -or $c.production_authorized -or $c.distribution_authorized){throw 'CONTROLLED_ENVELOPE_RECEIPT_INVALID'}
+          if($x.status-ne'PASS' -or $x.candidate_sha256-cne$actual -or $x.phase-ne'COMMITTED' -or $x.origin-ne$env:SOKNA_ORIGIN -or $x.fault-ne'none' -or $x.migrations-ne[int]$env:SOKNA_TARGET_LEDGER -or !$x.independent_restore -or !$x.package_admission_tested -or !$x.panel_activation_tested -or $x.actual_field_host -or $x.distribution_authorized){throw 'NORMAL_PANEL_RECEIPT_INVALID'}
+          Write-Host "PASS exact controlled normal panel $env:SOKNA_ORIGIN $actual; field and distribution remain unauthorized"
+      - uses: actions/upload-artifact@v4
+        if: ${{ env.QA_PROFILE == 'controlled-panel' }}
+        with:
+          name: SOKNA-LOCAL-CONTROLLED-PANEL-${{ matrix.origin }}-RECEIPTS-ONLY
+          path: |
+            ${{ runner.temp }}/matrix-receipt.json
+            ${{ runner.temp }}/controlled-envelope-receipt.json
             ${{ runner.temp }}/maintenance-source-receipt.json
           if-no-files-found: error

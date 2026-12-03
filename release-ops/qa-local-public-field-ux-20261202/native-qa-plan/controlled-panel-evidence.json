@@ -1,0 +1,150 @@
+{
+  "current_bridge": [
+    {
+      "admission": {
+        "sha256": "cc40916408da462fbb99edddff8a2f1cc048413940fbcebaad36e10d74ea0864",
+        "utf8": "{\r\n  \"status\": \"PASS\",\r\n  \"package_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"origin\": \"3.0.0-g6.2-workspace.231gf-checkpoint46-qa\",\r\n  \"preflight_only\": true,\r\n  \"stage_rejected\": true,\r\n  \"stage_or_sequence_created\": false,\r\n  \"actual_panel_activation_tested\": false,\r\n  \"distribution_authorized\": false\r\n}"
+      },
+      "artifact_sha256": "f011d3742a1a30f1f795caaddb6a6557f909f5bd1736023d7a5b0d7d2b260aa2",
+      "matrix": {
+        "sha256": "938bc6f259abfcceb3ee613b1ccb8c7939011b1762a1660f3e4d005be9b8bfb8",
+        "utf8": "{\r\n  \"target_tree_sha256\": \"902a0ad77b7b1287767cad491b813fda8b9c48d28228af1269cfe4725856255b\",\r\n  \"independent_restore\": true,\r\n  \"phase\": \"RECOVERED_TO_PREVIOUS_SLOT\",\r\n  \"migrations\": 93,\r\n  \"disposable_only\": true,\r\n  \"distribution_authorized\": false,\r\n  \"archive_origin_only\": false,\r\n  \"package_admission_tested\": false,\r\n  \"candidate_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"component_bridge_only\": true,\r\n  \"quarantine_stage_rejected\": true,\r\n  \"origin_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\r\n  \"fault\": \"APACHE_STOPPED\",\r\n  \"backup_sha256\": \"435739eab2e4b5451669128fe4e772be9d431d9f6e38f80bdf59091543e3b8ff\",\r\n  \"origin\": \"GF\",\r\n  \"actual_panel_activation_tested\": false,\r\n  \"status\": \"PASS\"\r\n}\r\n"
+      },
+      "source": {
+        "sha256": "1f931d9c6c215fc3ef3e2fc2e07f98957e081dc3e97b21f184df72bdc7dde870",
+        "utf8": "{\"source_ref\": \"d4bf92845de03dbf781510deb34d313fe7b09724\", \"exact_source_bytes\": true, \"actual_host\": false, \"distribution_authorized\": false, \"source_files\": 89, \"published_exe_binary_tested\": false}"
+      }
+    },
+    {
+      "admission": {
+        "sha256": "cc40916408da462fbb99edddff8a2f1cc048413940fbcebaad36e10d74ea0864",
+        "utf8": "{\r\n  \"status\": \"PASS\",\r\n  \"package_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"origin\": \"3.0.0-g6.2-workspace.231gf-checkpoint46-qa\",\r\n  \"preflight_only\": true,\r\n  \"stage_rejected\": true,\r\n  \"stage_or_sequence_created\": false,\r\n  \"actual_panel_activation_tested\": false,\r\n  \"distribution_authorized\": false\r\n}"
+      },
+      "artifact_sha256": "bd9f25bdcb7676cef16164d2df000d37a7b2bdef67f27477d6b7ba1f39e5e7c1",
+      "matrix": {
+        "sha256": "a4c2460e2073c82f151a28aa3a024723963719ad279149f311dcffb133248212",
+        "utf8": "{\r\n  \"phase\": \"COMMITTED\",\r\n  \"status\": \"PASS\",\r\n  \"component_bridge_only\": true,\r\n  \"archive_origin_only\": false,\r\n  \"candidate_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"independent_restore\": true,\r\n  \"origin_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\r\n  \"origin\": \"GF\",\r\n  \"quarantine_stage_rejected\": true,\r\n  \"backup_sha256\": \"44302cede4f68ff353da9294adfa02107645317510ce8eb5f459e2e94ced4fd9\",\r\n  \"migrations\": 94,\r\n  \"fault\": \"DATABASE_FORWARD_INTENT\",\r\n  \"distribution_authorized\": false,\r\n  \"package_admission_tested\": false,\r\n  \"target_tree_sha256\": \"902a0ad77b7b1287767cad491b813fda8b9c48d28228af1269cfe4725856255b\",\r\n  \"disposable_only\": true,\r\n  \"actual_panel_activation_tested\": false\r\n}\r\n"
+      },
+      "source": {
+        "sha256": "1f931d9c6c215fc3ef3e2fc2e07f98957e081dc3e97b21f184df72bdc7dde870",
+        "utf8": "{\"source_ref\": \"d4bf92845de03dbf781510deb34d313fe7b09724\", \"exact_source_bytes\": true, \"actual_host\": false, \"distribution_authorized\": false, \"source_files\": 89, \"published_exe_binary_tested\": false}"
+      }
+    },
+    {
+      "admission": {
+        "sha256": "cc40916408da462fbb99edddff8a2f1cc048413940fbcebaad36e10d74ea0864",
+        "utf8": "{\r\n  \"status\": \"PASS\",\r\n  \"package_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"origin\": \"3.0.0-g6.2-workspace.231gf-checkpoint46-qa\",\r\n  \"preflight_only\": true,\r\n  \"stage_rejected\": true,\r\n  \"stage_or_sequence_created\": false,\r\n  \"actual_panel_activation_tested\": false,\r\n  \"distribution_authorized\": false\r\n}"
+      },
+      "artifact_sha256": "ffad32dce4701dc653cc732abe46301299542925245a5940a5f658378d273dc0",
+      "matrix": {
+        "sha256": "36ab4c44fe6605c6f0fd6839e1ab00b0c1bf0659a7173b9f754ea22390fcd85e",
+        "utf8": "{\r\n  \"fault\": \"none\",\r\n  \"phase\": \"COMMITTED\",\r\n  \"archive_origin_only\": false,\r\n  \"package_admission_tested\": false,\r\n  \"backup_sha256\": \"405c88aa6cb9d807a4ef625707de5d5a778455317fa774ee7aa68c82b33e60c4\",\r\n  \"status\": \"PASS\",\r\n  \"independent_restore\": true,\r\n  \"origin\": \"GF\",\r\n  \"migrations\": 94,\r\n  \"disposable_only\": true,\r\n  \"component_bridge_only\": true,\r\n  \"distribution_authorized\": false,\r\n  \"quarantine_stage_rejected\": true,\r\n  \"origin_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\r\n  \"actual_panel_activation_tested\": false,\r\n  \"candidate_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"target_tree_sha256\": \"902a0ad77b7b1287767cad491b813fda8b9c48d28228af1269cfe4725856255b\"\r\n}\r\n"
+      },
+      "source": {
+        "sha256": "1f931d9c6c215fc3ef3e2fc2e07f98957e081dc3e97b21f184df72bdc7dde870",
+        "utf8": "{\"source_ref\": \"d4bf92845de03dbf781510deb34d313fe7b09724\", \"exact_source_bytes\": true, \"actual_host\": false, \"distribution_authorized\": false, \"source_files\": 89, \"published_exe_binary_tested\": false}"
+      }
+    },
+    {
+      "admission": {
+        "sha256": "dbc472aa1b7d4a828b1b3487c362dd6caef219f4eec23d3586a0b78f6ab5ae95",
+        "utf8": "{\r\n  \"status\": \"PASS\",\r\n  \"package_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"origin\": \"3.0.0-g6.2-workspace.231hb-local-toast-preferences-qa-20261202\",\r\n  \"preflight_only\": true,\r\n  \"stage_rejected\": true,\r\n  \"stage_or_sequence_created\": false,\r\n  \"actual_panel_activation_tested\": false,\r\n  \"distribution_authorized\": false\r\n}"
+      },
+      "artifact_sha256": "082b45cf4cdfb6fb48c9eb69bb81179d6ebb205b76611194205ca87131801934",
+      "matrix": {
+        "sha256": "97a9bcf8f5d21376a1aa45a2b8efb54fb78b71100d491e81d5db7cf5ff203527",
+        "utf8": "{\r\n  \"fault\": \"APACHE_STOPPED\",\r\n  \"quarantine_stage_rejected\": true,\r\n  \"package_admission_tested\": false,\r\n  \"origin_tree_sha256\": \"55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0\",\r\n  \"independent_restore\": true,\r\n  \"component_bridge_only\": true,\r\n  \"origin\": \"HB\",\r\n  \"disposable_only\": true,\r\n  \"candidate_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"status\": \"PASS\",\r\n  \"backup_sha256\": \"a9e9918450d9f45f986f54592d5d2991830d20b1c9b0f7bca125820ebafe5fe6\",\r\n  \"phase\": \"RECOVERED_TO_PREVIOUS_SLOT\",\r\n  \"actual_panel_activation_tested\": false,\r\n  \"distribution_authorized\": false,\r\n  \"archive_origin_only\": false,\r\n  \"migrations\": 94,\r\n  \"target_tree_sha256\": \"902a0ad77b7b1287767cad491b813fda8b9c48d28228af1269cfe4725856255b\"\r\n}\r\n"
+      },
+      "source": {
+        "sha256": "1f931d9c6c215fc3ef3e2fc2e07f98957e081dc3e97b21f184df72bdc7dde870",
+        "utf8": "{\"source_ref\": \"d4bf92845de03dbf781510deb34d313fe7b09724\", \"exact_source_bytes\": true, \"actual_host\": false, \"distribution_authorized\": false, \"source_files\": 89, \"published_exe_binary_tested\": false}"
+      }
+    },
+    {
+      "admission": {
+        "sha256": "dbc472aa1b7d4a828b1b3487c362dd6caef219f4eec23d3586a0b78f6ab5ae95",
+        "utf8": "{\r\n  \"status\": \"PASS\",\r\n  \"package_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"origin\": \"3.0.0-g6.2-workspace.231hb-local-toast-preferences-qa-20261202\",\r\n  \"preflight_only\": true,\r\n  \"stage_rejected\": true,\r\n  \"stage_or_sequence_created\": false,\r\n  \"actual_panel_activation_tested\": false,\r\n  \"distribution_authorized\": false\r\n}"
+      },
+      "artifact_sha256": "b1de018638993722418d4df805493873c6c76241e16914ac88a83c56da91be38",
+      "matrix": {
+        "sha256": "8a21dd040630c00614fa90202b27b7b40efe85c5bb3b900fe33e09f371f8466d",
+        "utf8": "{\r\n  \"package_admission_tested\": false,\r\n  \"quarantine_stage_rejected\": true,\r\n  \"actual_panel_activation_tested\": false,\r\n  \"disposable_only\": true,\r\n  \"distribution_authorized\": false,\r\n  \"status\": \"PASS\",\r\n  \"origin\": \"HB\",\r\n  \"archive_origin_only\": false,\r\n  \"independent_restore\": true,\r\n  \"origin_tree_sha256\": \"55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0\",\r\n  \"migrations\": 94,\r\n  \"component_bridge_only\": true,\r\n  \"backup_sha256\": \"abca45bf0ec9a036980aec77c5c4ff625ad047ea8d35edd62245fcb8d0bfcce8\",\r\n  \"phase\": \"COMMITTED\",\r\n  \"target_tree_sha256\": \"902a0ad77b7b1287767cad491b813fda8b9c48d28228af1269cfe4725856255b\",\r\n  \"fault\": \"none\",\r\n  \"candidate_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\"\r\n}\r\n"
+      },
+      "source": {
+        "sha256": "1f931d9c6c215fc3ef3e2fc2e07f98957e081dc3e97b21f184df72bdc7dde870",
+        "utf8": "{\"source_ref\": \"d4bf92845de03dbf781510deb34d313fe7b09724\", \"exact_source_bytes\": true, \"actual_host\": false, \"distribution_authorized\": false, \"source_files\": 89, \"published_exe_binary_tested\": false}"
+      }
+    },
+    {
+      "admission": {
+        "sha256": "dbc472aa1b7d4a828b1b3487c362dd6caef219f4eec23d3586a0b78f6ab5ae95",
+        "utf8": "{\r\n  \"status\": \"PASS\",\r\n  \"package_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"origin\": \"3.0.0-g6.2-workspace.231hb-local-toast-preferences-qa-20261202\",\r\n  \"preflight_only\": true,\r\n  \"stage_rejected\": true,\r\n  \"stage_or_sequence_created\": false,\r\n  \"actual_panel_activation_tested\": false,\r\n  \"distribution_authorized\": false\r\n}"
+      },
+      "artifact_sha256": "73b1d2629b2a0b540023bd925bd36476063712fc4f261a246183cc54ba26eb24",
+      "matrix": {
+        "sha256": "f0d0bb35aa4b81d797ee9fae4328becaaa0a5c7da5a56f641ea08b41cd961dae",
+        "utf8": "{\r\n  \"component_bridge_only\": true,\r\n  \"distribution_authorized\": false,\r\n  \"disposable_only\": true,\r\n  \"origin_tree_sha256\": \"55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0\",\r\n  \"package_admission_tested\": false,\r\n  \"phase\": \"RECOVERED_TO_PREVIOUS_SLOT\",\r\n  \"independent_restore\": true,\r\n  \"migrations\": 94,\r\n  \"status\": \"PASS\",\r\n  \"archive_origin_only\": false,\r\n  \"origin\": \"HB\",\r\n  \"backup_sha256\": \"affbc1b14d598c5db0db93b363cf89ffe493738f8ace8c6ec8559183abcf3124\",\r\n  \"quarantine_stage_rejected\": true,\r\n  \"target_tree_sha256\": \"902a0ad77b7b1287767cad491b813fda8b9c48d28228af1269cfe4725856255b\",\r\n  \"candidate_sha256\": \"64cc46dab1d6fc309e3e5a0912f7e48b1134f4b57818bcbd50c5d020ae191a2d\",\r\n  \"actual_panel_activation_tested\": false,\r\n  \"fault\": \"POINTER_SWITCHED\"\r\n}\r\n"
+      },
+      "source": {
+        "sha256": "1f931d9c6c215fc3ef3e2fc2e07f98957e081dc3e97b21f184df72bdc7dde870",
+        "utf8": "{\"source_ref\": \"d4bf92845de03dbf781510deb34d313fe7b09724\", \"exact_source_bytes\": true, \"actual_host\": false, \"distribution_authorized\": false, \"source_files\": 89, \"published_exe_binary_tested\": false}"
+      }
+    }
+  ],
+  "distribution_authorized": false,
+  "historical_home_receipt": {
+    "sha256": "146814c987a736ad2a19fbb915c8c13e7f42c8f64a22a1a83eb03613614b49ff",
+    "utf8": "{\n  \"status\": \"CONTROLLED_HOME_CANARY_READY\",\n  \"package_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n  \"scope\": \"HOME_ONLY\",\n  \"cafe_production_approved\": false,\n  \"actual_home_install_verified\": false,\n  \"public_fence_resolved\": false,\n  \"native_panel_cases\": [\n    {\n      \"package_admission_tested\": true,\n      \"candidate_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n      \"origin_tree_sha256\": \"47a022037744e5389042ef1616b34dcee1ce9fa0bc8cb56af07d51e419225bdc\",\n      \"disposable_only\": true,\n      \"fault\": \"none\",\n      \"status\": \"PASS\",\n      \"panel_activation_tested\": true,\n      \"actual_field_host\": false,\n      \"phase\": \"COMMITTED\",\n      \"backup_sha256\": \"d2299da6e2137a78ef64ca13aacb05d2925814f10a4e64c03e63893512c0cb91\",\n      \"migrations\": 93,\n      \"origin\": \"GE\",\n      \"scope\": \"CONTROLLED_HOME_CANARY\",\n      \"distribution_authorized\": false,\n      \"independent_restore\": true,\n      \"target_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\"\n    },\n    {\n      \"disposable_only\": true,\n      \"phase\": \"COMMITTED\",\n      \"scope\": \"CONTROLLED_HOME_CANARY\",\n      \"fault\": \"none\",\n      \"package_admission_tested\": true,\n      \"independent_restore\": true,\n      \"migrations\": 93,\n      \"origin\": \"R304\",\n      \"candidate_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n      \"distribution_authorized\": false,\n      \"panel_activation_tested\": true,\n      \"actual_field_host\": false,\n      \"target_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\n      \"status\": \"PASS\",\n      \"backup_sha256\": \"ea81ba2105a4e88b3503094f74b43ebaa1bed34b4f6515437959698e1e3029ab\",\n      \"origin_tree_sha256\": \"9de2777162d05b0fa16e41d6c06380c8b039725f88a193bba23223574f9c2d51\"\n    },\n    {\n      \"candidate_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n      \"scope\": \"CONTROLLED_HOME_CANARY\",\n      \"independent_restore\": true,\n      \"actual_field_host\": false,\n      \"phase\": \"COMMITTED\",\n      \"migrations\": 93,\n      \"disposable_only\": true,\n      \"origin\": \"C2\",\n      \"fault\": \"none\",\n      \"distribution_authorized\": false,\n      \"target_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\n      \"panel_activation_tested\": true,\n      \"backup_sha256\": \"64e246bc27914ae0e482b948db9c56ecd475d68e560e2f3ff61193189bf9884d\",\n      \"status\": \"PASS\",\n      \"package_admission_tested\": true,\n      \"origin_tree_sha256\": \"984f685043172eb3ccfe9dbe6e9c2178bc2ad1e69eaf1c9da7007cba03769d35\"\n    },\n    {\n      \"migrations\": 93,\n      \"disposable_only\": true,\n      \"origin\": \"R301\",\n      \"origin_tree_sha256\": \"159b20c33d9b8d92a0a53f5ab1a91bcf8ca60e6a446b836636d66dbd4213193a\",\n      \"candidate_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n      \"target_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\n      \"fault\": \"none\",\n      \"status\": \"PASS\",\n      \"scope\": \"CONTROLLED_HOME_CANARY\",\n      \"distribution_authorized\": false,\n      \"backup_sha256\": \"790187302c6802afad2c5b322ec55a7ff8f3edd594777b072b1ef5cf123250c6\",\n      \"independent_restore\": true,\n      \"phase\": \"COMMITTED\",\n      \"package_admission_tested\": true,\n      \"actual_field_host\": false,\n      \"panel_activation_tested\": true\n    },\n    {\n      \"phase\": \"COMMITTED\",\n      \"fault\": \"none\",\n      \"target_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\n      \"package_admission_tested\": true,\n      \"status\": \"PASS\",\n      \"migrations\": 93,\n      \"scope\": \"CONTROLLED_HOME_CANARY\",\n      \"actual_field_host\": false,\n      \"disposable_only\": true,\n      \"panel_activation_tested\": true,\n      \"independent_restore\": true,\n      \"origin\": \"R306\",\n      \"backup_sha256\": \"54f1bfe044aeb97f65368d969026cd5280d007de147a187914f8b07bf651dc04\",\n      \"distribution_authorized\": false,\n      \"candidate_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n      \"origin_tree_sha256\": \"63df287e865ac0503fd21dea275a4714c1138f0c11ee53834522b7cb3d060d7c\"\n    },\n    {\n      \"independent_restore\": true,\n      \"distribution_authorized\": false,\n      \"migrations\": 93,\n      \"panel_activation_tested\": true,\n      \"actual_field_host\": false,\n      \"origin\": \"R307\",\n      \"disposable_only\": true,\n      \"phase\": \"COMMITTED\",\n      \"origin_tree_sha256\": \"5455c9d2ea4762a050d826f59c1896f7e22827b1cdad9f6106bca356ba94b186\",\n      \"target_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\n      \"package_admission_tested\": true,\n      \"scope\": \"CONTROLLED_HOME_CANARY\",\n      \"backup_sha256\": \"bd3fe8795278f69b6ed2e6f28082da16039bcf793de62b841d8108bceec168d1\",\n      \"status\": \"PASS\",\n      \"candidate_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n      \"fault\": \"none\"\n    },\n    {\n      \"independent_restore\": true,\n      \"phase\": \"COMMITTED\",\n      \"migrations\": 93,\n      \"backup_sha256\": \"b0aa17509dd9212fdcc4f1e0252e7a1cad015ffdc4184513684275ed40f06cf2\",\n      \"actual_field_host\": false,\n      \"fault\": \"none\",\n      \"distribution_authorized\": false,\n      \"status\": \"PASS\",\n      \"package_admission_tested\": true,\n      \"target_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\n      \"origin_tree_sha256\": \"f6edff0b649bf06209ac262808c402ffc13079100686359b8b06398a610054f6\",\n      \"candidate_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n      \"panel_activation_tested\": true,\n      \"disposable_only\": true,\n      \"scope\": \"CONTROLLED_HOME_CANARY\",\n      \"origin\": \"R204\"\n    },\n    {\n      \"scope\": \"CONTROLLED_HOME_CANARY\",\n      \"independent_restore\": true,\n      \"actual_field_host\": false,\n      \"panel_activation_tested\": true,\n      \"origin_tree_sha256\": \"dd9789e783273944e17fa31b8dad283463678c526daa59f914849dea9f1e9889\",\n      \"distribution_authorized\": false,\n      \"package_admission_tested\": true,\n      \"origin\": \"R3\",\n      \"candidate_sha256\": \"5cbff0e01129ae2c3bc2d4c3b5d55e5a42157f036923c95bbdeafbcf4424ecda\",\n      \"target_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\n      \"backup_sha256\": \"6f75ebc89b3ca6e74ff46b712955703d99790244be67a61a7ede9d67a1be1ca8\",\n      \"status\": \"PASS\",\n      \"fault\": \"none\",\n      \"disposable_only\": true,\n      \"phase\": \"COMMITTED\",\n      \"migrations\": 93\n    }\n  ],\n  \"requires_on_host_preflight_and_backup\": true\n}"
+  },
+  "historical_qualification": {
+    "business_backup_consistency_real_mariadb": true,
+    "canary": true,
+    "clean_machine_remote_restore": false,
+    "failure_matrix_cases_required": 308,
+    "failure_matrix_id": "R184_HISTORICAL_R162_MATRIX_PLUS_R185_12_WINDOWS_FAULTS_R186_EXACT_R153_TO_R184_ACTIVATION",
+    "real_mariadb": true,
+    "real_public_host": false,
+    "real_windows": true,
+    "recovery_console_web_down": true,
+    "remote_vault_real_host": false
+  },
+  "historical_restore_receipt": {
+    "sha256": "e2130c833f32dbf69d6b0ccce2fb8dd0afd886ce2f4c3363d44c52fed4ad4866",
+    "utf8": "{\"format\":\"sokna-r185-mariadb-backup-restore-v1\",\"result\":\"PASS\",\"consistent_single_transaction_dump\":true,\"backup_hash\":\"88d8b929022ccfe6bcc0afcb21b189ef7c9e491701a364426c46885b6308042d\",\"tampered_backup_rejected\":true,\"independent_restore_verified\":true,\"source_unchanged_by_restore\":true,\"real_production_backup_qualified\":false}\n"
+  },
+  "historical_windows_receipt": {
+    "sha256": "76da253df496e834ce4bb219488987c2389e52e81d51f28441e93cf60b8bbc09",
+    "utf8": "[\r\n  {\r\n    \"database_mutation\": true,\r\n    \"phase\": \"COMMITTED\",\r\n    \"second_upgrade\": true,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\sokna-r133-windows-fixture\",\r\n    \"fault\": \"none\"\r\n  },\r\n  {\r\n    \"database_mutation\": false,\r\n    \"phase\": \"RECOVERED_TO_PREVIOUS_SLOT\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\sokna-r133-windows-fixture\",\r\n    \"fault\": \"APACHE_STOPPED\"\r\n  },\r\n  {\r\n    \"database_mutation\": false,\r\n    \"phase\": \"RECOVERED_TO_PREVIOUS_SLOT\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\sokna-r133-windows-fixture\",\r\n    \"fault\": \"DATABASE_BACKUP_VERIFIED\"\r\n  },\r\n  {\r\n    \"database_mutation\": true,\r\n    \"phase\": \"COMMITTED\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\sokna-r133-windows-fixture\",\r\n    \"fault\": \"DATABASE_FORWARD_INTENT\"\r\n  },\r\n  {\r\n    \"database_mutation\": true,\r\n    \"phase\": \"COMMITTED\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\sokna-r133-windows-fixture\",\r\n    \"fault\": \"POINTER_SWITCHED\"\r\n  },\r\n  {\r\n    \"database_mutation\": true,\r\n    \"phase\": \"COMMITTED\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\sokna-r133-windows-fixture\",\r\n    \"fault\": \"COMMITTED\"\r\n  },\r\n  {\r\n    \"database_mutation\": true,\r\n    \"phase\": \"COMMITTED\",\r\n    \"second_upgrade\": true,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\سکنا آزمون مسیر با فاصله\",\r\n    \"fault\": \"none\"\r\n  },\r\n  {\r\n    \"database_mutation\": false,\r\n    \"phase\": \"RECOVERED_TO_PREVIOUS_SLOT\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\سکنا آزمون مسیر با فاصله\",\r\n    \"fault\": \"APACHE_STOPPED\"\r\n  },\r\n  {\r\n    \"database_mutation\": false,\r\n    \"phase\": \"RECOVERED_TO_PREVIOUS_SLOT\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\سکنا آزمون مسیر با فاصله\",\r\n    \"fault\": \"DATABASE_BACKUP_VERIFIED\"\r\n  },\r\n  {\r\n    \"database_mutation\": true,\r\n    \"phase\": \"COMMITTED\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\سکنا آزمون مسیر با فاصله\",\r\n    \"fault\": \"DATABASE_FORWARD_INTENT\"\r\n  },\r\n  {\r\n    \"database_mutation\": true,\r\n    \"phase\": \"COMMITTED\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\سکنا آزمون مسیر با فاصله\",\r\n    \"fault\": \"POINTER_SWITCHED\"\r\n  },\r\n  {\r\n    \"database_mutation\": true,\r\n    \"phase\": \"COMMITTED\",\r\n    \"second_upgrade\": false,\r\n    \"status\": \"PASS\",\r\n    \"root\": \"D:\\\\a\\\\_temp\\\\سکنا آزمون مسیر با فاصله\",\r\n    \"fault\": \"COMMITTED\"\r\n  }\r\n]\r\n"
+  },
+  "maintenance_source": "d4bf92845de03dbf781510deb34d313fe7b09724",
+  "predecessor_panels": {
+    "GF": {
+      "matrix": {
+        "sha256": "1b4036347d90f016db91dfd5bc0b45f162966e711fda79270957f59b52898fdb",
+        "utf8": "{\r\n  \"status\": \"PASS\",\r\n  \"target_tree_sha256\": \"e4aac3bd0bae5f3116ea8f09b65b3deac817f2b2d9e3969e711f20c51406f520\",\r\n  \"actual_field_host\": false,\r\n  \"package_admission_tested\": true,\r\n  \"origin_tree_sha256\": \"490820289c26865a82485fff0760203d0201052cae143a010a55b877082c3e36\",\r\n  \"fault\": \"none\",\r\n  \"migrations\": 94,\r\n  \"phase\": \"COMMITTED\",\r\n  \"backup_sha256\": \"20d415eb82cc507a36d2b7edaecb5ddc09d1dc180c613ce4fe6cd80ea760f611\",\r\n  \"panel_activation_tested\": true,\r\n  \"candidate_sha256\": \"97afd01e545c12ca072f2ffe6aae6ab9924c40cf3716070694e67f3f8e2fdc2c\",\r\n  \"independent_restore\": true,\r\n  \"scope\": \"A23_59_CONTROLLED_CANDIDATE_QA_ONLY\",\r\n  \"origin\": \"GF\",\r\n  \"distribution_authorized\": false,\r\n  \"disposable_only\": true\r\n}\r\n"
+      },
+      "source": {
+        "sha256": "1f931d9c6c215fc3ef3e2fc2e07f98957e081dc3e97b21f184df72bdc7dde870",
+        "utf8": "{\"source_ref\": \"d4bf92845de03dbf781510deb34d313fe7b09724\", \"exact_source_bytes\": true, \"actual_host\": false, \"distribution_authorized\": false, \"source_files\": 89, \"published_exe_binary_tested\": false}"
+      }
+    },
+    "HB": {
+      "matrix": {
+        "sha256": "10ab2882d481d9cc2c56d1b53e4186c80e7592caa782664d030c197127f2dc1a",
+        "utf8": "{\r\n  \"candidate_sha256\": \"97afd01e545c12ca072f2ffe6aae6ab9924c40cf3716070694e67f3f8e2fdc2c\",\r\n  \"backup_sha256\": \"0240984456bf8ecef66f15462c4af8a5d13e8355f136915275501b94627f4bc7\",\r\n  \"status\": \"PASS\",\r\n  \"panel_activation_tested\": true,\r\n  \"target_tree_sha256\": \"e4aac3bd0bae5f3116ea8f09b65b3deac817f2b2d9e3969e711f20c51406f520\",\r\n  \"phase\": \"COMMITTED\",\r\n  \"fault\": \"none\",\r\n  \"scope\": \"A23_59_CONTROLLED_CANDIDATE_QA_ONLY\",\r\n  \"package_admission_tested\": true,\r\n  \"origin\": \"HB\",\r\n  \"origin_tree_sha256\": \"55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0\",\r\n  \"migrations\": 94,\r\n  \"independent_restore\": true,\r\n  \"distribution_authorized\": false,\r\n  \"disposable_only\": true,\r\n  \"actual_field_host\": false\r\n}\r\n"
+      },
+      "source": {
+        "sha256": "1f931d9c6c215fc3ef3e2fc2e07f98957e081dc3e97b21f184df72bdc7dde870",
+        "utf8": "{\"source_ref\": \"d4bf92845de03dbf781510deb34d313fe7b09724\", \"exact_source_bytes\": true, \"actual_host\": false, \"distribution_authorized\": false, \"source_files\": 89, \"published_exe_binary_tested\": false}"
+      }
+    }
+  },
+  "run_refs": [
+    43381864922,
+    43386744942,
+    45718662312,
+    47094407445,
+    47218811218
+  ],
+  "scope": "HISTORICAL_ENGINE_ONLY_AND_EXACT_CURRENT_COMPONENT_PROOF"
+}
