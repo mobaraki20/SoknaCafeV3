@@ -167,7 +167,11 @@ jobs:
               update=r/'integrated-update-fixture-NOT-INSTALL.zip';rawzip=update.read_bytes();update_sha=sha(rawzip)
               manifest=json.loads(zipfile.ZipFile(update).read('manifest.json'))
               target=manifest['version'];route=os.environ['QA_ROUTE']
-              keep={n:sha((root/n).read_bytes()) for n in ('config.php','install.lock','emergency.php','recovery.php','src/Recovery/StableRecoveryService.php','resources/update-trust-v1.json')}
+              required_keep=('config.php','install.lock','emergency.php','recovery.php','src/Recovery/StableRecoveryService.php')
+              keep={n:sha((root/n).read_bytes()) for n in required_keep}
+              optional_trust=root/'resources/update-trust-v1.json'
+              if optional_trust.exists():keep['resources/update-trust-v1.json']=sha(optional_trust.read_bytes())
+              trust_was_absent=not optional_trust.exists()
               mark=storage/'routine-update-v2/activation.lock'
               state=lambda:json.loads((storage/'routine-update-v2/state.json').read_text())
               def signed(action,fields=None):
@@ -236,6 +240,7 @@ jobs:
               st=state();assert st['active_version']==target and st['pending_verification'] is None and not mark.exists()
               assert sha(archive.read_bytes())==backup_sha and sha(receipt.read_bytes())==receipt_sha and sha(update.read_bytes())==update_sha
               assert all(sha((root/n).read_bytes())==h for n,h in keep.items())
+              if trust_was_absent:assert not optional_trust.exists(),'ABSENT_TRUST_FILE_CREATED'
               status,health_raw=req('/health');health=json.loads(health_raw)
               assert status==200 and health['ok'] and health['version']==target and health['applied_migrations']==13 and health['pending_migrations']==0
               proof.update(route=route,update_fixture_sha256=update_sha,backup_sha256=backup_sha,transaction_receipt_sha256=receipt_sha,actual_archive_independent_restore=True,actual_commit=True,production_authorized=False,origin_version=contract['packages'][0]['version'],target=target)
