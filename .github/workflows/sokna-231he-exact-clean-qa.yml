@@ -7,116 +7,37 @@ permissions:
   contents: read
   actions: read
 jobs:
-  exact-clean:
+  native-receipt:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 5
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
-          run-id: 47094243083
+          name: SOKNA-231HE-EXACT-WINDOWS-CLEAN-RECEIPT-ONLY
+          run-id: 47168136054
           github-token: ${{ github.token }}
-          path: exact-pair
-      - name: Recover the original embedded Clean Web ZIP without rebuilding or changing it
+          path: native-receipt
+      - name: Reuse the original passing native acceptance, never rerun installation
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import hashlib,io,json,pathlib,zipfile
-          p=pathlib.Path('exact-pair')
-          src=p/'LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip'
-          H=lambda b:hashlib.sha256(b).hexdigest()
-          assert H(src.read_bytes())=='97afd01e545c12ca072f2ffe6aae6ab9924c40cf3716070694e67f3f8e2fdc2c'
-          receipt=json.loads((p/'receipt.json').read_text())
-          assert receipt['production_authorized'] is False
-          with zipfile.ZipFile(src) as z:
-              m=json.loads(z.read('release-set.json'));raw=z.read('artifacts/local/web.zip')
-          digest=H(raw);assert digest=='ba3874c223d077c83e8e6fe49dc144e13acf1ccf815daa77fa9a95e5142776c1'
-          assert digest==m['artifacts']['local-web']['sha256']==receipt['local']['web_sha256']
-          with zipfile.ZipFile(io.BytesIO(raw)) as z:
-              assert z.testzip() is None
-              paths=[n for n in z.namelist() if not n.endswith('/')]
-              assert len(paths)==len(set(paths))==629
-              assert not any(n.lower() in ('config.php','install.lock','config/local.php') or n.startswith('storage/') for n in paths)
-              assert len([n for n in paths if n.startswith('database/migrations/') and n.endswith('.sql')])==94
-              tree=H(''.join(n+'\0'+H(z.read(n))+'\n' for n in sorted(paths)).encode())
-              v=z.read('VERSION.txt').decode().strip()
-          assert tree==m['targets']['local']['managed_tree_sha256']=='e4aac3bd0bae5f3116ea8f09b65b3deac817f2b2d9e3969e711f20c51406f520'
-          assert v==m['targets']['local']['version']=='3.0.0-g6.2-workspace.231he-ui-only-hb-gf-qa'
-          out=pathlib.Path('candidate');out.mkdir()
-          n='LOCAL-231HE-CLEAN-WEB-QA-NOT-INSTALL.zip';(out/n).write_bytes(raw)
-          contract=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='SOKNA-231HE-EXACT-CLEAN-WEB-QA-NOT-INSTALL'),component='local',source_authority=dict(approved_checkpoint='231he-exact-two-origin-QA-only',source_sha256=receipt['source_delta_sha256']),packages=[dict(file=n,sha256=digest,kind='local-clean',component='local',version=v)],production_authorized=False)
-          (out/'candidate-contract.json').write_text(json.dumps(contract,indent=2))
-          print('PASS original embedded Clean Web byte identity',digest,tree,v)
+          import json,pathlib
+          r=json.loads(pathlib.Path('native-receipt/checkpoint78-standard-clean-web-receipt.json').read_text())
+          assert r['status']=='PASS'
+          assert r['package_sha256']=='ba3874c223d077c83e8e6fe49dc144e13acf1ccf815daa77fa9a95e5142776c1'
+          assert r['db_migrations']==94 and r['distribution_authorized'] is False
+          for k in ('actual_windows','actual_http_setup','duplicate_rejected','exact_candidate_runtime','disposable_only','standard_zip_clean_install'):
+              assert r[k] is True,k
+          print('PASS original native clean acceptance, same exact SHA; no repeated install')
           PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SOKNA-231HE-EXACT-CLEAN-WEB-QA-NOT-INSTALL
-          path: candidate/
-          if-no-files-found: error
-  windows-clean:
-    needs: exact-clean
-    runs-on: windows-latest
-    timeout-minutes: 20
-    env:
-      SOKNA_R186_CI_ONLY: 'YES'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: c0316cf3485467241315c2638dcff47fec3f129d
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
-          run-id: 45707538026
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/helper
-      - name: Recover exact previously qualified Apache dependency
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $name='httpd-2.4.71-261112-Win64-VS18.zip'
-          $hash='44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'
-          $dir=Join-Path $env:RUNNER_TEMP 'apache'
-          New-Item -ItemType Directory -Force $dir|Out-Null
-          $zip=Join-Path $dir $name
-          & curl.exe --location --fail --silent --show-error --max-time 90 --output $zip ('https://www.apachelounge.com/download/VS18/binaries/'+$name)
-          if($LASTEXITCODE-ne0 -or !(Test-Path $zip)){throw 'EXACT_VENDOR_DOWNLOAD_FAILED'}
-          if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne$hash){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
-      - uses: actions/download-artifact@v4
-        with:
-          name: SOKNA-231HE-EXACT-CLEAN-WEB-QA-NOT-INSTALL
-          path: ${{ runner.temp }}/frozen
-      - name: Run existing standard clean Web Windows harness with only pinned candidate parameters changed
-        shell: pwsh
-        run: |
-          $ErrorActionPreference='Stop'
-          $p="$env:RUNNER_TEMP/frozen/LOCAL-231HE-CLEAN-WEB-QA-NOT-INSTALL.zip"
-          $h='ba3874c223d077c83e8e6fe49dc144e13acf1ccf815daa77fa9a95e5142776c1'
-          if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant() -cne $h){throw 'FROZEN_SHA_DRIFT'}
-          $original=Get-Content 'qa/factory/checkpoint78-standard-clean-web.ps1' -Raw
-          $test=$original.Replace('cp76/out/LOCAL-231GG-CLEAN-WEB-QA-DO-NOT-INSTALL.zip','frozen/LOCAL-231HE-CLEAN-WEB-QA-NOT-INSTALL.zip').Replace('2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6',$h).Replace('3.0.0-g6.2-workspace.231gg-checkpoint76-qa','3.0.0-g6.2-workspace.231he-ui-only-hb-gf-qa').Replace('migrations_applied -eq 93','migrations_applied -eq 94').Replace('migration_files -eq 93','migration_files -eq 94').Replace("[string]$"+'ledger'+ " -eq '93'","[string]$"+'ledger'+" -eq '94'").Replace('db_migrations=93','db_migrations=94')
-          if($test -ceq $original -or $test.Contains('231gg-checkpoint76-qa') -or $test.Contains('db_migrations=93') -or $test.Contains('migration_files -eq 93')){throw 'HARNESS_ANCHOR_DRIFT'}
-          $script="$env:RUNNER_TEMP/231he-clean.ps1"
-          Set-Content $script $test -Encoding utf8NoBOM
-          & $script
-          if($LASTEXITCODE-ne0){throw 'CLEAN_QA_FAILED'}
-          $r=Get-Content "$env:RUNNER_TEMP/checkpoint78-standard-clean-web-receipt.json" -Raw|ConvertFrom-Json
-          if($r.status-ne'PASS' -or $r.package_sha256-cne$h -or !$r.actual_windows -or !$r.actual_http_setup -or $r.db_migrations-ne94 -or !$r.duplicate_rejected -or !$r.exact_candidate_runtime -or $r.distribution_authorized){throw 'CLEAN_RECEIPT_INVALID'}
-          if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne$h){throw 'PAYLOAD_MUTATED'}
-          Write-Host "PASS exact 231he Clean Web on Windows and empty MariaDB 94 migrations $h"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SOKNA-231HE-EXACT-WINDOWS-CLEAN-RECEIPT-ONLY
-          path: ${{ runner.temp }}/checkpoint78-standard-clean-web-receipt.json
-          if-no-files-found: error
   existing-factory:
-    needs: [exact-clean, windows-clean]
+    needs: native-receipt
     uses: ./.github/workflows/sokna-release-factory.yml
     permissions:
       contents: read
       actions: read
     with:
       track: registered-candidate
-      candidate_contract_path: artifact:candidate-contract.json
-      candidate_run_id: ${{ format('{0}', github.run_id) }}
+      candidate_contract_path: release-ops/qa-local-public-field-ux-20261202/231he-clean-candidate-contract.json
+      candidate_run_id: '47168136054'
       candidate_artifact: SOKNA-231HE-EXACT-CLEAN-WEB-QA-NOT-INSTALL

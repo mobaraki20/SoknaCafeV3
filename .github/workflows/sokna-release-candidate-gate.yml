@@ -39,8 +39,8 @@ jobs:
       - name: Checkout immutable reviewed factory-tools (NOT old producer branch)
         uses: actions/checkout@v4
         with:
-          # QA branch only: immutable Web Tree adapter + original gate, regression verified in 46433584875.
-          ref: 9c4f65f6f0673e846e6458a1af9a0f357209e5ab
+          # QA branch only: exact cumulative source SHA grammar; 110 regression tests passed in 47168945872.
+          ref: 72736365c9cd857bb8e6d0a40b89ec5433bf30a0
           path: factory-tools
           persist-credentials: false
       - name: Check committed producer contract before selecting artifact

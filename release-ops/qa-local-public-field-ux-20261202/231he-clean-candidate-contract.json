@@ -1,0 +1,28 @@
+{
+  "schema": "sokna-candidate-contract-v1",
+  "producer": {
+    "run_id": 47168136054,
+    "artifact": "SOKNA-231HE-EXACT-CLEAN-WEB-QA-NOT-INSTALL"
+  },
+  "component": "local",
+  "source_authority": {
+    "approved_checkpoint": "231he-exact-two-origin-QA-only",
+    "source_sha256": "079dfd11946cb18e710452ec018fd865a7b52328e19bf849d5940a149d842bbd"
+  },
+  "packages": [
+    {
+      "file": "LOCAL-231HE-CLEAN-WEB-QA-NOT-INSTALL.zip",
+      "sha256": "ba3874c223d077c83e8e6fe49dc144e13acf1ccf815daa77fa9a95e5142776c1",
+      "kind": "local-clean",
+      "component": "local",
+      "version": "3.0.0-g6.2-workspace.231he-ui-only-hb-gf-qa"
+    }
+  ],
+  "supporting_files": [
+    {
+      "file": "candidate-contract.json",
+      "sha256": "29574792d92bc84326929153f9d0db26d069ab9e3d3d7a70ccd7aea3cce46795"
+    }
+  ],
+  "production_authorized": false
+}
