@@ -1,0 +1,51 @@
+{
+  "scope": "QA_SOURCE_OVERLAY_NOT_INSTALL",
+  "changed": {
+    "authority-recovery.php": {
+      "before": "af1d1d5d4a66da73d9d5c7056e018a05760ad6bae556112f671b00474597c964",
+      "after": "facb941ff2f750b2bd44648f83ff924c72c4cefc1bad121d490ef59ecc1f8d24"
+    },
+    "deployment-binding.php": {
+      "before": "eadd6ffed594abc28ec4a8ac202d75e2a233a0ffc0f6f537fdf5de3b42eb2cda",
+      "after": "3ce961166765fe97d6277db3684c3abf30a85dab4a51d9350e4a291ce2fc8129"
+    },
+    "index.php": {
+      "before": "762ac3ddbb8e2dc7ca4e728d3feb32e6705cf4e2a02d354ca7f33af0b127b2f5",
+      "after": "bc1649fe8cf86c78fdeabd02f98fcd2b20b42886646caaf311e1a2f52c92f4ac"
+    },
+    "maintenance.php": {
+      "before": "0ad3bd6201e1424c33e6e23f2d62f3bed75878ae613bd8789da71c43072cf5fa",
+      "after": "2f9d1dae32b2dfe9252daf4dadb49d9f61228b44e6d5210409c57aa3f44230db"
+    },
+    "setup/api.php": {
+      "before": "537f29fc443629a0667c7447d3bbca0c7a5f12c372250833b968d15ffabd4ece",
+      "after": "d862c490e5cf9202d9cd18bf166ffd5cce6a885f398692848afc757a70bbabf5"
+    },
+    "setup/index.php": {
+      "before": "c2cf32d808469f13b1f73886782468c1f3a08448e0acb2b44ea7e5e888f19a71",
+      "after": "73f183b4c861ce60df075ae8d0ba4d14353adb5ac791ed18f5dfcba19005c167"
+    },
+    "src/Core/Database.php": {
+      "before": "f7ba062ccfea8cebc80ccf6d56e70afc069833305b1b2367a34f33674d684214",
+      "after": "12c33ef93a1f9363852a436142778b9f9ece82b4140e998fa8f4953bf6223d54"
+    },
+    "src/Core/PublicLifecycleAdmission.php": {
+      "before": null,
+      "after": "8ae0c586a2af86cee0a4cacafd7c45202cd64d4a079613895c75ec8c96d2f6c1"
+    },
+    "src/Setup/PublicSetupService.php": {
+      "before": "b9cdf3f35e182b0c0e2366c9c9bc2693f95bd3efc06977c58e3e72b1fad9e1c5",
+      "after": "8bc100d476cd78fa6bae2452a4ace5cc93a9d66dc2857eac5760f9031a9a2d34"
+    },
+    "src/Update/EmergencyOwnerCandidate.php": {
+      "before": "9f48e8e101efa03ca449f5d3e992d6e42ffd35f3a0a6b8b15763e731653f9a05",
+      "after": "78824f2771928fd55f59938c3fbea06941dd4c094e6a60f929d6de3f49f00fd5"
+    },
+    "src/Update/RoutinePublicUpdateService.php": {
+      "before": "bc49d46822f5517c8be6a29f369e9733bc1bbf675a5f6438aa76d5299fc66e50",
+      "after": "1792382460b2f8db3228be21f60206ec0b2535ad756ae5acb70c79181df8c5eb"
+    }
+  },
+  "unchanged_migrations": 13,
+  "production_authorized": false
+}
