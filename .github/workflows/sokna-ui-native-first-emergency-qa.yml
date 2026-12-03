@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
-          ref: 31c8222035f2ac29dc1858100f7db91ebaf75e08
+          ref: 9405935db26b87553c8d78a91c521fa4a4c7ac6e
           path: candidate
           persist-credentials: false
       - uses: actions/setup-python@v5
