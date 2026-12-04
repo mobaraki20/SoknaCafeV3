@@ -947,15 +947,23 @@ jobs:
           $ErrorActionPreference='Stop'
           python 'scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/prepare_independence_runtime.py' . native-src
           if($LASTEXITCODE-ne0){throw 'FIXTURE_HARNESS_PREP_FAILED'}
+          $script="$env:RUNNER_TEMP/native-matrix.ps1"
+          $tokens=$null; $errors=$null
+          [void][System.Management.Automation.Language.Parser]::ParseFile($script,[ref]$tokens,[ref]$errors)
+          if($errors.Count){
+            foreach($e in $errors){Write-Host ('PARSER_ID '+$e.ErrorId+' LINE '+$e.Extent.StartLineNumber)}
+            throw 'FIXED_CHAIN_PARSE_FAILED'
+          }
           Push-Location native-src
           try{
             try{
-              & "$env:RUNNER_TEMP/native-matrix.ps1" *> "$env:RUNNER_TEMP/fixed-native-private.log"
+              & $script *> "$env:RUNNER_TEMP/fixed-native-private.log"
               if($LASTEXITCODE-ne0){throw 'FIXED_CHAIN_NONZERO'}
             }catch{
+              Write-Host ('SAFE_EXCEPTION_TYPE '+$_.Exception.GetType().Name+' ID '+$_.FullyQualifiedErrorId+' LINE '+$_.InvocationInfo.ScriptLineNumber)
               $log="$env:RUNNER_TEMP/fixed-native-private.log"
               if(Test-Path $log){
-                $codes=[regex]::Matches((Get-Content $log -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|U01_[A-Z0-9_]+|LOCAL_MIGRATIONS_NOT_APPEND_ONLY|LOCAL_MIGRATION_[A-Z0-9_]+|LOCAL_DATABASE_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
+                $codes=[regex]::Matches([string](Get-Content $log -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|U01_[A-Z0-9_]+|LOCAL_MIGRATIONS_NOT_APPEND_ONLY|LOCAL_MIGRATION_[A-Z0-9_]+|LOCAL_DATABASE_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
                 if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
               }
               throw 'FIXED_RUNTIME_CHAIN_FAILED'
