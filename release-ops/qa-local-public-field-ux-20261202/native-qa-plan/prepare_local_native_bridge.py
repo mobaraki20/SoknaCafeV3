@@ -62,7 +62,9 @@ def prepare(reference,native,loaded):
     a=s.index("if origin=='R204':");b=s.index('\na=s.index(',a);s=s[:a]+s[b:]
     s=change(s,"$forward=$fault-in@('none','DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED')", "$forward=$fault -in @('none','DATABASE_FORWARD_INTENT')")
     s=change(s,"$wantLedger=if($forward){'93'}", "$wantLedger=if($forward){'"+str(v['migration_count'])+"'}")
-    s=change(s,"$env:SOKNA_ORIGIN -ne 'GE'", "$env:SOKNA_ORIGIN -eq 'GF'")
+    # The corrected raw catalog fingerprint differs for BOTH origins. Keep
+    # the existing backup and forward fence even when HB has no pending SQL.
+    s=change(s,"$env:SOKNA_ORIGIN -ne 'GE'", "$true" if v['update_sha256']=='a310b2f8dfec073ef82b80af8b0133d9d8e96aaf35ace2600fc1498fe7d89f22' else "$env:SOKNA_ORIGIN -eq 'GF'")
     s=change(s,"archive_origin_only=($env:SOKNA_ORIGIN -eq 'R204')", "archive_origin_only=$false;actual_panel_activation_tested=$false;quarantine_stage_rejected=$true")
     compile(s,'generated_checkpoint61.py','exec')
     gen=reference/'qa/checkpoint61/prepare_current_quarantined.py';gen.write_text(s,encoding='utf-8')
@@ -89,6 +91,9 @@ var paths=new MaintenancePaths(Path.Combine(root,"Maintenance"));''')
             Console.WriteLine("PASS real quarantined candidate admission refusal; no stage authorization");
 '''
     h=change(h,anchor,admission+anchor)
+    if v['update_sha256']=='a310b2f8dfec073ef82b80af8b0133d9d8e96aaf35ace2600fc1498fe7d89f22':
+        need(h.count('"0.3.27","0.3.27"')==3,'FIXTURE_MAINTENANCE_VERSION_ANCHORS')
+        h=h.replace('"0.3.27","0.3.27"','"0.3.28","0.3.28"')
     (native/'qa/sokna-r186/R186Harness.cs').write_text(h,encoding='utf-8')
     subprocess.run([sys.executable,str(gen)],cwd=reference,check=True)
     print('PASS registered QA-only native bridge preparation; product admission unchanged')
@@ -96,9 +101,9 @@ var paths=new MaintenancePaths(Path.Combine(root,"Maintenance"));''')
 def load_seed_free():
     p,r,v,origins,catalog,matrix=load()
     version='3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204'
-    target={**r['target'],'version':version,'release_id':'sokna-qa-only-'+version,'managed_tree_sha256':'2db0e4ebb7a0e4faf9935d9e08165e8eb95443fd3a2893064659592bf8ac6b77'}
+    target={**r['target'],'version':version,'release_id':'sokna-qa-only-'+version,'managed_tree_sha256':'2db0e4ebb7a0e4faf9935d9e08165e8eb95443fd3a2893064659592bf8ac6b77','schema_fingerprint':'migration-ledger-sha256-v1:189ba1c5e62d07b4ed949f92b9e611bd17b505a664551afcad694928afb03a1b'}
     r={**r,'version':version,'target':target}
-    v={**v,'version':version,'clean_file':'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip','clean_sha256':'246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59','update_file':'LOCAL-231HG-HB-GF-UPDATE-QA-NOT-INSTALL.zip','update_sha256':'edc3d9c2867c384f26b37883509d2c4ac736769dfeae88ae3a193efd089c96f4','parent_run_id':47280534122,'parent_artifact':'SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL','parent_file':'LOCAL-231HG-HB-GF-UPDATE-QA-NOT-INSTALL.zip'}
+    v={**v,'version':version,'clean_file':'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip','clean_sha256':'246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59','update_file':'LOCAL-231HG-HB-GF-UPDATE-0328-QA-NOT-INSTALL.zip','update_sha256':'a310b2f8dfec073ef82b80af8b0133d9d8e96aaf35ace2600fc1498fe7d89f22','parent_run_id':47287635733,'parent_artifact':'SOKNA-231HG-MIGRATION-CONTRACT-REBOUND-QA-NOT-INSTALL','parent_file':'LOCAL-231HG-HB-GF-UPDATE-0328-QA-NOT-INSTALL.zip'}
     matrix=[x for x in matrix if x['fault']=='none']
     need(len(matrix)==2 and {x['origin'] for x in matrix}=={'HB','GF'},'SEED_FREE_CASES')
     return p,r,v,origins,catalog,matrix

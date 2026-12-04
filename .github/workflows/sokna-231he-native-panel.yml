@@ -86,6 +86,12 @@ jobs:
         with:
           path: scoped-fix
           persist-credentials: false
+      - uses: actions/checkout@v4
+        if: ${{ env.QA_PROFILE == 'seed-free-bridge' }}
+        with:
+          ref: d966aae8ea7acbbee942db23ed395201d2943839
+          path: retirement-overlay
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13.5'
@@ -143,6 +149,31 @@ jobs:
           '@ | Set-Content "$env:RUNNER_TEMP/prepare-maint.py" -Encoding utf8NoBOM
           python "$env:RUNNER_TEMP/prepare-maint.py"
           if($LASTEXITCODE-ne0){throw 'MAINTENANCE_FIXTURE_FAILED'}
+          if($env:QA_PROFILE -eq 'seed-free-bridge'){
+            @'
+          import hashlib,pathlib,json,os,subprocess
+          P=pathlib.Path
+          root=P('native-src'); rel='release-ops/qa-local-public-field-ux-20261202/maintenance-0328/'
+          assert subprocess.check_output(['git','-C','retirement-overlay','rev-parse','HEAD']).decode().strip()=='d966aae8ea7acbbee942db23ed395201d2943839'
+          raw=lambda p:subprocess.check_output(['git','-C','retirement-overlay','show','HEAD:'+rel+p])
+          m=json.loads(raw('overlay.json'))
+          assert m['base_commit']=='d4bf92845de03dbf781510deb34d313fe7b09724'
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          src=root/'windows/maintenance/src'
+          def inventory():return {f.relative_to(root).as_posix():h(f.read_bytes()) for f in src.rglob('*') if f.is_file()}
+          before=inventory()
+          for f in m['files']:
+              p=f['path']
+              assert (root/p).read_bytes()==(P('maint0327')/p).read_bytes()
+              assert subprocess.check_output(['git','-C','maint0327','rev-parse','HEAD:'+p]).decode().strip()==f['base_blob']
+              (root/p).write_bytes(raw(p))
+          after=inventory()
+          assert len(before)==len(after)==89 and {p for p in before if before[p]!=after[p]}=={f['path'] for f in m['files']}
+          (P(os.environ['RUNNER_TEMP'])/'maintenance-source-receipt.json').write_text(json.dumps({'source_ref':'d4bf92845de03dbf781510deb34d313fe7b09724','overlay_ref':'d966aae8ea7acbbee942db23ed395201d2943839','maintenance_version':'0.3.28','exact_source_bytes':True,'actual_host':False,'distribution_authorized':False,'source_files':89,'published_exe_binary_tested':False}))
+          '@ | Set-Content "$env:RUNNER_TEMP/apply-retirement.py" -Encoding utf8NoBOM
+            python "$env:RUNNER_TEMP/apply-retirement.py"
+            if($LASTEXITCODE-ne0){throw 'RETIREMENT_OVERLAY_FAILED'}
+          }
       - name: Retrieve pinned Apache dependency
         shell: pwsh
         run: |
@@ -176,7 +207,7 @@ jobs:
               if($LASTEXITCODE-ne0){throw 'BRIDGE_TEST_NONZERO'}
             } catch {
               if(Test-Path $privateLog){
-                $known=[regex]::Matches((Get-Content $privateLog -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|QUARANTINE_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b') | ForEach-Object {$_.Value} | Select-Object -Unique
+                $known=[regex]::Matches((Get-Content $privateLog -Raw),'\b(?:LOCAL_MIGRATIONS_NOT_APPEND_ONLY|LOCAL_MIGRATION_[A-Z0-9_]+|LOCAL_DATABASE_[A-Z0-9_]+|R277_NATIVE_[A-Z0-9_]+|QUARANTINE_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b') | ForEach-Object {$_.Value} | Select-Object -Unique
                 if($known){Write-Host ('SAFE_FAILURE_CODES '+($known -join ','))}
               }
               if($env:QA_PROFILE -eq 'seed-free-bridge'){
