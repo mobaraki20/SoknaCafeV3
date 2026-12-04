@@ -2,12 +2,20 @@
 declare(strict_types=1);
 // Only the disposable Windows clean test fixture. Never a real host.
 function need(bool $ok, string $code): void { if (!$ok) throw new RuntimeException($code); }
+set_exception_handler(static function(Throwable $e): void {
+    $msg=$e->getMessage();
+    $code=preg_match('/^[A-Z][A-Z0-9_]{2,100}$/D',$msg) ? $msg : 'TEST_EXCEPTION_'.strtoupper(str_replace('\\','_',get_class($e)));
+    file_put_contents(getenv('RUNNER_TEMP').'/seed-free-safe-failure.txt',$code);
+    exit(1);
+});
 need(getenv('GITHUB_ACTIONS')==='true' && getenv('RUNNER_OS')==='Windows' && getenv('SOKNA_R186_CI_ONLY')==='YES','CI_ONLY');
 $root=realpath($argv[1]??'');
 $tmp=realpath((string)getenv('RUNNER_TEMP'));
 need(is_string($root)&&is_string($tmp)&&str_starts_with(strtolower($root),strtolower($tmp).DIRECTORY_SEPARATOR),'DISPOSABLE_ROOT_ONLY');
 require $root.'/bootstrap.php';
-$core=sokna_local_bootstrap(require $root.'/config.php');
+$config=dirname($root).'/config.php';
+need(is_file($config),'FIXTURE_CONFIG_MISSING');
+$core=sokna_local_bootstrap(require $config);
 $db=$core->database();
 need($db->query('SELECT DATABASE()')->fetchColumn()==='sokna_ci_clean_windows','FIXTURE_DB_ONLY');
 $rows=$db->query('SELECT id,username,password_hash,role,active FROM users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
