@@ -60,7 +60,7 @@ def prepare(reference,native,loaded):
     s=change(s,"m['status']=='QUARANTINED_RELEASE_CANDIDATE'","m['status']=='QA_ONLY_NOT_INSTALL' and m['signature'] is None")
     # Remove archival unsupported-origin case, not a product admission rule.
     a=s.index("if origin=='R204':");b=s.index('\na=s.index(',a);s=s[:a]+s[b:]
-    s=change(s,"$forward=$fault-in@('none','DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED')", "$forward=$fault -in @('none','DATABASE_FORWARD_INTENT')")
+    s=change(s,"$forward=$fault-in@('none','DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED')", "$forward=$fault -in @('none','DATABASE_FORWARD_INTENT','POINTER_SWITCHED','COMMITTED')" if v['update_sha256']=='a310b2f8dfec073ef82b80af8b0133d9d8e96aaf35ace2600fc1498fe7d89f22' else "$forward=$fault -in @('none','DATABASE_FORWARD_INTENT')")
     s=change(s,"$wantLedger=if($forward){'93'}", "$wantLedger=if($forward){'"+str(v['migration_count'])+"'}")
     # The corrected raw catalog fingerprint differs for BOTH origins. Keep
     # the existing backup and forward fence even when HB has no pending SQL.
@@ -104,8 +104,15 @@ def load_seed_free():
     target={**r['target'],'version':version,'release_id':'sokna-qa-only-'+version,'managed_tree_sha256':'2db0e4ebb7a0e4faf9935d9e08165e8eb95443fd3a2893064659592bf8ac6b77','schema_fingerprint':'migration-ledger-sha256-v1:189ba1c5e62d07b4ed949f92b9e611bd17b505a664551afcad694928afb03a1b'}
     r={**r,'version':version,'target':target}
     v={**v,'version':version,'clean_file':'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip','clean_sha256':'246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59','update_file':'LOCAL-231HG-HB-GF-UPDATE-0328-QA-NOT-INSTALL.zip','update_sha256':'a310b2f8dfec073ef82b80af8b0133d9d8e96aaf35ace2600fc1498fe7d89f22','parent_run_id':47287635733,'parent_artifact':'SOKNA-231HG-MIGRATION-CONTRACT-REBOUND-QA-NOT-INSTALL','parent_file':'LOCAL-231HG-HB-GF-UPDATE-0328-QA-NOT-INSTALL.zip'}
-    matrix=[x for x in matrix if x['fault']=='none']
-    need(len(matrix)==2 and {x['origin'] for x in matrix}=={'HB','GF'},'SEED_FREE_CASES')
+    if os.environ.get('SOKNA_SEED_FREE_FAULTS_ONLY')=='YES':
+        # The corrected catalog changes the DB-forward fence for HB as well.
+        # Do not rerun the already-passing two normal cases.
+        normal=next(x for x in matrix if x['origin']=='HB' and x['fault']=='none')
+        matrix=[x for x in matrix if x['fault']!='none']+[{**normal,'fault':'DATABASE_FORWARD_INTENT'}]
+        need({(x['origin'],x['fault']) for x in matrix}=={('HB','APACHE_STOPPED'),('HB','POINTER_SWITCHED'),('HB','DATABASE_FORWARD_INTENT'),('GF','APACHE_STOPPED'),('GF','DATABASE_FORWARD_INTENT')},'SEED_FREE_FAULT_CASES')
+    else:
+        matrix=[x for x in matrix if x['fault']=='none']
+        need(len(matrix)==2 and {x['origin'] for x in matrix}=={'HB','GF'},'SEED_FREE_CASES')
     return p,r,v,origins,catalog,matrix
 
 def seed_free_account_assertions():

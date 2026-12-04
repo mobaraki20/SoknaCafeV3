@@ -45,6 +45,7 @@ jobs:
         id: params
         env:
           QA_PROFILE: ${{ contains(github.event.head_commit.message, '[local-seed-free-native-bridge]') && 'seed-free-bridge' || inputs.profile || 'controlled-panel' }}
+          SOKNA_SEED_FREE_FAULTS_ONLY: ${{ contains(github.event.head_commit.message, '[local-seed-free-faults-only]') && 'YES' || 'NO' }}
         run: python release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_local_native_bridge.py --profile "$QA_PROFILE" --github-output "$GITHUB_OUTPUT"
   native:
     needs: inputs
@@ -56,6 +57,7 @@ jobs:
       matrix: ${{ fromJSON(needs.inputs.outputs.matrix) }}
     env:
       QA_PROFILE: ${{ contains(github.event.head_commit.message, '[local-seed-free-native-bridge]') && 'seed-free-bridge' || inputs.profile || 'controlled-panel' }}
+      SOKNA_SEED_FREE_FAULTS_ONLY: ${{ contains(github.event.head_commit.message, '[local-seed-free-faults-only]') && 'YES' || 'NO' }}
       EXPECTED_CONTROLLED_SHA: ${{ needs.inputs.outputs.expected_controlled_sha256 }}
       SOKNA_R186_CI_ONLY: 'YES'
       SOKNA_BASE_LEDGER: ${{ matrix.ledger }}
@@ -230,7 +232,7 @@ jobs:
           $x=Get-Content "$env:RUNNER_TEMP/matrix-receipt.json" -Raw|ConvertFrom-Json
           $q=Get-Content "$env:RUNNER_TEMP/quarantine-admission-receipt.json" -Raw|ConvertFrom-Json
           $actual=(Get-FileHash "$env:RUNNER_TEMP/frozen/$env:SOKNA_QA_PACKAGE_FILE" -Algorithm SHA256).Hash.ToLowerInvariant()
-          $forward=$env:SOKNA_FAULT -in @('none','DATABASE_FORWARD_INTENT')
+          $forward=$env:SOKNA_FAULT -in @('none','DATABASE_FORWARD_INTENT') -or ($env:QA_PROFILE -eq 'seed-free-bridge' -and $env:SOKNA_FAULT -in @('POINTER_SWITCHED','COMMITTED'))
           $ledger=if($forward){[int]$env:SOKNA_TARGET_LEDGER}else{[int]$env:SOKNA_BASE_LEDGER}
           $phase=if($forward){'COMMITTED'}else{'RECOVERED_TO_PREVIOUS_SLOT'}
           if($x.status-ne'PASS' -or $x.candidate_sha256-cne$actual -or $actual-cne$env:SOKNA_QA_PACKAGE_SHA -or $x.phase-ne$phase -or $x.origin-ne$env:SOKNA_ORIGIN -or $x.fault-ne$env:SOKNA_FAULT -or $x.migrations-ne$ledger -or !$x.independent_restore -or !$x.component_bridge_only -or $x.package_admission_tested -or $x.actual_panel_activation_tested -or $x.distribution_authorized){throw 'COMPONENT_RECEIPT_INVALID'}
