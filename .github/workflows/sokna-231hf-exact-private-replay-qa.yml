@@ -25,7 +25,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -70,7 +70,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -1218,5 +1218,107 @@ jobs:
         with:
           name: SOKNA-WINDOWS-SERVICES-1129-CLEAN-SHELL-QA-NOT-INSTALL
           path: clean-services-candidate/*
+          if-no-files-found: error
+          retention-days: 30
+
+  maintenance-0329-universal:
+    if: ${{ contains(github.event.head_commit.message, '[maintenance-0329-universal]') }}
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 150e26750e8d91da653863077f8488f66bb9c9c1
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: scoped-fix
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b8b1cc4e91772692d92d6f7aa10b0657d2aa5427
+          path: old-0322-source
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with: {dotnet-version: '8.0.x'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-MAINTENANCE-0329-INDEPENDENT-EXE-QA-NOT-PRODUCTION
+          run-id: 47300962280
+          github-token: ${{ github.token }}
+          path: fixed-installer
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-MAINTENANCE-0329-REAL-SERVICE-RECEIPT-ONLY
+          run-id: 47302113899
+          github-token: ${{ github.token }}
+          path: fixed-service
+      - uses: actions/download-artifact@v4
+        with:
+          name: exact-recovery-011-643841631
+          run-id: 42688606509
+          github-token: ${{ github.token }}
+          path: exact-011
+      - name: Assemble existing universal Inno route with immutable approved QA stages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $o='scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/'
+          $dir=Join-Path $PWD.Path 'universal-0329'
+          $payload=Join-Path $dir 'payload'
+          New-Item -ItemType Directory -Force $payload|Out-Null
+          $r=Get-Content fixed-service/REAL-SERVICE-0329.json -Raw|ConvertFrom-Json
+          $sha='ff5829ff5246bb5aea1ddd9b4f97fb0a7d897563568e3d1a672f85c1e1ece184'
+          if($r.installer_sha256-cne$sha -or $r.real_service_activation-ne'PASS' -or $r.locked_binary_rollback-ne'PASS' -or $r.production_approved){throw 'EXACT_STAGE_NOT_QUALIFIED'}
+          $n='SOKNA-Maintenance-Only-0329-Independent-R1-QA-NOT-PRODUCTION.exe'
+          if((Get-FileHash "fixed-installer/$n" -Algorithm SHA256).Hash.ToLowerInvariant()-cne$sha){throw 'NEW_STAGE_SHA_DRIFT'}
+          Copy-Item "fixed-installer/$n" $payload
+          $prefix='https://github.com/mobaraki20/SoknaCafeV3/releases/download/'
+          foreach($p in @(
+            @{tag='sokna-maintenance-only-0326-independent-r1-qa-20261110';name='SOKNA-Maintenance-Only-0326-Independent-R1-QA-NOT-PRODUCTION.exe';sha='93981643923860e9d78bb7280be7d6d9f8e960bdbba4ffb9dea166bd59197874'},
+            @{tag='sokna-maintenance-0327-r125-compat-qa-20261110';name='SOKNA-Maintenance-Only-0327-Independent-R1-QA-NOT-PRODUCTION.exe';sha='cd55273e84cba349cc59fc260a7457f720f3b2752876277ad4f404868e598dd5'}
+          )){
+            $f=Join-Path $payload $p.name
+            Invoke-WebRequest ($prefix+$p.tag+'/'+$p.name) -OutFile $f -TimeoutSec 300
+            if((Get-FileHash $f -Algorithm SHA256).Hash.ToLowerInvariant()-cne$p.sha){throw 'HISTORICAL_STAGE_SHA_DRIFT'}
+          }
+          Copy-Item "$o/Get-SoknaMaintenanceUpgradePlan.ps1" $payload
+          Copy-Item "$o/invoke-maintenance-universal-0329.ps1" $payload
+          . "$payload/Get-SoknaMaintenanceUpgradePlan.ps1"
+          foreach($v in @('0.3.22','0.3.23','0.3.24','0.3.25','0.3.26','0.3.27','0.3.29')){
+            $p=Get-SoknaMaintenanceUpgradePlan -SupervisorVersion $v -EngineVersion $v
+            $want=if($v-in@('0.3.22','0.3.23','0.3.24','0.3.25')){'0326,0327,0329'}elseif($v-eq'0.3.26'){'0327,0329'}else{'0329'}
+            if($p.target-ne'0.3.29' -or ($p.stages -join ',')-cne$want){throw 'ROUTE_DRIFT'}
+          }
+          foreach($v in @('0.3.21','0.3.28','0.3.30')){$rejected=$false;try{Get-SoknaMaintenanceUpgradePlan $v $v|Out-Null}catch{$rejected=$true};if(!$rejected){throw 'UNKNOWN_ROUTE_ACCEPTED'}}
+          $rejected=$false;try{Get-SoknaMaintenanceUpgradePlan '0.3.27' '0.3.29'|Out-Null}catch{$rejected=$true};if(!$rejected){throw 'MIXED_ROUTE_ACCEPTED'}
+          $iscc=@((Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6/ISCC.exe'),(Join-Path $env:ProgramFiles 'Inno Setup 6/ISCC.exe'))|Where-Object{Test-Path $_}|Select-Object -First 1
+          if(-not$iscc){choco install innosetup -y --no-progress;if($LASTEXITCODE-ne0){throw 'INNO_UNAVAILABLE'};$iscc=Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6/ISCC.exe'}
+          & $iscc "/DPayloadRoot=$payload" "/DOutputDir=$dir" "$o/SOKNA-Maintenance-Universal-0329-QA.iss"
+          if($LASTEXITCODE-ne0){throw 'UNIVERSAL_BUILD_FAILED'}
+          $exe=Join-Path $dir 'SOKNA-Maintenance-Universal-0329-QA-NOT-PRODUCTION.exe'
+          $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+          if("$($v.FileMajorPart).$($v.FileMinorPart).$($v.FileBuildPart).$($v.FilePrivatePart)"-ne'0.3.29.2'){throw 'UNIVERSAL_VERSION_WRONG'}
+          @{status='BUILT_QA_ONLY';installer_sha256=(Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant();fixed_stage_sha256=$sha;production_approved=$false}|ConvertTo-Json|Set-Content "$dir/BUILD-QA.json"
+      - name: Real legacy Windows service uses new exact universal chain and replay
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if((Get-FileHash exact-011/SoknaMaintenanceRecoveryConsole.exe -Algorithm SHA256).Hash.ToLowerInvariant()-cne'368ea590a52b895d409d0bbc23926eebd58f512ac73a75dffac8163e5dc682dd'){throw 'ORIGINAL_RECOVERY_SHA_DRIFT'}
+          $root=Join-Path $env:RUNNER_TEMP 'sokna-0322-qa-fixture'
+          foreach($n in @('Sokna.Maintenance.Supervisor','Sokna.Maintenance.UpdateEngine')){
+            dotnet publish "old-0322-source/windows/maintenance/src/$n/$n.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o (Join-Path $root $n)
+            if($LASTEXITCODE-ne0){throw 'LEGACY_TEST_FIXTURE_UNAVAILABLE'}
+          }
+          & "scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/test-real-legacy-0322-to-0329.ps1" -Installer (Resolve-Path universal-0329/SOKNA-Maintenance-Universal-0329-QA-NOT-PRODUCTION.exe).Path -BaselineRoot $root -LegacyRecovery011 (Resolve-Path exact-011/SoknaMaintenanceRecoveryConsole.exe).Path -Output (Join-Path $PWD.Path 'universal-0329/REAL-0322-TO-0329.json')
+          $r=Get-Content universal-0329/REAL-0322-TO-0329.json -Raw|ConvertFrom-Json
+          if($r.real_windows_service_upgrade-ne'PASS' -or $r.replay_without_changes-ne'PASS' -or $r.production_approved){throw 'UNIVERSAL_RECEIPT_FAILED'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-MAINTENANCE-0329-UNIVERSAL-EXE-QA-NOT-PRODUCTION
+          path: |
+            universal-0329/SOKNA-Maintenance-Universal-0329-QA-NOT-PRODUCTION.exe
+            universal-0329/BUILD-QA.json
+            universal-0329/REAL-0322-TO-0329.json
           if-no-files-found: error
           retention-days: 30
