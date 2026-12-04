@@ -42,6 +42,11 @@ hdir.mkdir(parents=True,exist_ok=True)
 env=dict(os.environ,SOKNA_CURRENT_QA_ZIP=str(pack),SOKNA_MATRIX_TARGET_ZIP=str(pack))
 subprocess.run([sys.executable,str(gen)],cwd=reference,env=env,check=True)
 p=root/'native-matrix.ps1';s=p.read_text(encoding='utf-8')
+# The immutable engine checkout predates the release-set gate. Run the exact
+# existing gate from the reference checkout, rather than weakening it.
+gate=reference/'packaging/windows/release-gates/check_local_release_set.py'
+assert gate.is_file()
+s=change(s,'python packaging/windows/release-gates/check_local_release_set.py $pack --require-installable', 'python (Join-Path $env:GITHUB_WORKSPACE \'packaging/windows/release-gates/check_local_release_set.py\') $pack --require-installable')
 s=change(s," Run dotnet @('publish','windows/maintenance/src/Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj','-c','Release','-r','win-x64','--self-contained','false','-o',(Join-Path $build 'engine'))"," # Fixed existing engine artifact; NEVER publish a second engine here.")
 s=change(s,"$engine=Join-Path $build 'engine/SoknaMaintenanceUpdateEngine.exe'","$engine=Join-Path $env:SOKNA_FIXED_BIN_DIR 'SoknaMaintenanceUpdateEngine.exe'")
 a=" $backupSha=(Get-FileHash $backup -Algorithm SHA256).Hash.ToLowerInvariant()"
