@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - release/sokna-qa001-publication-assurance-20261116
+      - qa/local-public-field-ux-20261202
     paths:
       - 'release-ops/**'
       - 'AGENTS.md'
@@ -105,6 +106,7 @@ concurrency:
 
 jobs:
   historical-regressions:
+    if: github.event_name != 'push' || github.ref != 'refs/heads/qa/local-public-field-ux-20261202'
     name: Verify R75/R99/R105/R240 and format negative gates
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -238,4 +240,61 @@ jobs:
           name: sokna-release-readonly-audit
           path: audit-out/
           if-no-files-found: ignore
+          retention-days: 30
+  joint-public-source-to-candidate:
+    name: Official exact Public 35jw source-to-candidate (read only)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/local-public-field-ux-20261202' && contains(github.event.head_commit.message, '[35jw-source-proof]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE
+          run-id: 47440773253
+          github-token: ${{ github.token }}
+          path: source-snapshot
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL
+          run-id: 47444206301
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Confirm candidate-specific registered projection of the active source
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib
+          p=pathlib.Path('release-ops')
+          a=json.loads((p/'active-source.json').read_text())
+          r=json.loads((p/'source-register.json').read_text())['checkpoints']
+          assert a['active_checkpoint']=='231hg-35jv-recovered-joint-qa-20261205'
+          active=r[a['active_checkpoint']]['sources']['public']
+          candidate=r['35jw-public-controlled-candidate-20261205']
+          pin=candidate['sources']['public']
+          assert candidate['source_approved'] is False and candidate['owner_approval_for_release'] is False
+          assert a['source_only'] is True and a['production_installable'] is False and a['owner_approval_for_release'] is False
+          assert {k:v for k,v in active.items() if k!='qa_candidate_metadata'}=={k:v for k,v in pin.items() if k!='qa_candidate_metadata'}
+          assert a['components']['public']['sha256']==pin['zip_sha256']=='61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d'
+          PY
+      - name: Existing source gate against exact final candidate bytes
+        run: |
+          set -euo pipefail
+          mkdir -p audit-out
+          for route in public-root-clean public-update; do
+            if test "$route" = public-root-clean; then
+              zip=PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip
+            else
+              zip=PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip
+            fi
+            python3 release-ops/source_gate.py --source source-snapshot/SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip --checkpoint 35jw-public-controlled-candidate-20261205 --component public --candidate "candidate/$zip" --route "$route" --require-output-ready --report "audit-out/$route.json"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-35JW-OFFICIAL-SOURCE-TO-CANDIDATE-RECEIPT-ONLY
+          path: audit-out/*.json
+          if-no-files-found: error
           retention-days: 30
