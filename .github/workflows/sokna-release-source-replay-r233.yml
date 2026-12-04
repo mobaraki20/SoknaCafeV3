@@ -1,6 +1,10 @@
 name: SOKNA frozen R233 source replay - exact bytes, NO INSTALL
 
 on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths:
+      - '.github/workflows/sokna-release-source-replay-r233.yml'
   pull_request:
     paths:
       - 'release-ops/**'
@@ -13,6 +17,7 @@ permissions:
 
 jobs:
   replay-pinned-source:
+    if: github.event_name != 'push'
     name: Reconstruct original R233 source ZIPs from pinned historical evidence
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -83,3 +88,105 @@ jobs:
           echo '### Original R233 source-only verification' >> "$GITHUB_STEP_SUMMARY"
           echo 'Exact ZIP SHA and content tree must match original Library snapshot.' >> "$GITHUB_STEP_SUMMARY"
           echo '**This is NOT a production update, installer, Emergency package, or deployment approval.**' >> "$GITHUB_STEP_SUMMARY"
+
+  replay-joint-qa-source:
+    name: Restore registered joint QA source archives only
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/local-public-field-ux-20261202'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
+          run-id: 47280534122
+          github-token: ${{ github.token }}
+          path: pinned-local
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL
+          run-id: 47235651965
+          github-token: ${{ github.token }}
+          path: pinned-public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL
+          run-id: 47166376771
+          github-token: ${{ github.token }}
+          path: pinned-public-parent
+      - name: Recover original source bytes from existing approved QA artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - pinned-local/LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip pinned-public/PUBLIC-35JV-CLEAN-QA-NOT-INSTALL.zip pinned-public-parent/PUBLIC-35JU-PREINTEGRATION-CLEAN-QA-NOT-INSTALL.zip pinned-local/source-pins.json release-ops/qa-local-public-field-ux-20261202/continuity-audit/public-source-pins.json release-ops/source-register.json source-only-joint <<'PY'
+          import hashlib,io,json,pathlib,zipfile,sys
+          P=pathlib.Path
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          
+          def zipmap(raw):
+              with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                  names=z.namelist()
+                  assert len(names)==len(set(names)) and z.testzip() is None
+                  assert all(not n.startswith('/') and '\\' not in n and '..' not in P(n).parts for n in names)
+                  return {n:z.read(n) for n in names if not n.endswith('/')}
+          
+          def load(path,expected):
+              b=P(path).read_bytes(); assert H(b)==expected, 'PINNED_INPUT_SHA_MISMATCH'; return b
+          
+          def pack(files,level):
+              b=io.BytesIO()
+              with zipfile.ZipFile(b,'w') as z:
+                  for n,v in sorted(files.items()):
+                      i=zipfile.ZipInfo(n,(2026,12,4,0,0,0));i.create_system=3;i.external_attr=0o100644<<16;i.compress_type=zipfile.ZIP_DEFLATED
+                      z.writestr(i,v,compresslevel=level)
+              raw=b.getvalue();assert zipmap(raw)==files;return raw
+          
+          def main():
+              local,public,parent,local_pins,public_pins,registry,out=map(P,sys.argv[1:]); out.mkdir(parents=True,exist_ok=True)
+              checkpoint='231hg-35jv-recovered-joint-qa-20261205'
+              r=json.loads(registry.read_bytes()); c=r['checkpoints'][checkpoint]
+              assert r['format']=='sokna-release-source-register-v1' and c['status']=='SOURCE_ONLY_NOT_INSTALLABLE'
+              assert c['source_approved'] is False and c['owner_approval_for_release'] is False
+              l=zipmap(load(local,'246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59'))
+              p=zipmap(load(public,'8c924c9a05126068c695cfff9dd4ea33e999cefc998a8b263b204073f8a4b4d9'))
+              old=zipmap(load(parent,'b6be37e7adcd917da65e51fea6a13a5cd872733fcddd8df32fc59f7f310431a6'))
+              lp=json.loads(load(local_pins,'21d3648a3e4d350642426161e296db07b81f6ba748bbe98635bc5becc9231e9b'))['files']
+              pp=json.loads(load(public_pins,'d42161d0e2267c95680720e94aa5d0bfc349d000ab479b1668fcef254b81cc98'))['files']
+              assert set(l)-set(lp)=={'resources/build-provenance.json','resources/release-identity-v1.json'} and set(lp)<=set(l)
+              l={n:l[n] for n in lp}
+              assert {n:H(b) for n,b in l.items()}==lp
+              assert set(p)-set(pp)=={'tools/clean-install-identity-v1.json'} and set(pp)<=set(p)
+              p={n:p[n] for n in pp}
+              changed={n for n in pp if H(p[n])!=pp[n]}
+              assert changed=={'VERSION.txt','resources/SHARED_STAFF_UI_MANIFEST.json','resources/build-provenance.json','resources/release-identity-v1.json','src/Update/emergency-owner-v1.json'}
+              for n in changed: p[n]=old[n]
+              assert {n:H(b) for n,b in p.items()}==pp
+              receipt={'checkpoint':checkpoint,'scope':'SOURCE_ONLY_EXACT_REPLAY_NOT_INSTALL','source_approved':False,'production_authorized':False,'components':{}}
+              outputs=[]
+              for component,files,level,count,sql_count,expected in [('local',l,6,627,94,'13d089067eff12902f0c880f3af0a4fed29493cb97edb764597d3adc3394ce61'),('public',p,9,267,13,'61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d')]:
+                  pin=c['sources'][component]; raw=pack(files,level); tree=H(''.join(f'{n}:{H(b)}\n' for n,b in sorted(files.items())).encode())
+                  assert len(files)==pin['file_count']==count
+                  assert sum(n.startswith('database/migrations/') and n.endswith('.sql') for n in files)==pin['migration_count']==sql_count
+                  assert H(raw)==pin['zip_sha256']==expected and tree==pin['source_tree_sha256']
+                  filename=pin['file'];assert P(filename).name==filename and filename.endswith('.zip')
+                  outputs.append((filename,raw));receipt['components'][component]={'file':filename,'sha256':H(raw),'tree_sha256':tree,'files':count,'migrations':sql_count}
+              for name,raw in outputs:(out/name).write_bytes(raw)
+              (out/'source-replay-receipt.json').write_text(json.dumps(receipt,sort_keys=True,indent=2)+'\n')
+              print(json.dumps(receipt,sort_keys=True))
+          if __name__=='__main__':main()
+          PY
+      - name: Upload exact source-only inputs for subsequent official intake
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE
+          path: |
+            source-only-joint/SOKNA-LOCAL-231HG-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip
+            source-only-joint/SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip
+            source-only-joint/source-replay-receipt.json
+          if-no-files-found: error
+          retention-days: 90
