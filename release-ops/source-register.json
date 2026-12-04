@@ -157,6 +157,47 @@
           }
         }
       }
+    },
+    "35jw-public-controlled-candidate-20261205": {
+      "status": "SOURCE_ONLY_NOT_INSTALLABLE",
+      "authority": "Candidate-specific exact metadata projection of the SAME active Public source in 231hg-35jv-recovered-joint-qa-20261205. Not a new source authority or active checkpoint. Actual producer run 47444206301 artifact 15899067121; native Clean receipt 15897544031 and exact fixture dual-route run 47444519754. General source approval, delivery and production authorization remain false.",
+      "source_approved": false,
+      "owner_approval_for_release": false,
+      "sources": {
+        "public": {
+          "file": "SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip",
+          "library_path": "/SoknaCafeV3/SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip",
+          "zip_sha256": "61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d",
+          "source_tree_sha256": "86ce657eb02a47814f305d899135352c86ecff837d9e325d66db753e89a43401",
+          "file_count": 267,
+          "original_version": "3.0.0-g3.6-workspace.35ju-ui-only-qa",
+          "migration_count": 13,
+          "qa_candidate_metadata": {
+            "public-root-clean": {
+              "package_sha256": "5ef2a8395aae5a1529008a1bfd8edb502dcc8e7b6138d794b140a83d75a5fc3b",
+              "version": "3.0.0-g3.6-workspace.35jw-controlled-operator-20261205",
+              "restamped": {
+                "resources/SHARED_STAFF_UI_MANIFEST.json": "c6d694ab3510ff7a843b64471ed08698cc793116db566543dbaab298a11028ef",
+                "resources/build-provenance.json": "03a22a2a8c2de07f759d0026288a07cb1d412115de49f55b17a8207f308a18cd",
+                "resources/release-identity-v1.json": "55c0fbc7284818a5c671d9c2af164a225c29d8f1f9dc7ae7c15c8ce72a53a59d"
+              },
+              "generated": {
+                "tools/clean-install-identity-v1.json": "d3e73e39a2c8612b070d48bb8446ffe48f5213cffbf4f1c82ff6f89253660874"
+              }
+            },
+            "public-update": {
+              "package_sha256": "6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9",
+              "version": "3.0.0-g3.6-workspace.35jw-controlled-operator-20261205",
+              "restamped": {
+                "resources/SHARED_STAFF_UI_MANIFEST.json": "c6d694ab3510ff7a843b64471ed08698cc793116db566543dbaab298a11028ef",
+                "resources/build-provenance.json": "03a22a2a8c2de07f759d0026288a07cb1d412115de49f55b17a8207f308a18cd",
+                "resources/release-identity-v1.json": "55c0fbc7284818a5c671d9c2af164a225c29d8f1f9dc7ae7c15c8ce72a53a59d"
+              },
+              "generated": {}
+            }
+          }
+        }
+      }
     }
   }
 }
