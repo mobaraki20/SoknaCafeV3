@@ -1375,7 +1375,7 @@ jobs:
   local-clean-integration:
     if: ${{ contains(github.event.head_commit.message, '[local-clean-integration-retry]') }}
     env:
-      SOKNA_CLEAN_DIAGNOSTIC: 'NO'
+      SOKNA_CLEAN_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[local-clean-shell-diagnostic]') && 'YES' || 'NO' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -1386,6 +1386,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.11'}
       - uses: actions/download-artifact@v4
+        if: env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
           name: SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL
           run-id: 47309002298
@@ -1398,12 +1399,95 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/services
       - uses: actions/download-artifact@v4
+        if: env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
           name: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
           run-id: 47280534122
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/web-package
+      - name: Inspect exact Windows Services candidate without repeating infrastructure or Web acceptance
+        if: env.SOKNA_CLEAN_DIAGNOSTIC == 'YES'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if(@(Get-Service -ErrorAction Stop|Where-Object Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor','SoknaApache','SoknaMariaDB')).Count-ne0){throw 'EXISTING_SERVICE'}
+          $py=@'
+          import hashlib,json,os,subprocess,time
+          from pathlib import Path
+          from pywinauto import Desktop
+          t=Path(os.environ['RUNNER_TEMP'])
+          candidate=t/'services'/'SOKNA-Windows-Services-Setup-1.1.29.exe'
+          def sha(p):
+           with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          assert sha(candidate)=='de95849c5fa672de0ddfd1568e5d2690f0a8c8ae1929c5fb1ed8dff7f0afccfe'
+          root=Path(os.environ['ProgramFiles'])/'SOKNA Windows Services'
+          assert not root.exists(),'SHELL_ROOT_ALREADY_EXISTS'
+          proc=subprocess.Popen([str(candidate)])
+          d=Desktop(backend='win32')
+          wizard=d.window(title='سکنا | نصب جدید',class_name='TWizardForm')
+          dash=d.window(title='سکنا | مدیریت سرویس‌های ویندوز')
+          wizard.wait('exists visible enabled',timeout=90)
+          for i in range(12):
+           if dash.exists(timeout=1):break
+           if not wizard.exists(timeout=1):break
+           buttons=[b for b in wizard.wrapper_object().descendants() if b.class_name()=='TNewButton' and b.is_visible() and b.is_enabled()]
+           actions=[b for b in buttons if b.window_text().replace('&','').strip() in ('Next >','Next','Install','Finish')]
+           assert len(actions)==1,'WIZARD_ACTION_NOT_UNIQUE'
+           b=actions[0];caption=b.window_text().replace('&','').strip()
+           print('DIAG_WIZARD',caption,flush=True)
+           b.click()
+           if caption=='Finish':break
+           if caption=='Install':wizard.child_window(title_re=r'^&?Finish',class_name='TNewButton').wait('exists visible enabled',timeout=180)
+           else:time.sleep(1)
+          dash.wait('exists visible',timeout=180)
+          def read(p):return json.loads(p.read_text(encoding='utf-8-sig'))
+          proof=read(root/'payload-manifest.json')
+          comp=read(root/'windows-services-component-manifest-v2.json')
+          assert proof['package_version']==comp['package_version']=='1.1.29'
+          assert sha(root/'payload-manifest.json')==sha(t/'services'/'payload-manifest.json')
+          assert sha(root/'windows-services-component-manifest-v2.json')==sha(t/'services'/'windows-services-component-manifest-v2.json')
+          for item in proof['files']:
+           p=root/item['path']
+           assert p.resolve().is_relative_to(root.resolve()) and p.is_file()
+           assert sha(p)==item['sha256'] and p.stat().st_size==item['size'],'PAYLOAD_DRIFT:'+item['path']
+          def version(p):
+           q=str(p).replace("'","''")
+           return subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command',"(Get-Item -LiteralPath '"+q+"').VersionInfo.ProductVersion"],text=True).strip()
+          ui=version(root/'SoknaSetupUi.exe');host=version(root/'SoknaSetupHost.exe')
+          print('DIAG_EXE_PRODUCT_VERSIONS',ui,host,flush=True)
+          expected='نسخهٔ رابط نصب با نسخهٔ Manifest هم‌خوانی ندارد.'
+          deadline=time.monotonic()+25
+          observed=False
+          while time.monotonic()<deadline:
+           windows=[w for w in d.windows() if w.process_id()==dash.wrapper_object().process_id()]
+           observed=any(expected in [c.window_text() for c in w.descendants()] for w in windows)
+           if observed:break
+           time.sleep(0.5)
+          print('DIAG_EXACT_VERSION_MISMATCH_MODAL',observed,flush=True)
+          rec=next(x for x in comp['components'] if x['component_id']=='maintenance-recovery-console')
+          install_root=Path(os.environ['ProgramFiles'])/'SOKNA'
+          # Only report observed UI classification; do not approve any dialog or invoke lifecycle.
+          result=dict(status='DIAGNOSTIC_ONLY',installer_sha256=sha(candidate),manifest_version=comp['package_version'],ui_product_version=ui,host_product_version=host,version_mismatch_modal_observed=observed,recovery_component_required=rec['required'],recovery_target_version=rec['version'],all_manifest_payload_hashes_verified=True,component_lifecycle_invoked=False,production_authorized=False)
+          out=t/'shell-diagnostic';out.mkdir(exist_ok=True)
+          (out/'shell-diagnostic.json').write_text(json.dumps(result,indent=2))
+          print('DIAG_RECEIPT',json.dumps(result),flush=True)
+          '@
+          $p=Join-Path $env:RUNNER_TEMP 'shell-diagnostic.py'
+          $py|Set-Content -LiteralPath $p -Encoding utf8NoBOM
+          pip install pywinauto
+          if($LASTEXITCODE-ne0){throw 'UI_AUTOMATION_UNAVAILABLE'}
+          python $p
+          if($LASTEXITCODE-ne0){throw 'DIAGNOSTIC_FAILED'}
+          if(@(Get-Service -ErrorAction Stop|Where-Object Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor','SoknaApache','SoknaMariaDB')).Count-ne0){throw 'UNEXPECTED_SERVICE_MUTATION'}
+      - uses: actions/upload-artifact@v4
+        if: success() && env.SOKNA_CLEAN_DIAGNOSTIC == 'YES'
+        with:
+          name: SOKNA-1129-DASHBOARD-DIAGNOSTIC-RECEIPT-ONLY
+          path: ${{ runner.temp }}/shell-diagnostic/shell-diagnostic.json
+          if-no-files-found: error
+          retention-days: 30
       - name: Acquire and verify all exact dependencies, install candidate on disposable volume
+        if: env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -1439,6 +1523,7 @@ jobs:
           "SOKNA_QA_INFRA_ROOT=$root"|Out-File $env:GITHUB_ENV -Append
           "SOKNA_QA_INFRA_EXE=$(Join-Path $app 'SoknaPrerequisitesSetup.exe')"|Out-File $env:GITHUB_ENV -Append
       - name: Fresh actual infrastructure, Web and Windows Services integration
+        if: env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         shell: pwsh
         run: |
           # The original failure was the missing-service query returning exit 1.
@@ -1614,7 +1699,7 @@ jobs:
           $r=Get-Content "$env:RUNNER_TEMP/clean-integration/clean-integration.json" -Raw|ConvertFrom-Json
           if($r.status-ne'PASS' -or !$r.actual_bootstrap_dashboard_setuphost -or !$r.service_file_hashes_verified -or !$r.web_http_setup -or !$r.admin_only -or $r.production_approved){throw 'INTEGRATION_RECEIPT_INVALID'}
       - uses: actions/upload-artifact@v4
-        if: success()
+        if: success() && env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
           name: SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY
           path: ${{ runner.temp }}/clean-integration/*.json
