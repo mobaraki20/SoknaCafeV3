@@ -168,7 +168,13 @@ def main():
             need(args.profile=='seed-free-bridge' and os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_OS')=='Windows','FIXED_ENGINE_QA_ONLY')
             path=P(os.environ['RUNNER_TEMP'])/'native-matrix.ps1'
             s=path.read_text(encoding='utf-8')
-            s=change(s," Run dotnet @('publish','windows/maintenance/src/Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj','-c','Release','-r','win-x64','--self-contained','false','-o',(Join-Path $build 'engine'))'", " # Preserve the already built and qualified 0329 engine.")
+            # Match the generated PowerShell engine publish instruction by its
+            # unique project reference; the historical generator varies arguments.
+            lines=s.splitlines(keepends=True)
+            matches=[i for i,line in enumerate(lines) if 'publish' in line.lower() and 'Sokna.Maintenance.UpdateEngine.csproj' in line]
+            need(len(matches)==1,'FIXED_ENGINE_PUBLISH_LINE_COUNT:'+str(len(matches)))
+            lines[matches[0]]=' # Preserve the already built and qualified 0329 engine.\n'
+            s=''.join(lines)
             s=change(s,"$engine=Join-Path $build 'engine/SoknaMaintenanceUpdateEngine.exe'","$engine=Join-Path $env:SOKNA_FIXED_BIN_DIR 'SoknaMaintenanceUpdateEngine.exe'")
             path.write_text(s,encoding='utf-8')
     elif args.check_target:

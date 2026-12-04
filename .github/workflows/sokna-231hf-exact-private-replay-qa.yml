@@ -1203,11 +1203,11 @@ jobs:
             10.0.x
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-WINDOWS-SERVICES-1129-IDENTITY-FIX-QA-NOT-INSTALL
-          run-id: 47314249083
+          name: SOKNA-WINDOWS-SERVICES-1129-FIRST-PROVISION-QA-NOT-INSTALL
+          run-id: 47319404354
           github-token: ${{ github.token }}
           path: fixed
-      - name: Preserve corrected shell and all five component binaries; restore initial Recovery provision
+      - name: Preserve exact shell and components; correct unavailable lifecycle hash command
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -1216,7 +1216,7 @@ jobs:
           & "scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/prepare-clean-shell-0329.ps1" -PriorExe (Resolve-Path 'fixed/SOKNA-Windows-Services-Setup-1.1.29.exe').Path -PriorIndex (Resolve-Path 'fixed/INSTALLER_BUILD.json').Path -PriorArtifactDir (Resolve-Path fixed).Path -RepoRoot $PWD.Path -OutputRoot (Join-Path $PWD.Path 'clean-services-candidate')
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-WINDOWS-SERVICES-1129-FIRST-PROVISION-QA-NOT-INSTALL
+          name: SOKNA-WINDOWS-SERVICES-1129-INITIAL-HASH-COMPAT-QA-NOT-INSTALL
           path: clean-services-candidate/*
           if-no-files-found: error
           retention-days: 30
