@@ -552,7 +552,8 @@ jobs:
             import re
             is_edit=lambda w: bool(re.match(r'^(?:WindowsForms10\.)?EDIT(?:\.|$)',w.class_name(),re.I))
             browse=dlg.child_window(title='انتخاب مسیر').wrapper_object()
-            roots=[w for w in browse.parent().children() if is_edit(w) and not (w.style() & 0x20)]
+            row=browse.rectangle()
+            roots=[w for w in browse.parent().children() if is_edit(w) and not (w.style() & 0x20) and row.top <= (w.rectangle().top+w.rectangle().bottom)//2 <= row.bottom]
             assert len(roots)==1,'ROOT_SIBLING_COUNT='+str(len(roots))
             root_edit=EditWrapper(roots[0].handle)
             root_edit.set_edit_text(str(root))
