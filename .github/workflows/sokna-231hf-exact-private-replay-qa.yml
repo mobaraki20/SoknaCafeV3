@@ -25,7 +25,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -70,7 +70,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -1389,6 +1389,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: SOKNA-PREREQUISITES-107-WEB-COMPAT-QA-NOT-INSTALL
+          run-id: ${{ contains(github.event.head_commit.message, '[local-clean-integration-retry]') && '47307206340' || github.run_id }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/helper
       - uses: actions/download-artifact@v4
         with:
@@ -1409,7 +1411,7 @@ jobs:
           $dir=Join-Path $env:RUNNER_TEMP 'helper'
           $index=Get-Content "$dir/artifact-index.json" -Raw|ConvertFrom-Json
           $setup=Join-Path $dir $index.file
-          if((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $index.sha256){throw 'HELPER_HASH_MISMATCH'}
+          if($index.sha256 -cne '03d26434e3de907d4957dc12c07ad16a9bf2a2eacd2521add0bcbc5c83fc3827' -or (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $index.sha256){throw 'HELPER_HASH_MISMATCH'}
           $lock=Get-Content "$dir/QA-release-lock.json" -Raw|ConvertFrom-Json
           $cache=Join-Path $env:ProgramData 'SOKNA/PrerequisiteCache'
           New-Item -ItemType Directory -Force $cache|Out-Null
@@ -1501,14 +1503,14 @@ jobs:
            req=urllib.request.Request(origin+'/setup/api.php?action='+action,data=data,headers={'Content-Type':'application/json'})
            with session.open(req,timeout=360) as r:return json.load(r)
           status=api('status')
-          print('INTEGRATION_PREFLIGHT '+json.dumps([(c['key'],c['ok']) for c in status['preflight']['checks']]),flush=True)
+          print('INTEGRATION_PREFLIGHT '+json.dumps([(c['id'],c['ok']) for c in status['preflight']['checks']]),flush=True)
           assert status['success'] and status['preflight']['ok'] and status['setup']['state']=='new','INTEGRATION_SETUP_PREFLIGHT'
           ap=list((root/'Infrastructure').rglob('httpd.exe'))
           assert len(ap)==1,'APACHE_PATH_AMBIGUOUS'
           conf=ap[0].parent.parent/'conf'/'httpd.conf'
           modules=subprocess.run([str(ap[0]),'-M','-f',str(conf)],capture_output=True,text=True,cwd=str(ap[0].parent),timeout=30)
           assert modules.returncode==0 and 'rewrite_module' in modules.stdout+modules.stderr,'ACTUAL_REWRITE_MODULE_MISSING'
-          assert next(c for c in status['preflight']['checks'] if c['key']=='ext_zip')['ok'],'ACTUAL_PHP_ZIP_MISSING'
+          assert next(c for c in status['preflight']['checks'] if c['id']=='ext_zip')['ok'],'ACTUAL_PHP_ZIP_MISSING'
           admin=secrets.token_urlsafe(24)
           body=dict(csrf=status['csrf'],data_dir=str(root/'Data'),db=dict(host='127.0.0.1',port='3306',name='sokna_ci_integrated_windows',user='root',password=password,**{'pass':password}),create_database=True,admin_user='ci-admin',admin_password=admin,cafe_name='DISPOSABLE CI',table_count=5)
           res=api('install_new',body)
