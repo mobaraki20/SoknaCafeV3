@@ -1,9 +1,12 @@
-name: Local exact QA replay - existing repository, receipt only
+name: Local exact replay, account-seed-free candidate and existing factory
 on:
   push:
     branches: [qa/local-public-field-ux-20261202]
     paths:
       - '.github/workflows/sokna-231hf-exact-private-replay-qa.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/seed_free.py'
+      - 'release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/seed-free/**'
+      - 'release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/verify_seed_free_ledger.php'
       - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-receipt.json'
       - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-replay.json'
   workflow_dispatch:
@@ -19,7 +22,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ inputs.profile == 'static-audit' || inputs.profile == 'all' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -64,7 +67,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -147,5 +150,136 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: SOKNA-LOCAL-EXACT-WINDOWS-CLEAN-RECEIPT-ONLY
+          path: ${{ runner.temp }}/checkpoint78-standard-clean-web-receipt.json
+          if-no-files-found: error
+
+  seed-free-producer:
+    if: ${{ contains(github.event.head_commit.message, '[local-user-seed-intake]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Validate registered candidate input
+        id: params
+        shell: bash
+        run: python release-ops/qa-local-public-field-ux-20261202/native-qa-plan/qa_candidate.py local release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-native-qa-plan.json release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-receipt.json --replay-source release-ops/qa-local-public-field-ux-20261202/native-qa-plan/current-local-replay.json --github-output "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.params.outputs.parent_artifact }}
+          run-id: ${{ steps.params.outputs.parent_run_id }}
+          github-token: ${{ github.token }}
+          path: parent
+      - name: Produce only account-seed-free bytes using existing exact replay
+        shell: bash
+        env:
+          PARENT_FILE: ${{ steps.params.outputs.parent_file }}
+          UPDATE_FILE: ${{ steps.params.outputs.update_file }}
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/replay_exact.py "parent/$PARENT_FILE" "$RUNNER_TEMP/historical-private"
+          python release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/seed_free.py "$RUNNER_TEMP/historical-private/$UPDATE_FILE" candidate
+          echo '246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59  candidate/LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip' | sha256sum --check
+          echo 'edc3d9c2867c384f26b37883509d2c4ac736769dfeae88ae3a193efd089c96f4  candidate/LOCAL-231HG-HB-GF-UPDATE-QA-NOT-INSTALL.zip' | sha256sum --check
+          echo '21d3648a3e4d350642426161e296db07b81f6ba748bbe98635bc5becc9231e9b  candidate/source-pins.json' | sha256sum --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 30
+  seed-free-factory:
+    needs: seed-free-producer
+    uses: ./.github/workflows/sokna-release-factory.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
+  seed-free-clean:
+    needs: seed-free-producer
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          path: clean-harness
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/frozen
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
+          run-id: 45707538026
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper
+      - name: Retrieve pinned Apache dependency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $name='httpd-2.4.71-261112-Win64-VS18.zip'
+          $dir=Join-Path $env:RUNNER_TEMP 'apache'
+          New-Item -ItemType Directory -Force $dir|Out-Null
+          $zip=Join-Path $dir $name
+          & curl.exe --location --fail --silent --show-error --max-time 90 --output $zip ('https://www.apachelounge.com/download/VS18/binaries/'+$name)
+          if($LASTEXITCODE-ne0 -or !(Test-Path $zip)){throw 'EXACT_VENDOR_DOWNLOAD_FAILED'}
+          if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
+      - name: Existing exact clean Windows harness plus scoped account/ledger acceptance
+        shell: pwsh
+        env:
+          CLEAN_FILE: LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip
+          CLEAN_SHA: 246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59
+          TARGET_VERSION: 3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204
+          MIGRATION_COUNT: '94'
+        run: |
+          $ErrorActionPreference='Stop'
+          $p=Join-Path "$env:RUNNER_TEMP/frozen" $env:CLEAN_FILE
+          $h=$env:CLEAN_SHA
+          $count=[int]$env:MIGRATION_COUNT
+          if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne$h){throw 'FROZEN_SHA_DRIFT'}
+          $original=Get-Content 'clean-harness/qa/factory/checkpoint78-standard-clean-web.ps1' -Raw
+          $anchors=@('cp76/out/LOCAL-231GG-CLEAN-WEB-QA-DO-NOT-INSTALL.zip','2c14b241a3cddf5f1d436144691555b11a97ccc31b4d08b2ea8f8d92f04e3aa6','3.0.0-g6.2-workspace.231gg-checkpoint76-qa','migrations_applied -eq 93','migration_files -eq 93',("[string]$"+'ledger'+" -eq '93'"),'db_migrations=93')
+          $replacements=@(('frozen/'+$env:CLEAN_FILE),$h,$env:TARGET_VERSION,('migrations_applied -eq '+$count),('migration_files -eq '+$count),("[string]$"+'ledger'+" -eq '"+$count+"'"),('db_migrations='+$count))
+          $test=$original
+          for($i=0;$i-lt$anchors.Count;$i++){
+            if(!$test.Contains($anchors[$i])){throw 'HARNESS_ANCHOR_DRIFT'}
+            $test=$test.Replace($anchors[$i],$replacements[$i])
+          }
+          $check=(Resolve-Path 'release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/verify_seed_free_ledger.php').Path
+          $marker=' $receipt=@{status='
+          if(!$test.Contains($marker)){throw 'ACCOUNT_TEST_ANCHOR_DRIFT'}
+          $insert=@'
+          $accountTest=$env:SOKNA_SEED_FREE_LEDGER_TEST
+          Run (Join-Path $phpRoot 'php.exe') @($accountTest,$web)
+          '@
+          $env:SOKNA_SEED_FREE_LEDGER_TEST=$check
+          $test=$test.Replace($marker,($insert + [Environment]::NewLine + $marker))
+          $script="$env:RUNNER_TEMP/local-exact-clean.ps1"
+          Set-Content $script $test -Encoding utf8NoBOM
+          try { & $script *> "$env:RUNNER_TEMP/clean-private.log"; if($LASTEXITCODE-ne0){throw 'NONZERO'} } catch { throw 'WINDOWS_CLEAN_QA_FAILED' }
+          $r=Get-Content "$env:RUNNER_TEMP/checkpoint78-standard-clean-web-receipt.json" -Raw|ConvertFrom-Json
+          if($r.status-ne'PASS' -or $r.package_sha256-cne$h -or !$r.actual_windows -or !$r.actual_http_setup -or $r.db_migrations-ne$count -or !$r.duplicate_rejected -or !$r.exact_candidate_runtime -or $r.distribution_authorized){throw 'CLEAN_RECEIPT_INVALID'}
+          if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne$h){throw 'PAYLOAD_MUTATED'}
+          $r | Add-Member -NotePropertyName account_seed_free_scope_verified -NotePropertyValue $true
+          $r | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP/checkpoint78-standard-clean-web-receipt.json" -Encoding utf8NoBOM
+          Write-Host 'PASS exact account-seed-free Local clean and scoped ledger QA'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HG-ACCOUNT-SEED-FREE-NATIVE-RECEIPT-ONLY
           path: ${{ runner.temp }}/checkpoint78-standard-clean-web-receipt.json
           if-no-files-found: error
