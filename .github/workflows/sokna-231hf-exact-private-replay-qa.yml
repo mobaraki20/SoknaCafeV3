@@ -1483,145 +1483,8 @@ jobs:
            receipt=dict(status='DIAGNOSTIC_ONLY',web_sha256=sha(web_zip),apache_modules=loaded,apache_module_exit=mods.returncode,apache_conf_sha256=sha(conf),rewrite_directive=next((x.strip() for x in raw.splitlines() if re.search(r'LoadModule\s+rewrite_module',x)),''),document_root_matches=any('DocumentRoot' in x and str(web/'public').replace('\\','/').lower() in x.lower() for x in raw.splitlines()),setup_status=status0,apache_error_codes=errors,production_authorized=False)
            # Confirm causality only when real error evidence and absent module agree.
            if status0['http']==500 and 'rewrite_module' not in loaded and 'INVALID_COMMAND_REWRITEENGINE' in errors:
-            assert re.search(r'(?m)^\s*#\s*LoadModule\s+rewrite_module\s+modules/mod_rewrite\.so\s*['success'] and status['preflight']['ok'] and status['setup']['state']=='new','INTEGRATION_SETUP_PREFLIGHT'
-          admin=secrets.token_urlsafe(24)
-          body=dict(csrf=status['csrf'],data_dir=str(root/'Data'),db=dict(host='127.0.0.1',port='3306',name='sokna_ci_integrated_windows',user='root',password=password,**{'pass':password}),create_database=True,admin_user='ci-admin',admin_password=admin,cafe_name='DISPOSABLE CI',table_count=5)
-          res=api('install_new',body)
-          assert res['success'] and res['state']=='installed' and res['health']['migrations_applied']==94,'INTEGRATION_WEB_SETUP'
-          status=api('status')
-          assert status['setup']['installed'] and status['setup']['binding_current']
-          print('INTEGRATION_WEB_PASS',flush=True)
-          # Exercise the shipped bootstrap -> existing Dashboard -> SetupHost,
-          # not a handwritten service installer.
-          data=Path(os.environ['ProgramData'])/'SOKNA'
-          logs=data/'Installer'/'logs'
-          before=set(logs.glob('*/install-result.json'))
-          proc=subprocess.Popen([str(shell)])
-          desktop=Desktop(backend='win32')
-          dash=desktop.window(title='سکنا | مدیریت سرویس‌های ویندوز')
-          dash.wait('exists ready',timeout=180)
-          button=dash.child_window(title='نصب اجزای لازم')
-          button.wait('exists visible enabled',timeout=90)
-          button.wrapper_object().post_message(0x00F5)
-          plan=desktop.window(title='برنامه نصب و به‌روزرسانی')
-          plan.wait('exists ready',timeout=60)
-          plan.child_window(title='اجرای برنامه').wrapper_object().post_message(0x00F5)
-          result=desktop.window(title='نتیجه عملیات')
-          result.wait('exists visible',timeout=600)
-          rows=set(logs.glob('*/install-result.json'))-before
-          assert rows,'INSTALL_RESULT_MISSING'
-          receipt=json.loads(max(rows,key=lambda x:x.stat().st_mtime).read_text(encoding='utf-8-sig'))
-          # Independent readback of registered service paths and installed bytes.
-          srv=json.loads(ps("Get-CimInstance Win32_Service | Where-Object { $_.Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor') } | Select-Object Name,State,PathName | ConvertTo-Json -Compress"))
-          assert len(srv)==3,'INTEGRATED_SERVICE_COUNT'
-          import re
-          by={x['Name']:x for x in srv}
-          def binary(name):
-           x=by[name]['PathName']
-           if x.startswith('"'):return Path(x.split('"')[1])
-           return Path(re.match(r'^.*?\\.exe',x,re.I).group(0))
-          sup=binary('SoknaMaintenanceSupervisor')
-          assert sha(sup)=='5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad'
-          assert sha(sup.with_name('SoknaMaintenanceUpdateEngine.exe'))=='2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660'
-          assert sha(sup.parent.parent/'Recovery'/'SoknaMaintenanceRecoveryConsole.exe')=='6d3f6af078b8b7c484d03b32c5376891216c06f9ec038b12939ae26691508f69'
-          assert sha(binary('SoknaRuntime'))=='514772f637aaee832c4f1e03ce3ecbf5dabad7c0e041863ed4d5da9f95ad28ca'
-          assert sha(binary('SoknaPrintWorker'))=='48b9e78c1d4786843625d9cb1e80e2377b76d7a2c2ae92b3db48809d959bb08e'
-          assert by['SoknaMaintenanceSupervisor']['State']=='Running' and by['SoknaPrintWorker']['State']=='Running'
-          # Unpaired Runtime is allowed by its shipped policy.
-          with session.open(origin+'/login.php',timeout=30) as resp:
-           assert resp.status==200 and resp.headers['X-Sokna-Build']=='3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204'
-          assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.schema_migrations')=='94'
-          assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.users')=='1'
-          evidence.mkdir(parents=True,exist_ok=True)
-          (evidence/'clean-integration.json').write_text(json.dumps(dict(status='PASS',prerequisite_sha256='64911d2dee29d4435974c2558138a9a2b4e53d7f2a0f9f20cd833e742829b23a',shell_sha256=sha(shell),web_sha256=sha(web_zip),actual_bootstrap_dashboard_setuphost=True,service_file_hashes_verified=True,maintenance_running=True,print_running=True,runtime_state=by['SoknaRuntime']['State'],pairing_tested=False,web_http_setup=True,migrations=94,admin_only=True,operator_authorized=False,production_approved=False),indent=2))
-          print('PASS INTEGRATED CLEAN INSTALLED EXACT COMPONENTS',flush=True)
-          '@
-          $s+=[Environment]::NewLine+$extra
-          $s|Set-Content $p -Encoding utf8NoBOM
-          pip install pywinauto
-          if($LASTEXITCODE-ne0){throw 'UI_AUTOMATION_UNAVAILABLE'}
-          python $p "$env:SOKNA_QA_INFRA_EXE" "$env:SOKNA_QA_INFRA_ROOT" "$env:RUNNER_TEMP/clean-integration"
-          if($LASTEXITCODE-ne0){throw 'INTEGRATION_FAILED'}
-          if($env:SOKNA_CLEAN_DIAGNOSTIC-eq'YES'){if(!(Test-Path "$env:RUNNER_TEMP/clean-integration/clean-diagnostic.json")){throw 'DIAGNOSTIC_RECEIPT_MISSING'};return}
-          $r=Get-Content "$env:RUNNER_TEMP/clean-integration/clean-integration.json" -Raw|ConvertFrom-Json
-          if($r.status-ne'PASS' -or !$r.actual_bootstrap_dashboard_setuphost -or !$r.service_file_hashes_verified -or !$r.web_http_setup -or !$r.admin_only -or $r.production_approved){throw 'INTEGRATION_RECEIPT_INVALID'}
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: ${{ env.SOKNA_CLEAN_DIAGNOSTIC == 'YES' && 'SOKNA-231HG-CLEAN-HTTP-DIAGNOSTIC-ONLY' || 'SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' }}
-          path: ${{ runner.temp }}/clean-integration/*.json
-          if-no-files-found: error
-          retention-days: 30
-,raw),'VENDOR_REWRITE_LINE_MISSING'
-            fixed=re.sub(r'(?m)^\s*#\s*(LoadModule\s+rewrite_module\s+modules/mod_rewrite\.so)\s*['success'] and status['preflight']['ok'] and status['setup']['state']=='new','INTEGRATION_SETUP_PREFLIGHT'
-          admin=secrets.token_urlsafe(24)
-          body=dict(csrf=status['csrf'],data_dir=str(root/'Data'),db=dict(host='127.0.0.1',port='3306',name='sokna_ci_integrated_windows',user='root',password=password,**{'pass':password}),create_database=True,admin_user='ci-admin',admin_password=admin,cafe_name='DISPOSABLE CI',table_count=5)
-          res=api('install_new',body)
-          assert res['success'] and res['state']=='installed' and res['health']['migrations_applied']==94,'INTEGRATION_WEB_SETUP'
-          status=api('status')
-          assert status['setup']['installed'] and status['setup']['binding_current']
-          print('INTEGRATION_WEB_PASS',flush=True)
-          # Exercise the shipped bootstrap -> existing Dashboard -> SetupHost,
-          # not a handwritten service installer.
-          data=Path(os.environ['ProgramData'])/'SOKNA'
-          logs=data/'Installer'/'logs'
-          before=set(logs.glob('*/install-result.json'))
-          proc=subprocess.Popen([str(shell)])
-          desktop=Desktop(backend='win32')
-          dash=desktop.window(title='سکنا | مدیریت سرویس‌های ویندوز')
-          dash.wait('exists ready',timeout=180)
-          button=dash.child_window(title='نصب اجزای لازم')
-          button.wait('exists visible enabled',timeout=90)
-          button.wrapper_object().post_message(0x00F5)
-          plan=desktop.window(title='برنامه نصب و به‌روزرسانی')
-          plan.wait('exists ready',timeout=60)
-          plan.child_window(title='اجرای برنامه').wrapper_object().post_message(0x00F5)
-          result=desktop.window(title='نتیجه عملیات')
-          result.wait('exists visible',timeout=600)
-          rows=set(logs.glob('*/install-result.json'))-before
-          assert rows,'INSTALL_RESULT_MISSING'
-          receipt=json.loads(max(rows,key=lambda x:x.stat().st_mtime).read_text(encoding='utf-8-sig'))
-          # Independent readback of registered service paths and installed bytes.
-          srv=json.loads(ps("Get-CimInstance Win32_Service | Where-Object { $_.Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor') } | Select-Object Name,State,PathName | ConvertTo-Json -Compress"))
-          assert len(srv)==3,'INTEGRATED_SERVICE_COUNT'
-          import re
-          by={x['Name']:x for x in srv}
-          def binary(name):
-           x=by[name]['PathName']
-           if x.startswith('"'):return Path(x.split('"')[1])
-           return Path(re.match(r'^.*?\\.exe',x,re.I).group(0))
-          sup=binary('SoknaMaintenanceSupervisor')
-          assert sha(sup)=='5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad'
-          assert sha(sup.with_name('SoknaMaintenanceUpdateEngine.exe'))=='2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660'
-          assert sha(sup.parent.parent/'Recovery'/'SoknaMaintenanceRecoveryConsole.exe')=='6d3f6af078b8b7c484d03b32c5376891216c06f9ec038b12939ae26691508f69'
-          assert sha(binary('SoknaRuntime'))=='514772f637aaee832c4f1e03ce3ecbf5dabad7c0e041863ed4d5da9f95ad28ca'
-          assert sha(binary('SoknaPrintWorker'))=='48b9e78c1d4786843625d9cb1e80e2377b76d7a2c2ae92b3db48809d959bb08e'
-          assert by['SoknaMaintenanceSupervisor']['State']=='Running' and by['SoknaPrintWorker']['State']=='Running'
-          # Unpaired Runtime is allowed by its shipped policy.
-          with session.open(origin+'/login.php',timeout=30) as resp:
-           assert resp.status==200 and resp.headers['X-Sokna-Build']=='3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204'
-          assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.schema_migrations')=='94'
-          assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.users')=='1'
-          evidence.mkdir(parents=True,exist_ok=True)
-          (evidence/'clean-integration.json').write_text(json.dumps(dict(status='PASS',prerequisite_sha256='64911d2dee29d4435974c2558138a9a2b4e53d7f2a0f9f20cd833e742829b23a',shell_sha256=sha(shell),web_sha256=sha(web_zip),actual_bootstrap_dashboard_setuphost=True,service_file_hashes_verified=True,maintenance_running=True,print_running=True,runtime_state=by['SoknaRuntime']['State'],pairing_tested=False,web_http_setup=True,migrations=94,admin_only=True,operator_authorized=False,production_approved=False),indent=2))
-          print('PASS INTEGRATED CLEAN INSTALLED EXACT COMPONENTS',flush=True)
-          '@
-          $s+=[Environment]::NewLine+$extra
-          $s|Set-Content $p -Encoding utf8NoBOM
-          pip install pywinauto
-          if($LASTEXITCODE-ne0){throw 'UI_AUTOMATION_UNAVAILABLE'}
-          python $p "$env:SOKNA_QA_INFRA_EXE" "$env:SOKNA_QA_INFRA_ROOT" "$env:RUNNER_TEMP/clean-integration"
-          if($LASTEXITCODE-ne0){throw 'INTEGRATION_FAILED'}
-          $r=Get-Content "$env:RUNNER_TEMP/clean-integration/clean-integration.json" -Raw|ConvertFrom-Json
-          if($r.status-ne'PASS' -or !$r.actual_bootstrap_dashboard_setuphost -or !$r.service_file_hashes_verified -or !$r.web_http_setup -or !$r.admin_only -or $r.production_approved){throw 'INTEGRATION_RECEIPT_INVALID'}
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY
-          path: ${{ runner.temp }}/clean-integration/clean-integration.json
-          if-no-files-found: error
-          retention-days: 30
-,r'\1',raw,count=1)
+            assert re.search(r'(?m)^[ \t]*#[ \t]*LoadModule[ \t]+rewrite_module[ \t]+modules/mod_rewrite\.so[ \t]*$',raw),'VENDOR_REWRITE_LINE_MISSING'
+            fixed=re.sub(r'(?m)^[ \t]*#[ \t]*(LoadModule[ \t]+rewrite_module[ \t]+modules/mod_rewrite\.so)[ \t]*$',r'\1',raw,count=1)
             conf.write_text(fixed,encoding='utf-8')
             subprocess.check_call([str(ap[0]),'-t','-f',str(conf)],cwd=str(ap[0].parent))
             ps('Restart-Service SoknaApache -ErrorAction Stop')
@@ -1692,12 +1555,13 @@ jobs:
           if($LASTEXITCODE-ne0){throw 'UI_AUTOMATION_UNAVAILABLE'}
           python $p "$env:SOKNA_QA_INFRA_EXE" "$env:SOKNA_QA_INFRA_ROOT" "$env:RUNNER_TEMP/clean-integration"
           if($LASTEXITCODE-ne0){throw 'INTEGRATION_FAILED'}
+          if($env:SOKNA_CLEAN_DIAGNOSTIC-eq'YES'){if(!(Test-Path "$env:RUNNER_TEMP/clean-integration/clean-diagnostic.json")){throw 'DIAGNOSTIC_RECEIPT_MISSING'};return}
           $r=Get-Content "$env:RUNNER_TEMP/clean-integration/clean-integration.json" -Raw|ConvertFrom-Json
           if($r.status-ne'PASS' -or !$r.actual_bootstrap_dashboard_setuphost -or !$r.service_file_hashes_verified -or !$r.web_http_setup -or !$r.admin_only -or $r.production_approved){throw 'INTEGRATION_RECEIPT_INVALID'}
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY
-          path: ${{ runner.temp }}/clean-integration/clean-integration.json
+          name: ${{ env.SOKNA_CLEAN_DIAGNOSTIC == 'YES' && 'SOKNA-231HG-CLEAN-HTTP-DIAGNOSTIC-ONLY' || 'SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' }}
+          path: ${{ runner.temp }}/clean-integration/*.json
           if-no-files-found: error
           retention-days: 30
