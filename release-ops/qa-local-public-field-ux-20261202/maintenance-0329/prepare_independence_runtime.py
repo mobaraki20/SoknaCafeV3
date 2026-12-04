@@ -35,7 +35,10 @@ h=(reference/'qa/checkpoint61/BridgeHarness.cs').read_text(encoding='utf-8')
 h=change(h,'var paths=new MaintenancePaths(Path.Combine(root,"Maintenance"));','if(!root.StartsWith(Path.GetFullPath(Environment.GetEnvironmentVariable("RUNNER_TEMP")!)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("DISPOSABLE_ROOT_REQUIRED");\nvar paths=new MaintenancePaths(Path.Combine(root,"Maintenance"));')
 assert h.count('"0.3.27","0.3.27"')==2
 h=h.replace('"0.3.27","0.3.27"','"0.3.29","0.3.29"')
-(native/'qa/sokna-r186/R186Harness.cs').write_text(h,encoding='utf-8')
+hdir=native/'qa/sokna-r186'
+hdir.mkdir(parents=True,exist_ok=True)
+(hdir/'R186Harness.csproj').write_bytes((reference/'qa/sokna-r186/R186Harness.csproj').read_bytes())
+(hdir/'R186Harness.cs').write_text(h,encoding='utf-8')
 env=dict(os.environ,SOKNA_CURRENT_QA_ZIP=str(pack),SOKNA_MATRIX_TARGET_ZIP=str(pack))
 subprocess.run([sys.executable,str(gen)],cwd=reference,env=env,check=True)
 p=root/'native-matrix.ps1';s=p.read_text(encoding='utf-8')

@@ -24,7 +24,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -69,7 +69,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -836,13 +836,13 @@ jobs:
 
 
   maintenance-fixed-runtime-chain:
-    if: ${{ contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') }}
+    if: ${{ (contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) }}
     runs-on: windows-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        case: [HB, GF, cleanA, cleanB]
+        case: ${{ fromJSON(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]') && '["HB","GF"]' || '["HB","GF","cleanA","cleanB"]') }}
     env:
       SOKNA_R186_CI_ONLY: 'YES'
       SOKNA_ORIGIN: ${{ matrix.case }}
