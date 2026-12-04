@@ -1102,6 +1102,7 @@ internal sealed class MainForm : Form
         if (LocalEndpointPortPolicy.CanBindLoopback(selected, out _)) return;
 
         var detail = DescribePortConflict(selected);
+        if (InstalledLocalWeb()) throw new InvalidOperationException("پورت نصب‌شده اشغال است؛ تغییر خودکار origin در نصب موجود مجاز نیست. " + detail);
         var fallback = LocalEndpointPortPolicy.FallbackCandidates
             .FirstOrDefault(p => p != selected && LocalEndpointPortPolicy.CanBindLoopback(p, out _));
 
@@ -1208,7 +1209,7 @@ internal sealed class MainForm : Form
                     dialog.DialogResult = DialogResult.OK;
                     dialog.Close();
                 }
-                catch (Exception ex) { ShowError(ex); }
+                catch (Exception ex) { Log("LAN apply failed: " + ex); MessageBox.Show(dialog,ex.Message,"تغییر شبکه انجام نشد",MessageBoxButtons.OK,MessageBoxIcon.Error); }
                 finally { apply.Enabled = cancel.Enabled = true; dialog.UseWaitCursor = false; }
             };
             dialog.Controls.Add(layout);
@@ -1290,6 +1291,7 @@ internal sealed class MainForm : Form
         try
         {
             LanAccess.WriteAtomic(conf, bytes.GetBytes(safe));
+            StopApacheForMaintenance();
             LanAccess.Firewall(httpd,before.Port,requested);
             LanAccess.WriteAtomic(conf, bytes.GetBytes(target));
             StartApacheAt(before.Port,requested,verifyWeb:requested.Enabled);
@@ -1305,7 +1307,8 @@ internal sealed class MainForm : Form
                 LanAccess.WriteAtomic(conf,bytes.GetBytes(safe));
                 // Restore an earlier LAN policy only after the same effective
                 // firewall checks; if that is impossible, stay loopback-only.
-                var restore = before.Enabled && previous.Enabled ? previous : LanPolicy.Off;
+                bool oldPolicyMatches = before.Enabled && previous.Enabled && Regex.IsMatch(oldText, @"(?m)^\s*Require ip 127\.0\.0\.1 ::1 " + Regex.Escape(previous.Network) + @"[ \t]*\r?$");
+                var restore = oldPolicyMatches ? previous : LanPolicy.Off;
                 LanAccess.Firewall(httpd,before.Port,restore);
                 if (before.Enabled && !restore.Enabled)
                     LanAccess.WriteAtomic(conf,bytes.GetBytes(safe));
@@ -1341,7 +1344,13 @@ internal sealed class MainForm : Form
         var text=File.ReadAllText(conf,Encoding.UTF8);
         // Old installations stay unchanged; 109 owns only its managed LAN
         // policy and does not change legacy/custom third-party listeners.
-        if (!saved.Enabled && !text.Contains("# BEGIN SOKNA LAN ACCESS",StringComparison.Ordinal)) return;
+        if (!saved.Enabled && !text.Contains("# BEGIN SOKNA LAN ACCESS",StringComparison.Ordinal))
+        {
+            var legacy = Regex.Match(text,@"(?im)^[ \t]*Listen[ \t]+127\.0\.0\.1:([0-9]+)[ \t]*\r?$");
+            if (InstalledLocalWeb() && legacy.Success && int.TryParse(legacy.Groups[1].Value,out int port) && port!=ApachePort())
+                throw new InvalidOperationException("تغییر پورت نصب موجود از مسیر LAN انجام نمی‌شود؛ پورت ثبت‌شده را حفظ کنید.");
+            return;
+        }
         var current=LanAccess.ReadListener(text);
         if (InstalledLocalWeb() && current.Port!=ApachePort())
             throw new InvalidOperationException("پورت نصب موجود از قرارداد Local جدا نیست؛ تغییر پورت ضمن تعمیر مجاز نیست.");
