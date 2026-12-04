@@ -58,6 +58,7 @@ jobs:
     env:
       QA_PROFILE: ${{ contains(github.event.head_commit.message, '[local-seed-free-native-bridge]') && 'seed-free-bridge' || inputs.profile || 'controlled-panel' }}
       SOKNA_SEED_FREE_FAULTS_ONLY: ${{ contains(github.event.head_commit.message, '[local-seed-free-faults-only]') && 'YES' || 'NO' }}
+      SOKNA_FIXED_0329_EXACT: ${{ contains(github.event.head_commit.message, '[local-fixed-0329-exact-bridge]') && 'YES' || 'NO' }}
       EXPECTED_CONTROLLED_SHA: ${{ needs.inputs.outputs.expected_controlled_sha256 }}
       SOKNA_R186_CI_ONLY: 'YES'
       SOKNA_BASE_LEDGER: ${{ matrix.ledger }}
@@ -91,7 +92,7 @@ jobs:
       - uses: actions/checkout@v4
         if: ${{ env.QA_PROFILE == 'seed-free-bridge' }}
         with:
-          ref: d966aae8ea7acbbee942db23ed395201d2943839
+          ref: ${{ env.SOKNA_FIXED_0329_EXACT == 'YES' && '896c322666c1313b9bc0a2f1a4745166c16aacfc' || 'd966aae8ea7acbbee942db23ed395201d2943839' }}
           path: retirement-overlay
           persist-credentials: false
       - uses: actions/setup-python@v5
@@ -118,6 +119,13 @@ jobs:
           run-id: 45707538026
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/helper
+      - uses: actions/download-artifact@v4
+        if: env.SOKNA_FIXED_0329_EXACT == 'YES'
+        with:
+          name: SOKNA-MAINTENANCE-0329-FIXED-PAIR-PLAN-QA-NOT-INSTALL
+          run-id: 47295047184
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-maintenance
       - name: Replay the unchanged quarantined package; verify exact source dependencies
         shell: pwsh
         run: |
@@ -155,8 +163,11 @@ jobs:
             @'
           import hashlib,pathlib,json,os,subprocess
           P=pathlib.Path
-          root=P('native-src'); rel='release-ops/qa-local-public-field-ux-20261202/maintenance-0328/'
-          assert subprocess.check_output(['git','-C','retirement-overlay','rev-parse','HEAD']).decode().strip()=='d966aae8ea7acbbee942db23ed395201d2943839'
+          fixed=os.environ.get('SOKNA_FIXED_0329_EXACT')=='YES'
+          version='0.3.29' if fixed else '0.3.28'
+          pin='896c322666c1313b9bc0a2f1a4745166c16aacfc' if fixed else 'd966aae8ea7acbbee942db23ed395201d2943839'
+          root=P('native-src'); rel='release-ops/qa-local-public-field-ux-20261202/maintenance-'+version.replace('.','')+'/'
+          assert subprocess.check_output(['git','-C','retirement-overlay','rev-parse','HEAD']).decode().strip()==pin
           raw=lambda p:subprocess.check_output(['git','-C','retirement-overlay','show','HEAD:'+rel+p])
           m=json.loads(raw('overlay.json'))
           assert m['base_commit']=='d4bf92845de03dbf781510deb34d313fe7b09724'
@@ -169,9 +180,23 @@ jobs:
               assert (root/p).read_bytes()==(P('maint0327')/p).read_bytes()
               assert subprocess.check_output(['git','-C','maint0327','rev-parse','HEAD:'+p]).decode().strip()==f['base_blob']
               (root/p).write_bytes(raw(p))
+          if fixed:
+              resource=m['resource']; dest=root/resource['path']
+              assert not dest.exists()
+              dest.write_bytes(raw(resource['source']))
           after=inventory()
-          assert len(before)==len(after)==89 and {p for p in before if before[p]!=after[p]}=={f['path'] for f in m['files']}
-          (P(os.environ['RUNNER_TEMP'])/'maintenance-source-receipt.json').write_text(json.dumps({'source_ref':'d4bf92845de03dbf781510deb34d313fe7b09724','overlay_ref':'d966aae8ea7acbbee942db23ed395201d2943839','maintenance_version':'0.3.28','exact_source_bytes':True,'actual_host':False,'distribution_authorized':False,'source_files':89,'published_exe_binary_tested':False}))
+          assert len(before)==89 and len(after)==(90 if fixed else 89) and {p for p in before if before[p]!=after[p]}=={f['path'] for f in m['files']}
+          receipt={'source_ref':'d4bf92845de03dbf781510deb34d313fe7b09724','overlay_ref':pin,'maintenance_version':version,'exact_source_bytes':True,'actual_host':False,'distribution_authorized':False,'source_files':len(after),'published_exe_binary_tested':False}
+          if fixed:
+              assert set(after)-set(before)=={m['resource']['path']}
+              d=P(os.environ['RUNNER_TEMP'])/'fixed-maintenance'
+              pins={'SoknaMaintenanceSupervisor.exe':'5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad','SoknaMaintenanceUpdateEngine.exe':'2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660'}
+              paths={name:list(d.rglob(name)) for name in pins}
+              assert all(len(paths[name])==1 and h(paths[name][0].read_bytes())==pins[name] for name in pins)
+              assert len({paths[name][0].parent for name in pins})==1
+              with P(os.environ['GITHUB_ENV']).open('a',encoding='utf8') as f:f.write('SOKNA_FIXED_BIN_DIR='+str(paths['SoknaMaintenanceUpdateEngine.exe'][0].parent)+'\n')
+              receipt.update(fixed_engine_sha256=pins['SoknaMaintenanceUpdateEngine.exe'],fixed_supervisor_sha256=pins['SoknaMaintenanceSupervisor.exe'],fixed_pair_input_verified=True)
+          (P(os.environ['RUNNER_TEMP'])/'maintenance-source-receipt.json').write_text(json.dumps(receipt))
           '@ | Set-Content "$env:RUNNER_TEMP/apply-retirement.py" -Encoding utf8NoBOM
             python "$env:RUNNER_TEMP/apply-retirement.py"
             if($LASTEXITCODE-ne0){throw 'RETIREMENT_OVERLAY_FAILED'}
@@ -238,11 +263,17 @@ jobs:
           if($x.status-ne'PASS' -or $x.candidate_sha256-cne$actual -or $actual-cne$env:SOKNA_QA_PACKAGE_SHA -or $x.phase-ne$phase -or $x.origin-ne$env:SOKNA_ORIGIN -or $x.fault-ne$env:SOKNA_FAULT -or $x.migrations-ne$ledger -or !$x.independent_restore -or !$x.component_bridge_only -or $x.package_admission_tested -or $x.actual_panel_activation_tested -or $x.distribution_authorized){throw 'COMPONENT_RECEIPT_INVALID'}
           if($q.status-ne'PASS' -or $q.package_sha256-cne$actual -or !$q.stage_rejected -or !$q.preflight_only -or $q.stage_or_sequence_created -or $q.distribution_authorized -or $q.actual_panel_activation_tested){throw 'QUARANTINE_RECEIPT_INVALID'}
           if($env:QA_PROFILE -eq 'seed-free-bridge' -and (!$x.account_rows_unchanged -or !$x.restored_account_rows_unchanged)){throw 'ACCOUNT_PRESERVATION_RECEIPT_INVALID'}
+          if($env:SOKNA_FIXED_0329_EXACT -eq 'YES'){
+            $sourceReceipt=Get-Content "$env:RUNNER_TEMP/maintenance-source-receipt.json" -Raw|ConvertFrom-Json
+            if(!$sourceReceipt.fixed_pair_input_verified -or $sourceReceipt.maintenance_version-ne'0.3.29' -or (Get-FileHash (Join-Path $env:SOKNA_FIXED_BIN_DIR 'SoknaMaintenanceUpdateEngine.exe') -Algorithm SHA256).Hash.ToLowerInvariant()-cne$sourceReceipt.fixed_engine_sha256){throw 'FIXED_ENGINE_RECEIPT_INVALID'}
+            $sourceReceipt.published_exe_binary_tested=$true
+            $sourceReceipt|ConvertTo-Json -Depth 10|Set-Content "$env:RUNNER_TEMP/maintenance-source-receipt.json" -Encoding utf8NoBOM
+          }
           Write-Host "PASS exact native component bridge and quarantine refusal $env:SOKNA_ORIGIN $env:SOKNA_FAULT"
       - uses: actions/upload-artifact@v4
         if: ${{ env.QA_PROFILE == 'bridge-only' || env.QA_PROFILE == 'seed-free-bridge' }}
         with:
-          name: SOKNA-LOCAL-EXACT-BRIDGE-${{ matrix.origin }}-${{ matrix.fault }}-RECEIPTS-ONLY
+          name: SOKNA-LOCAL-EXACT-BRIDGE-${{ env.SOKNA_FIXED_0329_EXACT == 'YES' && '0329-' || '' }}${{ matrix.origin }}-${{ matrix.fault }}-RECEIPTS-ONLY
           path: |
             ${{ runner.temp }}/matrix-receipt.json
             ${{ runner.temp }}/quarantine-admission-receipt.json

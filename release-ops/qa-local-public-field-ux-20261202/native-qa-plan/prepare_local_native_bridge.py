@@ -93,7 +93,8 @@ var paths=new MaintenancePaths(Path.Combine(root,"Maintenance"));''')
     h=change(h,anchor,admission+anchor)
     if v['update_sha256']=='a310b2f8dfec073ef82b80af8b0133d9d8e96aaf35ace2600fc1498fe7d89f22':
         need(h.count('"0.3.27","0.3.27"')==3,'FIXTURE_MAINTENANCE_VERSION_ANCHORS')
-        h=h.replace('"0.3.27","0.3.27"','"0.3.28","0.3.28"')
+        version='0.3.29' if os.environ.get('SOKNA_FIXED_0329_EXACT')=='YES' else '0.3.28'
+        h=h.replace('"0.3.27","0.3.27"',f'"{version}","{version}"')
     (native/'qa/sokna-r186/R186Harness.cs').write_text(h,encoding='utf-8')
     subprocess.run([sys.executable,str(gen)],cwd=reference,check=True)
     print('PASS registered QA-only native bridge preparation; product admission unchanged')
@@ -163,6 +164,13 @@ def main():
     elif args.reference_root and args.native_root:
         prepare(args.reference_root.resolve(),args.native_root.resolve(),loaded)
         if args.profile=='seed-free-bridge':seed_free_account_assertions()
+        if os.environ.get('SOKNA_FIXED_0329_EXACT')=='YES':
+            need(args.profile=='seed-free-bridge' and os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_OS')=='Windows','FIXED_ENGINE_QA_ONLY')
+            path=P(os.environ['RUNNER_TEMP'])/'native-matrix.ps1'
+            s=path.read_text(encoding='utf-8')
+            s=change(s," Run dotnet @('publish','windows/maintenance/src/Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj','-c','Release','-r','win-x64','--self-contained','false','-o',(Join-Path $build 'engine'))'", " # Preserve the already built and qualified 0329 engine.")
+            s=change(s,"$engine=Join-Path $build 'engine/SoknaMaintenanceUpdateEngine.exe'","$engine=Join-Path $env:SOKNA_FIXED_BIN_DIR 'SoknaMaintenanceUpdateEngine.exe'")
+            path.write_text(s,encoding='utf-8')
     elif args.check_target:
         z=zipmap(args.check_target.read_bytes());m=json.loads(z['release-set.json']);need(H(args.check_target.read_bytes())==v['update_sha256'] and H(z['artifacts/local/web.zip'])==v['clean_sha256'],'TARGET_SHA');need(m['targets']['local']==r['target'] and m['for_install'] is False and m['production_pass'] is False and m['signature'] is None and m['status']=='QA_ONLY_NOT_INSTALL','TARGET_QUARANTINE');print(json.dumps({'status':'PASS_REGISTERED_MATRIX_AND_QUARANTINE_INPUT_ONLY','cases':len(matrix),'origins':sorted(origins),'target_sha256':v['update_sha256'],'native_acceptance':'NOT_RUN','distribution_authorized':False},indent=2))
     else:raise ValueError('MODE_REQUIRED')
