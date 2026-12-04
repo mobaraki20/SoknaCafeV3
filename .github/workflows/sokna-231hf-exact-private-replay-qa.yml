@@ -25,7 +25,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -70,7 +70,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -1072,6 +1072,7 @@ jobs:
           retention-days: 30
   maintenance-0329-real-service:
     needs: maintenance-0329-standard-installer
+    if: ${{ always() && (needs.maintenance-0329-standard-installer.result == 'success' || contains(github.event.head_commit.message, '[maintenance-0329-service-retry]')) }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -1093,6 +1094,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: SOKNA-MAINTENANCE-0329-INDEPENDENT-EXE-QA-NOT-PRODUCTION
+          run-id: ${{ contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && '47300962280' || github.run_id }}
+          github-token: ${{ github.token }}
           path: dist-0329
       - uses: actions/download-artifact@v4
         with:
@@ -1100,6 +1103,12 @@ jobs:
           run-id: 47295047184
           github-token: ${{ github.token }}
           path: fixed
+      - uses: actions/download-artifact@v4
+        with:
+          name: exact-recovery-011-643841631
+          run-id: 42688606509
+          github-token: ${{ github.token }}
+          path: exact-011
       - name: Establish authentic prior 0327 receipt using exact published installer; no rebuild of 0329
         shell: pwsh
         run: |
@@ -1107,15 +1116,56 @@ jobs:
           $names=@('Sokna.Maintenance.Supervisor','Sokna.Maintenance.UpdateEngine')
           $exes=@('SoknaMaintenanceSupervisor.exe','SoknaMaintenanceUpdateEngine.exe')
           $hashes=@('88ba73a97e273a4f818f0200bcc32f7b8cc9df4522b554cca6b88e32e0832aae','d9f8295976a1a549191797303f6a6046877a96d3f1e23fe022bf3ebcfce61199')
+          # Restore original published 0326 payload instead of recompiling it.
+          if($env:GITHUB_ACTIONS-ne'true' -or $env:RUNNER_OS-ne'Windows' -or @(Get-Service 'Sokna*' -ErrorAction SilentlyContinue).Count -or (Test-Path "$env:ProgramData/SOKNA")){throw 'DISPOSABLE_ONLY'}
+          $archive='prior-0326.exe'
+          Invoke-WebRequest 'https://github.com/mobaraki20/SoknaCafeV3/releases/download/sokna-maintenance-only-0326-independent-r1-qa-20261110/SOKNA-Maintenance-Only-0326-Independent-R1-QA-NOT-PRODUCTION.exe' -OutFile $archive -TimeoutSec 300
+          if((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()-cne'93981643923860e9d78bb7280be7d6d9f8e960bdbba4ffb9dea166bd59197874'){throw 'ARCHIVE_SHA_WRONG'}
+          # Inno stages these two files to its own temp directory before the
+          # existing script rejects the absent SCM service. Only copy verified bytes.
+          $temp=[IO.Path]::GetTempPath()
+          $existing=@(Get-ChildItem $temp -Directory -Filter 'is-*.tmp' -ErrorAction SilentlyContinue|ForEach-Object FullName)
+          $proc=Start-Process (Resolve-Path $archive).Path -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-') -PassThru
+          try{
+            for($attempt=0;$attempt-lt1800;$attempt++){
+              for($i=0;$i-lt2;$i++){
+                $dest="baseline/old-$i/$($exes[$i])"
+                if(Test-Path $dest){continue}
+                foreach($d in @(Get-ChildItem $temp -Directory -Filter 'is-*.tmp' -ErrorAction SilentlyContinue|Where-Object{$_.FullName-notin$existing})){
+                  $f=Join-Path $d.FullName ('SOKNA-M-PAIR/Maintenance/App/'+$exes[$i])
+                  if(Test-Path -LiteralPath $f -PathType Leaf){
+                    try{
+                      $src=[IO.File]::Open($f,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
+                      try{
+                        New-Item -ItemType Directory -Force "baseline/old-$i"|Out-Null
+                        $copy=[IO.File]::Create((Join-Path $PWD.Path "$dest.tmp"))
+                        try{$src.CopyTo($copy)}finally{$copy.Dispose()}
+                      }finally{$src.Dispose()}
+                      if((Get-FileHash "$dest.tmp" -Algorithm SHA256).Hash.ToLowerInvariant()-ceq$hashes[$i]){Move-Item "$dest.tmp" $dest -Force}else{Remove-Item "$dest.tmp" -Force}
+                    }catch{}
+                  }
+                }
+              }
+              if((Test-Path "baseline/old-0/$($exes[0])") -and (Test-Path "baseline/old-1/$($exes[1])")){break}
+              if($proc.HasExited){break}
+              Start-Sleep -Milliseconds 100
+            }
+            if(!$proc.WaitForExit(60000)){throw 'ARCHIVE_UNKNOWN_HOST_TIMEOUT'}
+            if($proc.ExitCode-eq0){throw 'UNKNOWN_HOST_UNEXPECTED_SUCCESS'}
+          }finally{if(!$proc.HasExited){$proc.Kill()}}
+          if(@(Get-Service 'Sokna*' -ErrorAction SilentlyContinue).Count -or (Test-Path "$env:ProgramData/SOKNA/Maintenance/installed-release-identity.json")){throw 'ARCHIVE_ACQUISITION_MUTATED_HOST'}
           for($i=0;$i-lt2;$i++){
+            $dest="baseline/old-$i/$($exes[$i])"
+            if(!(Test-Path $dest) -or (Get-FileHash $dest -Algorithm SHA256).Hash.ToLowerInvariant()-cne$hashes[$i]){throw 'EXACT_ARCHIVED_0326_PAIR_UNAVAILABLE'}
+            # Historical preimage is a synthetic QA fixture only, not a released component.
             $n=$names[$i]
-            dotnet publish "old-0326/windows/maintenance/src/$n/$n.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o "baseline/old-$i"
-            if($LASTEXITCODE-ne0 -or (Get-FileHash "baseline/old-$i/$($exes[$i])" -Algorithm SHA256).Hash.ToLowerInvariant()-cne$hashes[$i]){throw 'EXACT_0326_FIXTURE_UNAVAILABLE'}
             dotnet publish "old-0326/windows/maintenance/src/$n/$n.csproj" -c Release -r win-x64 --self-contained false -p:FileVersion=0.3.25.0 -p:AssemblyVersion=0.3.25.0 -o "baseline/v25-$i"
             if($LASTEXITCODE-ne0){throw 'PREIMAGE_FIXTURE_UNAVAILABLE'}
           }
-          dotnet publish old-0326/windows/maintenance/src/Sokna.Maintenance.RecoveryConsole/Sokna.Maintenance.RecoveryConsole.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o baseline/recovery
-          if($LASTEXITCODE-ne0){throw 'RECOVERY_FIXTURE_UNAVAILABLE'}
+          # Use the preserved original Recovery 0.1.1 from the existing archive.
+          New-Item -ItemType Directory -Force baseline/recovery|Out-Null
+          Copy-Item exact-011/SoknaMaintenanceRecoveryConsole.exe baseline/recovery/
+          if((Get-FileHash baseline/recovery/SoknaMaintenanceRecoveryConsole.exe -Algorithm SHA256).Hash.ToLowerInvariant()-cne'368ea590a52b895d409d0bbc23926eebd58f512ac73a75dffac8163e5dc682dd'){throw 'RECOVERY_ORIGINAL_SHA_WRONG'}
           $url='https://github.com/mobaraki20/SoknaCafeV3/releases/download/sokna-maintenance-0327-r125-compat-qa-20261110/SOKNA-Maintenance-Only-0327-Independent-R1-QA-NOT-PRODUCTION.exe'
           Invoke-WebRequest $url -OutFile prior-0327.exe -TimeoutSec 300
           if((Get-FileHash prior-0327.exe -Algorithm SHA256).Hash.ToLowerInvariant()-cne'cd55273e84cba349cc59fc260a7457f720f3b2752876277ad4f404868e598dd5'){throw 'PRIOR_INSTALLER_DRIFT'}
