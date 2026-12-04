@@ -1203,23 +1203,20 @@ jobs:
             10.0.x
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-MAINTENANCE-0329-FIXED-PAIR-PLAN-QA-NOT-INSTALL
-          run-id: 47295047184
+          name: SOKNA-WINDOWS-SERVICES-1129-IDENTITY-FIX-QA-NOT-INSTALL
+          run-id: 47314249083
           github-token: ${{ github.token }}
           path: fixed
-      - name: Recover exact published 1.1.28 shell, keep all healthy component bytes, invoke existing builder
+      - name: Preserve corrected shell and all five component binaries; restore initial Recovery provision
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $prefix='https://github.com/mobaraki20/SoknaCafeV3/releases/download/sokna-r91-windows-web-home-cafe-uat-20261102/'
-          Invoke-WebRequest ($prefix+'SOKNA-Windows-Services-Setup-1.1.28.exe') -OutFile old-shell.exe -TimeoutSec 300
-          Invoke-WebRequest ($prefix+'artifact-index.json') -OutFile old-index.json -TimeoutSec 180
           choco install innosetup -y --no-progress
           if($LASTEXITCODE-ne0){throw 'INNO_UNAVAILABLE'}
-          & "scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/prepare-clean-shell-0329.ps1" -PriorExe (Resolve-Path old-shell.exe).Path -PriorIndex (Resolve-Path old-index.json).Path -FixedPairDir (Resolve-Path fixed).Path -RepoRoot $PWD.Path -OutputRoot (Join-Path $PWD.Path 'clean-services-candidate')
+          & "scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/prepare-clean-shell-0329.ps1" -PriorExe (Resolve-Path 'fixed/SOKNA-Windows-Services-Setup-1.1.29.exe').Path -PriorIndex (Resolve-Path 'fixed/INSTALLER_BUILD.json').Path -PriorArtifactDir (Resolve-Path fixed).Path -RepoRoot $PWD.Path -OutputRoot (Join-Path $PWD.Path 'clean-services-candidate')
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-WINDOWS-SERVICES-1129-IDENTITY-FIX-QA-NOT-INSTALL
+          name: SOKNA-WINDOWS-SERVICES-1129-FIRST-PROVISION-QA-NOT-INSTALL
           path: clean-services-candidate/*
           if-no-files-found: error
           retention-days: 30
