@@ -98,7 +98,7 @@
     },
     "231hg-35jv-recovered-joint-qa-20261205": {
       "status": "SOURCE_ONLY_NOT_INSTALLABLE",
-      "authority": "Joint immutable QA source pins, carried unchanged from 231hg-recovered-source-20261204 and 35jv-recovered-source-20261204. Cumulative Library record libfile_a7b5ca95b7948191a41d47ce9df31e8b. NOT active; NOT owner-approved; joint producer artifact and official intake remain unproven.",
+      "authority": "Owner explicitly approved this exact joint source checkpoint for official read-only Source Intake only on 2026-12-05; no release or installation authorization. Cumulative Library libfile_a7b5ca95b7948191a41d47ce9df31e8b; exact source replay run 47440773253 artifact 15898490323; durable Library copy libfile_46a34e520a14819196b4af0195fefc4e. General source release approval remains false.",
       "source_approved": false,
       "owner_approval_for_release": false,
       "sources": {
