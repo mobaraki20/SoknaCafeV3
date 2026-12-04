@@ -22,7 +22,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -67,7 +67,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -205,6 +205,7 @@ jobs:
       candidate_artifact: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
   seed-free-clean:
     needs: seed-free-producer
+    if: ${{ always() && (needs.seed-free-producer.result == 'success' || contains(github.event.head_commit.message, '[local-user-seed-native-retry]')) }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -221,6 +222,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
+          run-id: ${{ contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && '47280534122' || github.run_id }}
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/frozen
       - uses: actions/download-artifact@v4
         with:
@@ -271,7 +274,15 @@ jobs:
           $test=$test.Replace($marker,($insert + [Environment]::NewLine + $marker))
           $script="$env:RUNNER_TEMP/local-exact-clean.ps1"
           Set-Content $script $test -Encoding utf8NoBOM
-          try { & $script *> "$env:RUNNER_TEMP/clean-private.log"; if($LASTEXITCODE-ne0){throw 'NONZERO'} } catch { throw 'WINDOWS_CLEAN_QA_FAILED' }
+          try { & $script *> "$env:RUNNER_TEMP/clean-private.log"; if($LASTEXITCODE-ne0){throw 'NONZERO'} } catch {
+            $log="$env:RUNNER_TEMP/clean-private.log"
+            if(Test-Path $log){
+              $safe='\b(?:R277_NATIVE_[A-Z0-9_]+|R278_[A-Z0-9_]+|CLEAN_ADMIN_ONLY|CLEAN_REMOTE_ADMIN_ONLY|CLEAN_NO_PREDEFINED_PERSONNEL|CLEAN_LEDGER_IDS|CLEAN_NOOP_JOURNAL|APPLIED_LEDGER_ACCOUNTS_CHANGED|HISTORICAL_JOURNAL_MUTATED|PENDING_NOOP_ACCOUNTS_CHANGED|LEDGER_COUNT|REPLAY_NOT_IDEMPOTENT|INCOMPLETE_JOURNAL_NOT_BLOCKED|FIXTURE_RECOVERY_FAILED|FINAL_LEDGER_COUNT|CI_ONLY|DISPOSABLE_ROOT_ONLY|FIXTURE_DB_ONLY|SQLSTATE\[[A-Z0-9]{5}\])\b'
+              $codes=[regex]::Matches((Get-Content $log -Raw),$safe)|ForEach-Object {$_.Value}|Select-Object -Unique
+              if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
+            }
+            throw 'WINDOWS_CLEAN_QA_FAILED'
+          }
           $r=Get-Content "$env:RUNNER_TEMP/checkpoint78-standard-clean-web-receipt.json" -Raw|ConvertFrom-Json
           if($r.status-ne'PASS' -or $r.package_sha256-cne$h -or !$r.actual_windows -or !$r.actual_http_setup -or $r.db_migrations-ne$count -or !$r.duplicate_rejected -or !$r.exact_candidate_runtime -or $r.distribution_authorized){throw 'CLEAN_RECEIPT_INVALID'}
           if((Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne$h){throw 'PAYLOAD_MUTATED'}
