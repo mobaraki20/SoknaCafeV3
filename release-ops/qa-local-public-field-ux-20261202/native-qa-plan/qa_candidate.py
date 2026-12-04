@@ -87,7 +87,73 @@ def verify_workspace(plan,receipt_raw,side,catalog_raw,folder):
     need(H(clean['resources/SHARED_STAFF_UI_MANIFEST.json'])==r['shared_manifest_sha256'],'SHARED_UI')
     return {**p,'status':'PASS_WORKSPACE_EXACT_PAIR_ONLY','managed_files':len(managed),'source_files':len(source_files),'source_bytes_preserved_except_metadata':True,'shared_manifest_sha256':r['shared_manifest_sha256'],'native_acceptance':'NOT_INFERRED','factory_workflow_executed':False}
 
+def review_local_dossier(raw, dossier_sha, maintenance_version, engine_sha, supervisor_sha):
+    """Classify archived Local component evidence; never select or start CI jobs.
+
+    Trust only an independently pinned dossier. The previous runner plan and all
+    installation/qualification gates remain unchanged.
+    """
+    need(all(sha(x) for x in (dossier_sha, engine_sha, supervisor_sha)) and version(maintenance_version), 'REVIEW_IDENTITY')
+    need(H(raw)==dossier_sha, 'REVIEW_DOSSIER_SHA')
+    files=zipmap(raw); manifest=json.loads(files['DELIVERY-MANIFEST.json'])
+    need(manifest['format']=='sokna-QA-delivery-inventory-v1' and manifest['component']=='local-update'
+         and all(manifest[k] is False for k in ('operator_package_created','production_authorized','actual_panel_activation_tested')), 'REVIEW_DOSSIER_SCOPE')
+    declared=manifest['files']
+    need(set(files)==set(declared)|{'DELIVERY-MANIFEST.json'} and all(H(files[n])==v['sha256'] and len(files[n])==v['bytes'] for n,v in declared.items()), 'REVIEW_DOSSIER_MEMBERS')
+    candidate=[n for n in declared if n.startswith('candidate/')]
+    need(len(candidate)==1 and H(files[candidate[0]])==manifest['candidate_sha256'], 'REVIEW_CANDIDATE')
+    outer=zipmap(files[candidate[0]]); m=json.loads(outer['release-set.json'])
+    need(m['status']=='QA_ONLY_NOT_INSTALL' and m['for_install'] is False and m['production_pass'] is False and m['signature'] is None
+         and H(outer['artifacts/local/web.zip'])==manifest['web_sha256'], 'REVIEW_QUARANTINE')
+    target=m['targets']['local']; origins={x['local']['managed_tree_sha256']:x['local'] for x in m['supported_baselines']}
+    need(len(origins)==len(m['supported_baselines']), 'REVIEW_BASELINE_DUPLICATE')
+    rows=[]; seen=set()
+    for e in json.loads(files['review/evidence-index.json']):
+        if e['scope'] not in ('exact_0329_bridge','exact_0328_historical_fault'): continue
+        need(e['path'] in declared and e['sha256']==declared[e['path']]['sha256'] and type(e['run_id']) is int and e['run_id']>0
+             and type(e['artifact_id']) is int and e['artifact_id']>0, 'REVIEW_EVIDENCE_IDENTITY')
+        proof=zipmap(files[e['path']]); r=json.loads(proof['matrix-receipt.json']); s=json.loads(proof['maintenance-source-receipt.json']); q=json.loads(proof['quarantine-admission-receipt.json'])
+        origin=origins.get(r['origin_tree_sha256']); key=(r['origin'],r['fault'],s['maintenance_version'])
+        need(key not in seen and origin is not None and ('.231'+r['origin'].lower()+'-') in origin['version'], 'REVIEW_ORIGIN_OR_DUPLICATE')
+        seen.add(key)
+        need(r['origin'] in ('HB','GF') and r['fault'] in ('none','APACHE_STOPPED','POINTER_SWITCHED','DATABASE_FORWARD_INTENT'), 'REVIEW_UNREGISTERED_CASE')
+        forward=r['fault']!='APACHE_STOPPED'
+        head=target['migration_head'] if forward else origin['migration_head']
+        need(r['phase']==('COMMITTED' if forward else 'RECOVERED_TO_PREVIOUS_SLOT')
+             and type(r['migrations']) is int and r['migrations']==int(head.split('_',1)[0]), 'REVIEW_PHASE_OR_LEDGER')
+        need(s['maintenance_version']==('0.3.29' if e['scope']=='exact_0329_bridge' else '0.3.28'), 'REVIEW_SCOPE_VERSION')
+        need(r['status']=='PASS' and r['candidate_sha256']==q['package_sha256']==manifest['candidate_sha256']
+             and r['target_tree_sha256']==target['managed_tree_sha256'] and q['origin']==origin['version']
+             and q['status']=='PASS' and all(r[k] is True for k in ('disposable_only','independent_restore','component_bridge_only','account_rows_unchanged','restored_account_rows_unchanged','quarantine_stage_rejected'))
+             and all(r[k] is False for k in ('archive_origin_only','distribution_authorized','actual_panel_activation_tested','package_admission_tested'))
+             and q['preflight_only'] is True and q['stage_rejected'] is True and q['stage_or_sequence_created'] is False
+             and q['actual_panel_activation_tested'] is False and q['distribution_authorized'] is False
+             and s['exact_source_bytes'] is True and s['actual_host'] is False and s['distribution_authorized'] is False
+             and sha(r['backup_sha256']), 'REVIEW_EVIDENCE_SCOPE')
+        exact=(s['maintenance_version']==maintenance_version and s.get('fixed_engine_sha256')==engine_sha
+               and s.get('fixed_supervisor_sha256')==supervisor_sha and s.get('fixed_pair_input_verified') is True
+               and s['published_exe_binary_tested'] is True)
+        rows.append(dict(origin=r['origin'], fault=r['fault'], maintenance_version=s['maintenance_version'],
+                         phase=r['phase'], migrations=r['migrations'], run_id=e['run_id'], artifact_id=e['artifact_id'],
+                         evidence_sha256=e['sha256'], disposition='REUSE_EXACT_COMPONENT_ONLY' if exact else 'HISTORICAL_ONLY'))
+    need(bool(rows), 'REVIEW_NO_COMPONENT_EVIDENCE')
+    return dict(status='READ_ONLY_EVIDENCE_REVIEW', dossier_sha256=dossier_sha, candidate_sha256=manifest['candidate_sha256'],
+                requested_maintenance_version=maintenance_version, receipts=rows,
+                exact_reuse_count=sum(x['disposition']=='REUSE_EXACT_COMPONENT_ONLY' for x in rows),
+                native_tests_executed=False, factory_workflow_executed=False, package_admission_tested=False,
+                actual_panel_activation_tested=False, production_authorized=False)
+
+
+def review_dossier_main(argv):
+    a=argparse.ArgumentParser(description='Read archived Local bridge evidence only; no runner output.')
+    a.add_argument('dossier',type=P);a.add_argument('dossier_sha256');a.add_argument('maintenance_version');a.add_argument('engine_sha256');a.add_argument('supervisor_sha256')
+    x=a.parse_args(argv)
+    print(json.dumps(review_local_dossier(x.dossier.read_bytes(),x.dossier_sha256,x.maintenance_version,x.engine_sha256,x.supervisor_sha256),ensure_ascii=False,indent=2,sort_keys=True))
+
+
 def main():
+    import sys
+    if sys.argv[1:2]==['review-dossier']:return review_dossier_main(sys.argv[2:])
     a=argparse.ArgumentParser(description=__doc__);a.add_argument('component',choices=['local','public']);a.add_argument('plan',type=P);a.add_argument('receipt',type=P);a.add_argument('--catalog',type=P);a.add_argument('--packages',type=P);a.add_argument('--github-output',type=P);a.add_argument('--replay-source',type=P)
     args=a.parse_args();plan=json.loads(args.plan.read_bytes());raw=args.receipt.read_bytes()
     need(bool(args.catalog)==bool(args.packages),'CATALOG_AND_PACKAGES_REQUIRED_TOGETHER')
