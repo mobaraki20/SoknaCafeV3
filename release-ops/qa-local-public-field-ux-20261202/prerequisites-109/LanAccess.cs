@@ -72,7 +72,8 @@ internal static class LanAccess
         {
             using (var stream = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough))
             { stream.Write(bytes); stream.Flush(true); }
-            File.Move(tmp, path, true);
+            if (File.Exists(path)) File.Replace(tmp, path, null);
+            else File.Move(tmp, path);
         }
         finally { if (File.Exists(tmp)) File.Delete(tmp); }
     }
@@ -87,7 +88,7 @@ internal static class LanAccess
         // third-party vhost/reverse proxy. Fail closed on unmanaged topology.
         if (matches.Count != 1 || AnyListen.Matches(text).Count != 1 ||
             Regex.IsMatch(text, @"(?im)^[ \t]*(?:Include(?:Optional)?|<VirtualHost\b|LoadModule[ \t]+remoteip_module)[ \t]+") ||
-            !int.TryParse(matches[0].Groups[2].Value, out var port) || port < 1024 || port > 65535 ||
+            !int.TryParse(matches[0].Groups[2].Value, out var port) || port < 1024 || port > 65535 || port == 3306 ||
             Managed.Matches(text).Count != 1)
             throw new InvalidOperationException("پیکربندی Apache با قرارداد استاندارد SOKNA مطابقت ندارد؛ تغییر شبکه اعمال نشد.");
         bool enabled = matches[0].Groups[1].Value == "0.0.0.0";
@@ -125,7 +126,7 @@ internal static class LanAccess
         return NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback && n.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
             .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-            .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && Private(Num(a.Address)) && Num(a.Address) >= range.Item1 && Num(a.Address) <= range.Item2)
+            .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && Private(Num(a.Address)) && Num(a.Address) >= range.Item1 && Num(a.Address) <= range.Item2 && (network == null || a.PrefixLength <= range.Item3))
             .Select(a => a.Address.ToString()).Distinct().OrderBy(x => x).ToArray();
     }
 
@@ -190,7 +191,7 @@ internal static class LanAccess
     internal static void Firewall(string httpd, int port, LanPolicy policy)
     {
         policy = Validate(policy);
-        if (port < 1024 || port > 65535) throw new InvalidOperationException("پورت شبکه معتبر نیست.");
+        if (port < 1024 || port > 65535 || port == 3306) throw new InvalidOperationException("پورت شبکه معتبر نیست.");
         if (policy.Enabled && Addresses(policy.Network).Length == 0)
             throw new InvalidOperationException("هیچ رابط IPv4 فعال در شبکه انتخاب‌شده وجود ندارد.");
         using var proc = new Process();
