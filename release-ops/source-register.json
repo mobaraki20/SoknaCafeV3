@@ -66,6 +66,23 @@
           }
         }
       }
+    },
+    "231hg-recovered-source-20261204": {
+      "status": "SOURCE_ONLY_NOT_INSTALLABLE",
+      "authority": "Library libfile_1a8986c4a53481918172e1925e9348c7 — recovered immutable 627-file QA reference from factory source-pins SHA256 21d3648a3e4d350642426161e296db07b81f6ba748bbe98635bc5becc9231e9b; NOT active, NOT approved for release",
+      "source_approved": false,
+      "owner_approval_for_release": false,
+      "sources": {
+        "local": {
+          "file": "SOKNA-LOCAL-231HG-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip",
+          "library_path": "/SoknaCafeV3/SOKNA-LOCAL-231HG-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip",
+          "zip_sha256": "13d089067eff12902f0c880f3af0a4fed29493cb97edb764597d3adc3394ce61",
+          "source_tree_sha256": "a06c01a942f66bc5b4b1a098e45ef20b56c37523102fffd7c1f016d3408d25f9",
+          "file_count": 627,
+          "original_version": "3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204",
+          "migration_count": 94
+        }
+      }
     }
   }
 }
