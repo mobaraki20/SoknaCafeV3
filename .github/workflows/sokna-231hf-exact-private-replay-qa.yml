@@ -24,7 +24,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -69,7 +69,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -833,3 +833,167 @@ jobs:
           path: ${{ runner.temp }}/infra-evidence/
           if-no-files-found: warn
           retention-days: 14
+
+
+  maintenance-fixed-runtime-chain:
+    if: ${{ contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [HB, GF, cleanA, cleanB]
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+      SOKNA_ORIGIN: ${{ matrix.case }}
+      SOKNA_FAULT: 'none'
+      SOKNA_BASE_LEDGER: ${{ matrix.case == 'HB' && '94' || '93' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d4bf92845de03dbf781510deb34d313fe7b09724
+          path: native-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: scoped-fix
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 896c322666c1313b9bc0a2f1a4745166c16aacfc
+          path: fixed-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-MAINTENANCE-0329-FIXED-PAIR-PLAN-QA-NOT-INSTALL
+          run-id: 47295047184
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/fixed-maintenance
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hb
+      - uses: actions/download-artifact@v4
+        if: ${{ matrix.case == 'GF' }}
+        with:
+          name: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY
+          run-id: 45718662312
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/gf
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HG-MIGRATION-CONTRACT-REBOUND-QA-NOT-INSTALL
+          run-id: 47287635733
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-105-QA-CANDIDATE-NOT-INSTALL
+          run-id: 45707538026
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper
+      - name: Verify the one fixed engine pair and prepare synthetic product versions only
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $pair="$env:RUNNER_TEMP/fixed-maintenance"
+          $r=Get-Content "$pair/BUILD-QA.json" -Raw|ConvertFrom-Json
+          if($r.overlay_commit-cne'896c322666c1313b9bc0a2f1a4745166c16aacfc' -or $r.version-ne'0.3.29' -or $r.production_authorized){throw 'FIXED_PAIR_RECEIPT_WRONG'}
+          $pins=@{'SoknaMaintenanceSupervisor.exe'='5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad';'SoknaMaintenanceUpdateEngine.exe'='2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660'}
+          foreach($f in $r.files){if($pins[$f.file]-cne$f.sha256 -or (Get-FileHash "$pair/$($f.file)" -Algorithm SHA256).Hash.ToLowerInvariant()-cne$f.sha256){throw 'FIXED_PAIR_HASH_WRONG'}}
+          if(@($r.files).Count-ne2){throw 'FIXED_PAIR_INCOMPLETE'}
+          "SOKNA_FIXED_BIN_DIR=$pair"|Out-File $env:GITHUB_ENV -Append
+          $o='fixed-source/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/'
+          $m=Get-Content "$o/overlay.json" -Raw|ConvertFrom-Json
+          if((& git -C native-src rev-parse HEAD).Trim()-cne$m.base_commit){throw 'BASE_COMMIT_DRIFT'}
+          foreach($f in $m.files){
+            if((& git -C native-src rev-parse ("HEAD:"+$f.path)).Trim()-cne$f.base_blob){throw 'BASE_BLOB_DRIFT'}
+            Copy-Item (Join-Path $o $f.path) (Join-Path native-src $f.path) -Force
+          }
+          Copy-Item (Join-Path $o $m.resource.source) (Join-Path native-src $m.resource.path)
+          $b='scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/'
+          $hb="$env:RUNNER_TEMP/hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip"
+          python "$b/build_independence_fixtures.py" "$env:RUNNER_TEMP/original/LOCAL-231HG-HB-GF-UPDATE-0328-QA-NOT-INSTALL.zip" "$env:RUNNER_TEMP/independence-fixtures" $hb
+          if($LASTEXITCODE-ne0){throw 'SYNTHETIC_PRODUCT_FIXTURE_BUILD_FAILED'}
+          $origin=if($env:SOKNA_ORIGIN-eq'GF'){"$env:RUNNER_TEMP/gf/SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip"}else{$hb}
+          "SOKNA_BASELINE_ZIP=$origin"|Out-File $env:GITHUB_ENV -Append
+      - name: Retrieve exact locked Apache dependency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $name='httpd-2.4.71-261112-Win64-VS18.zip'
+          $dir=Join-Path $env:RUNNER_TEMP 'apache'
+          New-Item -ItemType Directory -Force $dir|Out-Null
+          $zip=Join-Path $dir $name
+          & curl.exe --location --fail --silent --show-error --max-time 90 --output $zip ('https://www.apachelounge.com/download/VS18/binaries/'+$name)
+          if($LASTEXITCODE-ne0 -or !(Test-Path $zip)){throw 'EXACT_VENDOR_DOWNLOAD_FAILED'}
+          if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
+      - name: Existing normal panel coordinators and exact fixed Engine, real Windows and MariaDB
+        if: ${{ matrix.case == 'HB' || matrix.case == 'GF' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python 'scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/prepare_independence_runtime.py' . native-src
+          if($LASTEXITCODE-ne0){throw 'FIXTURE_HARNESS_PREP_FAILED'}
+          Push-Location native-src
+          try{
+            try{
+              & "$env:RUNNER_TEMP/native-matrix.ps1" *> "$env:RUNNER_TEMP/fixed-native-private.log"
+              if($LASTEXITCODE-ne0){throw 'FIXED_CHAIN_NONZERO'}
+            }catch{
+              $log="$env:RUNNER_TEMP/fixed-native-private.log"
+              if(Test-Path $log){
+                $codes=[regex]::Matches((Get-Content $log -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|U01_[A-Z0-9_]+|LOCAL_MIGRATIONS_NOT_APPEND_ONLY|LOCAL_MIGRATION_[A-Z0-9_]+|LOCAL_DATABASE_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
+                if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
+              }
+              throw 'FIXED_RUNTIME_CHAIN_FAILED'
+            }
+          }finally{Pop-Location}
+          $r=Get-Content "$env:RUNNER_TEMP/independence-runtime-receipt.json" -Raw|ConvertFrom-Json
+          if($r.status-ne'PASS' -or !$r.engine_executable_exercised -or !$r.accounts_preserved -or !$r.operational_seed_preserved -or !$r.independent_restore -or $r.production_authorized -or @($r.versions).Count-ne$(if($env:SOKNA_ORIGIN-eq'HB'){2}else{1})){throw 'FIXED_RUNTIME_RECEIPT_INVALID'}
+      - name: Existing browser clean installation of the changed clean-only seed
+        if: ${{ matrix.case == 'cleanA' || matrix.case == 'cleanB' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python 'scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/prepare_independence_clean.py' $env:SOKNA_ORIGIN.Substring(5)
+          if($LASTEXITCODE-ne0){throw 'CLEAN_FIXTURE_HARNESS_FAILED'}
+          try{
+            & "$env:RUNNER_TEMP/independence-clean.ps1" *> "$env:RUNNER_TEMP/clean-fixture-private.log"
+            if($LASTEXITCODE-ne0){throw 'CLEAN_NONZERO'}
+          }catch{
+            $codes=[regex]::Matches((Get-Content "$env:RUNNER_TEMP/clean-fixture-private.log" -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
+            if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
+            throw 'CLEAN_FIXTURE_FAILED'
+          }
+          $r=Get-Content "$env:RUNNER_TEMP/checkpoint78-standard-clean-web-receipt.json" -Raw|ConvertFrom-Json
+          if($r.status-ne'PASS' -or !$r.clean_seed_verified -or !$r.admin_only -or $r.distribution_authorized){throw 'CLEAN_FIXTURE_RECEIPT_INVALID'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-0329-INDEPENDENCE-${{ matrix.case }}-RECEIPTS-ONLY
+          path: |
+            ${{ runner.temp }}/independence-fixtures/fixture-identities.json
+            ${{ runner.temp }}/independence-runtime-receipt.json
+            ${{ runner.temp }}/checkpoint78-standard-clean-web-receipt.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ matrix.case == 'HB' }}
+        with:
+          name: SOKNA-0329-SYNTHETIC-INDEPENDENCE-PRODUCT-FIXTURES-NOT-INSTALL
+          path: |
+            ${{ runner.temp }}/independence-fixtures/fixture-*-clean.zip
+            ${{ runner.temp }}/independence-fixtures/fixture-*-update-QA.zip
+            ${{ runner.temp }}/independence-fixtures/fixture-identities.json
+          if-no-files-found: error
