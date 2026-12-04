@@ -15,7 +15,7 @@ on:
     inputs:
       profile:
         type: choice
-        options: [controlled-panel, bridge-only]
+        options: [controlled-panel, bridge-only, seed-free-bridge]
         default: controlled-panel
         required: true
 permissions:
@@ -44,7 +44,7 @@ jobs:
       - name: Read registered matrix for necessary native jobs only
         id: params
         env:
-          QA_PROFILE: ${{ inputs.profile || 'controlled-panel' }}
+          QA_PROFILE: ${{ contains(github.event.head_commit.message, '[local-seed-free-native-bridge]') && 'seed-free-bridge' || inputs.profile || 'controlled-panel' }}
         run: python release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_local_native_bridge.py --profile "$QA_PROFILE" --github-output "$GITHUB_OUTPUT"
   native:
     needs: inputs
@@ -55,7 +55,7 @@ jobs:
       max-parallel: 6
       matrix: ${{ fromJSON(needs.inputs.outputs.matrix) }}
     env:
-      QA_PROFILE: ${{ inputs.profile || 'controlled-panel' }}
+      QA_PROFILE: ${{ contains(github.event.head_commit.message, '[local-seed-free-native-bridge]') && 'seed-free-bridge' || inputs.profile || 'controlled-panel' }}
       EXPECTED_CONTROLLED_SHA: ${{ needs.inputs.outputs.expected_controlled_sha256 }}
       SOKNA_R186_CI_ONLY: 'YES'
       SOKNA_BASE_LEDGER: ${{ matrix.ledger }}
@@ -118,8 +118,13 @@ jobs:
           $p=Get-ChildItem "$env:RUNNER_TEMP/exact-pair" -Recurse -File -Filter $env:SOKNA_QA_PARENT_FILE|Select-Object -First 1
           if(!$p){throw 'EXACT_PARENT_MISSING'}
           $b='scoped-fix/release-ops/qa-local-public-field-ux-20261202'
-          python "$b/local-231hf-ci-replay/replay_exact.py" $p.FullName "$env:RUNNER_TEMP/frozen"
-          if($LASTEXITCODE-ne0){throw 'EXACT_REPLAY_FAILED'}
+          if($env:QA_PROFILE -eq 'seed-free-bridge'){
+            New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/frozen"|Out-Null
+            Copy-Item $p.FullName (Join-Path "$env:RUNNER_TEMP/frozen" $env:SOKNA_QA_PACKAGE_FILE)
+          }else{
+            python "$b/local-231hf-ci-replay/replay_exact.py" $p.FullName "$env:RUNNER_TEMP/frozen"
+            if($LASTEXITCODE-ne0){throw 'EXACT_REPLAY_FAILED'}
+          }
           $target=Join-Path "$env:RUNNER_TEMP/frozen" $env:SOKNA_QA_PACKAGE_FILE
           if((Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant()-cne$env:SOKNA_QA_PACKAGE_SHA){throw 'EXACT_CANDIDATE_SHA_MISMATCH'}
           @'
@@ -151,7 +156,7 @@ jobs:
           if($LASTEXITCODE-ne0 -or !(Test-Path $zip)){throw 'EXACT_VENDOR_DOWNLOAD_FAILED'}
           if((Get-Item $zip).Length-ne14518924 -or (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()-cne$hash){throw 'EXACT_APACHE_DEPENDENCY_DRIFT'}
       - name: Native admission refusal and existing QA-only component bridge
-        if: ${{ env.QA_PROFILE == 'bridge-only' }}
+        if: ${{ env.QA_PROFILE == 'bridge-only' || env.QA_PROFILE == 'seed-free-bridge' }}
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -161,7 +166,7 @@ jobs:
           $env:SOKNA_CURRENT_QA_ZIP=Join-Path "$env:RUNNER_TEMP/frozen" $env:SOKNA_QA_PACKAGE_FILE
           $env:SOKNA_MATRIX_TARGET_ZIP=$env:SOKNA_CURRENT_QA_ZIP
           $b='scoped-fix/release-ops/qa-local-public-field-ux-20261202/native-qa-plan'
-          python "$b/prepare_local_native_bridge.py" --reference-root . --native-root native-src
+          python "$b/prepare_local_native_bridge.py" --reference-root . --native-root native-src --profile $env:QA_PROFILE
           if($LASTEXITCODE-ne0){throw 'BRIDGE_PREPARATION_FAILED'}
           Push-Location native-src
           try {
@@ -178,7 +183,7 @@ jobs:
             }
           }finally{Pop-Location}
       - name: Verify native component and refusal receipts without claiming panel acceptance
-        if: ${{ env.QA_PROFILE == 'bridge-only' }}
+        if: ${{ env.QA_PROFILE == 'bridge-only' || env.QA_PROFILE == 'seed-free-bridge' }}
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -190,9 +195,10 @@ jobs:
           $phase=if($forward){'COMMITTED'}else{'RECOVERED_TO_PREVIOUS_SLOT'}
           if($x.status-ne'PASS' -or $x.candidate_sha256-cne$actual -or $actual-cne$env:SOKNA_QA_PACKAGE_SHA -or $x.phase-ne$phase -or $x.origin-ne$env:SOKNA_ORIGIN -or $x.fault-ne$env:SOKNA_FAULT -or $x.migrations-ne$ledger -or !$x.independent_restore -or !$x.component_bridge_only -or $x.package_admission_tested -or $x.actual_panel_activation_tested -or $x.distribution_authorized){throw 'COMPONENT_RECEIPT_INVALID'}
           if($q.status-ne'PASS' -or $q.package_sha256-cne$actual -or !$q.stage_rejected -or !$q.preflight_only -or $q.stage_or_sequence_created -or $q.distribution_authorized -or $q.actual_panel_activation_tested){throw 'QUARANTINE_RECEIPT_INVALID'}
+          if($env:QA_PROFILE -eq 'seed-free-bridge' -and (!$x.account_rows_unchanged -or !$x.restored_account_rows_unchanged)){throw 'ACCOUNT_PRESERVATION_RECEIPT_INVALID'}
           Write-Host "PASS exact native component bridge and quarantine refusal $env:SOKNA_ORIGIN $env:SOKNA_FAULT"
       - uses: actions/upload-artifact@v4
-        if: ${{ env.QA_PROFILE == 'bridge-only' }}
+        if: ${{ env.QA_PROFILE == 'bridge-only' || env.QA_PROFILE == 'seed-free-bridge' }}
         with:
           name: SOKNA-LOCAL-EXACT-BRIDGE-${{ matrix.origin }}-${{ matrix.fault }}-RECEIPTS-ONLY
           path: |

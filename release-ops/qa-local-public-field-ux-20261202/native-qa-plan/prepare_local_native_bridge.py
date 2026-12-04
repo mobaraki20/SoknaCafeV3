@@ -93,8 +93,45 @@ var paths=new MaintenancePaths(Path.Combine(root,"Maintenance"));''')
     subprocess.run([sys.executable,str(gen)],cwd=reference,check=True)
     print('PASS registered QA-only native bridge preparation; product admission unchanged')
 
+def load_seed_free():
+    p,r,v,origins,catalog,matrix=load()
+    version='3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204'
+    target={**r['target'],'version':version,'release_id':'sokna-qa-only-'+version,'managed_tree_sha256':'2db0e4ebb7a0e4faf9935d9e08165e8eb95443fd3a2893064659592bf8ac6b77'}
+    r={**r,'version':version,'target':target}
+    v={**v,'version':version,'clean_file':'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip','clean_sha256':'246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59','update_file':'LOCAL-231HG-HB-GF-UPDATE-QA-NOT-INSTALL.zip','update_sha256':'edc3d9c2867c384f26b37883509d2c4ac736769dfeae88ae3a193efd089c96f4','parent_run_id':47280534122,'parent_artifact':'SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL','parent_file':'LOCAL-231HG-HB-GF-UPDATE-QA-NOT-INSTALL.zip'}
+    matrix=[x for x in matrix if x['fault']=='none']
+    need(len(matrix)==2 and {x['origin'] for x in matrix}=={'HB','GF'},'SEED_FREE_CASES')
+    return p,r,v,origins,catalog,matrix
+
+def seed_free_account_assertions():
+    # The existing component runner uses disposable MariaDB only.
+    # Never print or export original account rows or credential hashes.
+    path=P(os.environ['RUNNER_TEMP'])/'native-matrix.ps1'
+    s=path.read_text(encoding='utf-8')
+    anchor=" $backupSha=(Get-FileHash $backup -Algorithm SHA256).Hash.ToLowerInvariant()"
+    before=r"""
+ function AccountDigest([string]$schema){
+   Need ($schema -in @('sokna_r186_exact','sokna_r3_independent_restore')) 'ACCOUNT_SCHEMA_NOT_FIXTURE'
+   $query='SELECT * FROM users ORDER BY id; SELECT * FROM personnel ORDER BY id; SELECT * FROM remote_user_credentials ORDER BY user_id; SELECT * FROM user_capabilities ORDER BY user_id,capability; SELECT * FROM user_preparation_areas ORDER BY user_id,area_key;'
+   $rows=& $mysql --no-defaults --protocol=tcp --host=127.0.0.1 "--port=$dbPort" --user=root --batch --skip-column-names --raw "--database=$schema" "--execute=$query"
+   Need ($LASTEXITCODE-eq0) 'ACCOUNT_SNAPSHOT_FAILED'
+   $bytes=[Text.Encoding]::UTF8.GetBytes([string]::Join("`n",[string[]]$rows))
+   return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+ }
+ $accountBefore=AccountDigest 'sokna_r186_exact'
+"""
+    s=change(s,anchor,anchor+before)
+    a=" $restoredLedger=& $mysql --no-defaults --protocol=tcp --host=127.0.0.1 \"--port=$dbPort\" --user=root --skip-column-names --execute='SELECT COUNT(*) FROM sokna_r3_independent_restore.schema_migrations;'"
+    need(s.count(a)==2,'ACCOUNT_RESTORE_ANCHORS')
+    idx=s.rindex(a)
+    s=s[:idx]+r""" Need ((AccountDigest 'sokna_r186_exact')-ceq$accountBefore) 'ACCOUNT_ROWS_CHANGED'
+ Need ((AccountDigest 'sokna_r3_independent_restore')-ceq$accountBefore) 'RESTORED_ACCOUNT_ROWS_CHANGED'
+"""+s[idx:]
+    s=change(s,"component_bridge_only=$true;archive_origin_only=","component_bridge_only=$true;account_rows_unchanged=$true;restored_account_rows_unchanged=$true;archive_origin_only=")
+    path.write_text(s,encoding='utf-8')
+
 def main():
-    a=argparse.ArgumentParser(description=__doc__);a.add_argument('--github-output',type=P);a.add_argument('--reference-root',type=P);a.add_argument('--native-root',type=P);a.add_argument('--check-target',type=P);a.add_argument('--profile',choices=['bridge-only','controlled-panel'],default='bridge-only');args=a.parse_args();loaded=load();p,r,v,origins,catalog,matrix=loaded
+    a=argparse.ArgumentParser(description=__doc__);a.add_argument('--github-output',type=P);a.add_argument('--reference-root',type=P);a.add_argument('--native-root',type=P);a.add_argument('--check-target',type=P);a.add_argument('--profile',choices=['bridge-only','controlled-panel','seed-free-bridge'],default='bridge-only');args=a.parse_args();loaded=load_seed_free() if args.profile=='seed-free-bridge' else load();p,r,v,origins,catalog,matrix=loaded
     if args.github_output:
         if args.profile=='controlled-panel':
             c=json.loads((HERE/'controlled-panel-evidence-receipt.json').read_bytes())
@@ -105,7 +142,9 @@ def main():
         with args.github_output.open('a',encoding='utf-8',newline='\n') as f:
             for k,x in out.items():
                 if k in ('update_file','update_sha256','parent_run_id','parent_artifact','parent_file','migration_count','matrix','expected_controlled_sha256'):f.write(f'{k}={x}\n')
-    elif args.reference_root and args.native_root:prepare(args.reference_root.resolve(),args.native_root.resolve(),loaded)
+    elif args.reference_root and args.native_root:
+        prepare(args.reference_root.resolve(),args.native_root.resolve(),loaded)
+        if args.profile=='seed-free-bridge':seed_free_account_assertions()
     elif args.check_target:
         z=zipmap(args.check_target.read_bytes());m=json.loads(z['release-set.json']);need(H(args.check_target.read_bytes())==v['update_sha256'] and H(z['artifacts/local/web.zip'])==v['clean_sha256'],'TARGET_SHA');need(m['targets']['local']==r['target'] and m['for_install'] is False and m['production_pass'] is False and m['signature'] is None and m['status']=='QA_ONLY_NOT_INSTALL','TARGET_QUARANTINE');print(json.dumps({'status':'PASS_REGISTERED_MATRIX_AND_QUARANTINE_INPUT_ONLY','cases':len(matrix),'origins':sorted(origins),'target_sha256':v['update_sha256'],'native_acceptance':'NOT_RUN','distribution_authorized':False},indent=2))
     else:raise ValueError('MODE_REQUIRED')
