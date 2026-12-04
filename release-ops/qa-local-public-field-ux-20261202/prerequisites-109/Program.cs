@@ -181,7 +181,7 @@ internal sealed class MainForm : Form
 
         _root.Text = DefaultRoot();
         TryLoadExistingApachePort();
-        _root.TextChanged += (_, _) => RefreshPathSummary();
+        _root.TextChanged += (_, _) => { TryLoadExistingApachePort(); RefreshPathSummary(); };
         _apachePort.ValueChanged += (_, _) => RefreshPathSummary();
         _browse.Click += (_, _) => BrowseRoot();
         _lan.Click += (_, _) => OpenLanDialog();
