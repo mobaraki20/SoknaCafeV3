@@ -1397,8 +1397,8 @@ jobs:
           path: ${{ runner.temp }}/helper
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-WINDOWS-SERVICES-1129-CLEAN-SHELL-QA-NOT-INSTALL
-          run-id: 47301497522
+          name: SOKNA-WINDOWS-SERVICES-1129-IDENTITY-FIX-QA-NOT-INSTALL
+          run-id: 47314249083
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/services
       - uses: actions/download-artifact@v4
@@ -1422,7 +1422,7 @@ jobs:
           candidate=t/'services'/'SOKNA-Windows-Services-Setup-1.1.29.exe'
           def sha(p):
            with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
-          assert sha(candidate)=='de95849c5fa672de0ddfd1568e5d2690f0a8c8ae1929c5fb1ed8dff7f0afccfe'
+          assert sha(candidate)=='8c1c5d80cd920510c4cbe3cb99d8f328f831274d83fc282b339910cd15c554f0'
           root=Path(os.environ['ProgramFiles'])/'SOKNA Windows Services'
           assert not root.exists(),'SHELL_ROOT_ALREADY_EXISTS'
           proc=subprocess.Popen([str(candidate)])
@@ -1458,19 +1458,36 @@ jobs:
            return subprocess.check_output(['powershell.exe','-NoProfile','-NonInteractive','-Command',"(Get-Item -LiteralPath '"+q+"').VersionInfo.ProductVersion"],text=True).strip()
           ui=version(root/'SoknaSetupUi.exe');host=version(root/'SoknaSetupHost.exe')
           print('DIAG_EXE_PRODUCT_VERSIONS',ui,host,flush=True)
-          expected='نسخهٔ رابط نصب با نسخهٔ Manifest هم‌خوانی ندارد.'
-          deadline=time.monotonic()+25
-          observed=False
+          assert ui==host==comp['package_version']=='1.1.29','PE_IDENTITY_MISMATCH'
+          pins={'runtime':'514772f637aaee832c4f1e03ce3ecbf5dabad7c0e041863ed4d5da9f95ad28ca','print-agent':'48b9e78c1d4786843625d9cb1e80e2377b76d7a2c2ae92b3db48809d959bb08e','maintenance':'5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad','maintenance-update-engine':'2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660','maintenance-recovery-console':'6d3f6af078b8b7c484d03b32c5376891216c06f9ec038b12939ae26691508f69'}
+          assert set(pins)=={x['component_id'] for x in comp['components']}
+          for c in comp['components']:
+           p=root/c['payload_primary']
+           assert sha(p)==pins[c['component_id']],'COMPONENT_PAYLOAD_DRIFT:'+c['component_id']
+           print('DIAG_COMPONENT',c['component_id'],c['version'],version(p),c['required'],flush=True)
+          deadline=time.monotonic()+60
+          blocked=False;ready=False;modal=False;labels=[]
           while time.monotonic()<deadline:
-           windows=[w for w in d.windows() if w.process_id()==dash.wrapper_object().process_id()]
-           observed=any(expected in [c.window_text() for c in w.descendants()] for w in windows)
-           if observed:break
+           w=dash.wrapper_object()
+           labels=[c.window_text() for c in w.descendants() if c.is_visible()]
+           blocked='ادامه نصب ایمن نیست' in labels
+           ready='برنامه تغییرات آماده است' in labels
+           modal=any(x.handle!=w.handle and x.is_visible() and x.process_id()==w.process_id() for x in d.windows())
+           if blocked or ready or modal:break
            time.sleep(0.5)
-          print('DIAG_EXACT_VERSION_MISMATCH_MODAL',observed,flush=True)
-          rec=next(x for x in comp['components'] if x['component_id']=='maintenance-recovery-console')
-          install_root=Path(os.environ['ProgramFiles'])/'SOKNA'
-          # Only report observed UI classification; do not approve any dialog or invoke lifecycle.
-          result=dict(status='DIAGNOSTIC_ONLY',installer_sha256=sha(candidate),manifest_version=comp['package_version'],ui_product_version=ui,host_product_version=host,version_mismatch_modal_observed=observed,recovery_component_required=rec['required'],recovery_target_version=rec['version'],all_manifest_payload_hashes_verified=True,component_lifecycle_invoked=False,production_authorized=False)
+          print('DIAG_DASHBOARD_CLASSIFICATION',blocked,ready,modal,flush=True)
+          print('DIAG_SAFE_LABELS',json.dumps([x for x in labels if x in ('ادامه نصب ایمن نیست','برنامه تغییرات آماده است','ناسازگار / مسدود','نیاز به نصب','نصب نشده','نصب اجزای لازم','وضعیت componentها بررسی شد.')],ensure_ascii=True),flush=True)
+          result=dict(status='DIAGNOSTIC_ONLY',installer_sha256=sha(candidate),manifest_version=comp['package_version'],ui_product_version=ui,host_product_version=host,all_manifest_payload_hashes_verified=True,all_five_component_hashes_verified=True,dashboard_blocked=blocked,dashboard_ready_to_plan=ready,modal_visible=modal,component_lifecycle_invoked=False,production_authorized=False)
+          if ready and not blocked and not modal:
+           button=dash.child_window(title='نصب اجزای لازم')
+           button.wait('exists visible enabled',timeout=30)
+           button.wrapper_object().post_message(0x00F5)
+           plan=d.window(title='برنامه نصب و به‌روزرسانی')
+           plan.wait('exists ready',timeout=60)
+           proceed=plan.child_window(title='اجرای برنامه')
+           result['plan_visible']=True
+           result['plan_proceed_enabled']=proceed.exists(timeout=2) and proceed.wrapper_object().is_enabled()
+          assert blocked or ready or modal,'DASHBOARD_CLASSIFICATION_UNKNOWN'
           out=t/'shell-diagnostic';out.mkdir(exist_ok=True)
           (out/'shell-diagnostic.json').write_text(json.dumps(result,indent=2))
           print('DIAG_RECEIPT',json.dumps(result),flush=True)
@@ -1485,7 +1502,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() && env.SOKNA_CLEAN_DIAGNOSTIC == 'YES'
         with:
-          name: SOKNA-1129-DASHBOARD-DIAGNOSTIC-RECEIPT-ONLY
+          name: SOKNA-1129-FIXED-CLEAN-PLAN-DIAGNOSTIC-ONLY
           path: ${{ runner.temp }}/shell-diagnostic/shell-diagnostic.json
           if-no-files-found: error
           retention-days: 30
@@ -1577,7 +1594,7 @@ jobs:
           web_zip=temp/'web-package'/'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip'
           shell=temp/'services'/'SOKNA-Windows-Services-Setup-1.1.29.exe'
           assert sha(web_zip)=='246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59'
-          assert sha(shell)=='de95849c5fa672de0ddfd1568e5d2690f0a8c8ae1929c5fb1ed8dff7f0afccfe'
+          assert sha(shell)=='8c1c5d80cd920510c4cbe3cb99d8f328f831274d83fc282b339910cd15c554f0'
           web=root/'Web'
           with zipfile.ZipFile(web_zip) as z:
            for n in z.namelist():
