@@ -24,7 +24,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -69,7 +69,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -579,3 +579,97 @@ jobs:
           path: ${{ runner.temp }}/infra-evidence/
           if-no-files-found: warn
           retention-days: 14
+
+  maintenance-independence-build:
+    if: ${{ contains(github.event.head_commit.message, '[maintenance-independence-build]') }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d4bf92845de03dbf781510deb34d313fe7b09724
+          path: native-src
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: hb
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY
+          run-id: 45718662312
+          github-token: ${{ github.token }}
+          path: gf
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
+          run-id: 47280534122
+          github-token: ${{ github.token }}
+          path: hg
+      - name: Prepare exact old and future migration catalogs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python release-ops/qa-local-public-field-ux-20261202/maintenance-0328/prepare_plan_fixture.py "$env:RUNNER_TEMP/catalogs" hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip gf/SOKNA-LOCAL-231GF-CONTROLLED-HOME-CANARY.zip hg/LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip
+          if($LASTEXITCODE-ne0){throw 'CATALOG_FIXTURE_FAILED'}
+          $probe='native-src/qa/seed-retirement-probe'
+          New-Item -ItemType Directory -Force $probe|Out-Null
+          python release-ops/qa-local-public-field-ux-20261202/maintenance-0329/extend_plan_fixture.py "$env:RUNNER_TEMP/catalogs"
+          if($LASTEXITCODE-ne0){throw 'FUTURE_CATALOG_FIXTURE_FAILED'}
+          Copy-Item release-ops/qa-local-public-field-ux-20261202/maintenance-0329/PlanProbe.cs "$probe/Program.cs"
+          @'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0-windows</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+            <ItemGroup><ProjectReference Include="../../windows/maintenance/src/Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj" /></ItemGroup>
+          </Project>
+          '@ | Set-Content "$probe/PlanProbe.csproj" -Encoding utf8NoBOM
+      - name: Apply pinned 0.3.29 source and frozen lineage; test cumulative paths
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $o='release-ops/qa-local-public-field-ux-20261202/maintenance-0329/'
+          $m=Get-Content "$o/overlay.json" -Raw|ConvertFrom-Json
+          if((& git -C native-src rev-parse HEAD).Trim()-cne$m.base_commit){throw 'BASE_COMMIT_DRIFT'}
+          foreach($f in $m.files){
+            $actual=(& git -C native-src rev-parse ("HEAD:"+$f.path)).Trim()
+            if($actual-cne$f.base_blob){throw 'BASE_BLOB_DRIFT'}
+            Copy-Item (Join-Path $o $f.path) (Join-Path native-src $f.path) -Force
+          }
+          Copy-Item (Join-Path $o $m.resource.source) (Join-Path native-src $m.resource.path)
+          $probe='native-src/qa/seed-retirement-probe/PlanProbe.csproj'
+          dotnet run --project $probe -c Release --no-launch-profile -- "$env:RUNNER_TEMP/catalogs"
+          if($LASTEXITCODE-ne0){throw 'FIXED_PLAN_FAILED'}
+      - name: Publish actual independently versioned QA Maintenance binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          New-Item -ItemType Directory -Force qa-dist-0329|Out-Null
+          $files=@()
+          foreach($c in @('Supervisor','UpdateEngine')){
+            $n="Sokna.Maintenance.$c"
+            dotnet publish "native-src/windows/maintenance/src/$n/$n.csproj" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o "$env:RUNNER_TEMP/publish-$c"
+            if($LASTEXITCODE-ne0){throw 'COMPONENT_PUBLISH_FAILED'}
+            $exe="SoknaMaintenance$c.exe"
+            $p=Join-Path "$env:RUNNER_TEMP/publish-$c" $exe
+            if([Diagnostics.FileVersionInfo]::GetVersionInfo($p).FileVersion-ne'0.3.29.0'){throw 'PE_VERSION_MISMATCH'}
+            Copy-Item $p (Join-Path qa-dist-0329 $exe)
+            $files+=@{file=$exe;sha256=(Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant();bytes=(Get-Item $p).Length}
+          }
+          @{status='PASS_EXACT_MIGRATION_PLANNER_AND_BINARY_BUILD_QA_ONLY';base_commit='d4bf92845de03dbf781510deb34d313fe7b09724';overlay_commit=$env:GITHUB_SHA;cumulative_old_origins_plan_pass=$true;two_future_versions_plan_pass=$true;negative_cases_pass=$true;fixed_binary_runtime_chain_pass=$false;version='0.3.29';files=$files;installer_qualified=$false;panel_qualified=$false;production_authorized=$false}|ConvertTo-Json -Depth 6|Set-Content qa-dist-0329/BUILD-QA.json -Encoding utf8NoBOM
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-MAINTENANCE-0329-FIXED-PAIR-PLAN-QA-NOT-INSTALL
+          path: qa-dist-0329/
+          if-no-files-found: error
+          retention-days: 30
