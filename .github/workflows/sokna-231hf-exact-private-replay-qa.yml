@@ -947,6 +947,9 @@ jobs:
           $ErrorActionPreference='Stop'
           python 'scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/prepare_independence_runtime.py' . native-src
           if($LASTEXITCODE-ne0){throw 'FIXTURE_HARNESS_PREP_FAILED'}
+          $side=if($env:SOKNA_ORIGIN-eq'HB'){'A'}else{'B'}
+          $env:SOKNA_MATRIX_TARGET_ZIP=Join-Path $env:RUNNER_TEMP "independence-fixtures/fixture-$side-panel-private.zip"
+          if(!(Test-Path -LiteralPath $env:SOKNA_MATRIX_TARGET_ZIP)){throw 'FIXTURE_TARGET_MISSING'}
           $script="$env:RUNNER_TEMP/native-matrix.ps1"
           $tokens=$null; $errors=$null
           [void][System.Management.Automation.Language.Parser]::ParseFile($script,[ref]$tokens,[ref]$errors)
