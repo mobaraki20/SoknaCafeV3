@@ -179,6 +179,15 @@ jobs:
                 $known=[regex]::Matches((Get-Content $privateLog -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|QUARANTINE_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b') | ForEach-Object {$_.Value} | Select-Object -Unique
                 if($known){Write-Host ('SAFE_FAILURE_CODES '+($known -join ','))}
               }
+              if($env:QA_PROFILE -eq 'seed-free-bridge'){
+                foreach($label in @('seed-free-bridge-failure.txt','seed-free-bridge-phase.txt')){
+                  $file=Join-Path $env:RUNNER_TEMP $label
+                  if(Test-Path $file){$code=(Get-Content $file -Raw).Trim();if($code -match '^[A-Z][A-Z0-9_]{2,100}$'){Write-Host ('SAFE_BRIDGE_CODE '+$code)}}
+                }
+                $msg=$_.Exception.Message
+                if($msg -match '^R277_NATIVE_[A-Z0-9_]+$'){Write-Host ('SAFE_BRIDGE_EXCEPTION '+$msg)}
+                Write-Host ('SAFE_BRIDGE_EXCEPTION_TYPE '+$_.Exception.GetType().Name)
+              }
               throw 'NATIVE_COMPONENT_BRIDGE_FAILED'
             }
           }finally{Pop-Location}

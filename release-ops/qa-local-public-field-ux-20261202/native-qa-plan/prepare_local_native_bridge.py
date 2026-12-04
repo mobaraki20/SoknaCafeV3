@@ -108,6 +108,8 @@ def seed_free_account_assertions():
     # Never print or export original account rows or credential hashes.
     path=P(os.environ['RUNNER_TEMP'])/'native-matrix.ps1'
     s=path.read_text(encoding='utf-8')
+    s=change(s,"function Need([bool]$ok,[string]$code){if(-not $ok){throw ('R277_NATIVE_'+$code)}}","function Need([bool]$ok,[string]$code){if(-not $ok){Set-Content (Join-Path $env:RUNNER_TEMP 'seed-free-bridge-failure.txt') ('R277_NATIVE_'+$code);throw ('R277_NATIVE_'+$code)}}")
+    s=change(s,'if($result -ne 0){throw "R277_NATIVE_COMMAND_EXIT_$result $exe"}','if($result -ne 0){Set-Content (Join-Path $env:RUNNER_TEMP "seed-free-bridge-failure.txt") ("R277_NATIVE_COMMAND_EXIT_"+$result);throw "R277_NATIVE_COMMAND_EXIT_$result $exe"}')
     anchor=" $backupSha=(Get-FileHash $backup -Algorithm SHA256).Hash.ToLowerInvariant()"
     before=r"""
  function AccountDigest([string]$schema){
@@ -116,15 +118,19 @@ def seed_free_account_assertions():
    $rows=& $mysql --no-defaults --protocol=tcp --host=127.0.0.1 "--port=$dbPort" --user=root --batch --skip-column-names --raw "--database=$schema" "--execute=$query"
    Need ($LASTEXITCODE-eq0) 'ACCOUNT_SNAPSHOT_FAILED'
    $bytes=[Text.Encoding]::UTF8.GetBytes([string]::Join("`n",[string[]]$rows))
-   return [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+   $sha=[Security.Cryptography.SHA256]::Create()
+   try{return ([BitConverter]::ToString($sha.ComputeHash($bytes))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
  }
+ Set-Content (Join-Path $env:RUNNER_TEMP 'seed-free-bridge-phase.txt') 'BEFORE_ACCOUNT_SNAPSHOT'
  $accountBefore=AccountDigest 'sokna_r186_exact'
+ Set-Content (Join-Path $env:RUNNER_TEMP 'seed-free-bridge-phase.txt') 'BEFORE_ACCOUNT_SNAPSHOT_COMPLETE'
 """
     s=change(s,anchor,anchor+before)
     a=" $restoredLedger=& $mysql --no-defaults --protocol=tcp --host=127.0.0.1 \"--port=$dbPort\" --user=root --skip-column-names --execute='SELECT COUNT(*) FROM sokna_r3_independent_restore.schema_migrations;'"
     need(s.count(a)==2,'ACCOUNT_RESTORE_ANCHORS')
     idx=s.rindex(a)
-    s=s[:idx]+r""" Need ((AccountDigest 'sokna_r186_exact')-ceq$accountBefore) 'ACCOUNT_ROWS_CHANGED'
+    s=s[:idx]+r""" Set-Content (Join-Path $env:RUNNER_TEMP 'seed-free-bridge-phase.txt') 'AFTER_ACTIVATION_ACCOUNT_CHECK'
+ Need ((AccountDigest 'sokna_r186_exact')-ceq$accountBefore) 'ACCOUNT_ROWS_CHANGED'
  Need ((AccountDigest 'sokna_r3_independent_restore')-ceq$accountBefore) 'RESTORED_ACCOUNT_ROWS_CHANGED'
 """+s[idx:]
     s=change(s,"component_bridge_only=$true;archive_origin_only=","component_bridge_only=$true;account_rows_unchanged=$true;restored_account_rows_unchanged=$true;archive_origin_only=")
