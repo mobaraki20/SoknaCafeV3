@@ -1,6 +1,10 @@
 name: SOKNA Release Source Intake - universal component source gate, NO INSTALL
 
 on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths:
+      - 'release-ops/active-source.json'
   pull_request:
     paths:
       - 'release-ops/**'
@@ -46,14 +50,18 @@ jobs:
   source-intake:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        route: ${{ fromJSON(github.event_name == 'push' && '[{"component":"local","kind":"local-clean"},{"component":"public","kind":"public-clean"},{"component":"public","kind":"public-update"}]' || '[{"component":"","kind":""}]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Read exact active source from permanent GitHub source register
         id: identify
         shell: bash
         env:
-          COMPONENT: ${{ inputs.component || 'local' }}
-          PACKAGE_KIND: ${{ inputs.package_kind || 'local-update' }}
+          COMPONENT: ${{ matrix.route.component || inputs.component || 'local' }}
+          PACKAGE_KIND: ${{ matrix.route.kind || inputs.package_kind || 'local-update' }}
           CHECKPOINT: ${{ inputs.source_checkpoint || '' }}
         run: |
           set -euo pipefail
@@ -92,7 +100,7 @@ jobs:
         shell: bash
         env:
           COMPONENT: ${{ steps.identify.outputs.component }}
-          PACKAGE_KIND: ${{ inputs.package_kind || 'local-update' }}
+          PACKAGE_KIND: ${{ matrix.route.kind || inputs.package_kind || 'local-update' }}
           CHECKPOINT: ${{ steps.identify.outputs.checkpoint }}
           SOURCE_FILE: ${{ steps.identify.outputs.source_file }}
           TARGET_VERSION: ${{ inputs.target_version || '' }}
@@ -123,7 +131,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SOKNA-CURRENT-SOURCE-INTAKE-QA-REPORT-ONLY-${{ inputs.component || 'local' }}
+          name: SOKNA-CURRENT-SOURCE-INTAKE-QA-REPORT-ONLY-${{ matrix.route.kind || inputs.component || 'local' }}
           path: intake-report/*.json
           if-no-files-found: ignore
           retention-days: 30
