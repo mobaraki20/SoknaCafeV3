@@ -12,9 +12,18 @@ from qa_candidate import parameters,zipmap,need
 
 def main():
  p=argparse.ArgumentParser(description=__doc__)
- p.add_argument('parent',type=P);p.add_argument('bridge',type=P);p.add_argument('exact_pair',type=P);p.add_argument('out',type=P);a=p.parse_args()
+ p.add_argument('parent',type=P);p.add_argument('bridge',type=P);p.add_argument('exact_pair',type=P);p.add_argument('out',type=P);p.add_argument('--controlled',action='store_true');a=p.parse_args()
  raw=(BASE/'native-qa-plan/current-public-receipt.json').read_bytes();plan=json.loads((BASE/'native-qa-plan/current-native-qa-plan.json').read_bytes())
  prm=parameters(plan,raw,'public');r=json.loads(raw)
+ if a.controlled:
+  # Select the actual new factory artifact, not a modified 35jv receipt.
+  q=json.loads((a.exact_pair/'factory-build-receipt.json').read_bytes())
+  need(q['status']=='PENDING_EXACT_FINAL_GATE_NOT_INSTALL' and q['production_authorized'] is False and q['delivery_authorized'] is False and q['source_approved_for_release'] is False,'CONTROLLED_TARGET_SCOPE')
+  need(q['checkpoint']=='231hg-35jv-recovered-joint-qa-20261205' and q['source_sha256']=='61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d','CONTROLLED_SOURCE_PIN')
+  need(q['clean_sha256']=='5ef2a8395aae5a1529008a1bfd8edb502dcc8e7b6138d794b140a83d75a5fc3b' and q['update_sha256']=='6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9','CONTROLLED_PACKAGE_PINS')
+  need(q['target']=='3.0.0-g3.6-workspace.35jw-controlled-operator-20261205' and q['tree']=='f751412868236e0ac34af8585811cfb12034c383646f2aeaacb21654492f5426','CONTROLLED_TARGET_IDENTITY')
+  need(q['baselines']==r['supported_baselines'] and q['migrations']==prm['migration_count']==13,'CONTROLLED_ORIGIN_AND_MIGRATIONS')
+  prm=dict(prm,clean_file='PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip',update_file='PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip',clean_sha256=q['clean_sha256'],update_sha256=q['update_sha256'],version=q['target'],target_tree_sha256=q['tree'])
  oldraw=a.parent.read_bytes();br=a.bridge.read_bytes()
  need(b.H(oldraw)==r['preintegration_clean_sha256'],'PARENT_SHA');need(b.H(br)==r['foundation_archive_sha256'],'BRIDGE_SHA')
  old=zipmap(oldraw);bridge=zipmap(br);bm=json.loads(bridge['manifest.json']);product={n[8:]:v for n,v in bridge.items() if n.startswith('payload/')}
