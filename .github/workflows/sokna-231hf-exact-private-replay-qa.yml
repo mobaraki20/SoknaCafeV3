@@ -1394,8 +1394,8 @@ jobs:
           path: ${{ runner.temp }}/helper
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-WINDOWS-SERVICES-1129-IDENTITY-FIX-QA-NOT-INSTALL
-          run-id: 47314249083
+          name: SOKNA-WINDOWS-SERVICES-1129-FIRST-PROVISION-QA-NOT-INSTALL
+          run-id: 47319404354
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/services
       - uses: actions/download-artifact@v4
@@ -1419,7 +1419,7 @@ jobs:
           candidate=t/'services'/'SOKNA-Windows-Services-Setup-1.1.29.exe'
           def sha(p):
            with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
-          assert sha(candidate)=='8c1c5d80cd920510c4cbe3cb99d8f328f831274d83fc282b339910cd15c554f0'
+          assert sha(candidate)=='4b16f5ef6c0b710d4f3039f425ac72ce5e57de54c12047901054d7cdeea7b415'
           root=Path(os.environ['ProgramFiles'])/'SOKNA Windows Services'
           assert not root.exists(),'SHELL_ROOT_ALREADY_EXISTS'
           proc=subprocess.Popen([str(candidate)])
@@ -1591,7 +1591,7 @@ jobs:
           web_zip=temp/'web-package'/'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip'
           shell=temp/'services'/'SOKNA-Windows-Services-Setup-1.1.29.exe'
           assert sha(web_zip)=='246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59'
-          assert sha(shell)=='8c1c5d80cd920510c4cbe3cb99d8f328f831274d83fc282b339910cd15c554f0'
+          assert sha(shell)=='4b16f5ef6c0b710d4f3039f425ac72ce5e57de54c12047901054d7cdeea7b415'
           web=root/'Web'
           with zipfile.ZipFile(web_zip) as z:
            for n in z.namelist():
@@ -1671,17 +1671,48 @@ jobs:
            print('BOOTSTRAP_EXIT',proc.poll(),flush=True)
            raise
           bootstrap_summary()
+          deadline=time.monotonic()+60
+          ready=False
+          while time.monotonic()<deadline:
+           w=dash.wrapper_object()
+           labels=[c.window_text() for c in w.descendants() if c.is_visible()]
+           blocked='ادامه نصب ایمن نیست' in labels
+           ready='برنامه تغییرات آماده است' in labels
+           modal=any(x.handle!=w.handle and x.is_visible() and x.process_id()==w.process_id() for x in desktop.windows())
+           if blocked or ready or modal:break
+           time.sleep(0.5)
+          print('INTEGRATION_PLAN_CLASSIFICATION',blocked,ready,modal,flush=True)
+          assert ready and not blocked and not modal,'FRESH_INSTALL_PLAN_NOT_READY'
           button=dash.child_window(title='نصب اجزای لازم')
           button.wait('exists visible enabled',timeout=90)
           button.wrapper_object().post_message(0x00F5)
           plan=desktop.window(title='برنامه نصب و به‌روزرسانی')
           plan.wait('exists ready',timeout=60)
-          plan.child_window(title='اجرای برنامه').wrapper_object().post_message(0x00F5)
+          proceed=plan.child_window(title='اجرای برنامه')
+          proceed.wait('exists visible enabled',timeout=30)
+          print('INTEGRATION_PLAN_READY',flush=True)
+          proceed.wrapper_object().post_message(0x00F5)
           result=desktop.window(title='نتیجه عملیات')
-          result.wait('exists visible',timeout=600)
+          failure=desktop.window(title='عملیات کامل نشد')
+          deadline=time.monotonic()+600
+          while time.monotonic()<deadline:
+           if result.exists(timeout=1) and result.is_visible():break
+           if failure.exists(timeout=1) and failure.is_visible():break
+           time.sleep(1)
           rows=set(logs.glob('*/install-result.json'))-before
           assert rows,'INSTALL_RESULT_MISSING'
-          receipt=json.loads(max(rows,key=lambda x:x.stat().st_mtime).read_text(encoding='utf-8-sig'))
+          receipt_path=max(rows,key=lambda x:x.stat().st_mtime)
+          receipt=json.loads(receipt_path.read_text(encoding='utf-8-sig'))
+          print('INTEGRATION_LIFECYCLE_STATUS',receipt.get('status'),receipt.get('exit_code'),receipt.get('failed_component'),receipt.get('failed_phase'),flush=True)
+          events=[json.loads(line) for line in (receipt_path.parent/'system-events.jsonl').read_text(encoding='utf-8-sig').splitlines() if line.strip()]
+          print('INTEGRATION_LIFECYCLE_EVENTS',json.dumps([(e.get('event_name'),e.get('result'),e.get('component'),e.get('phase')) for e in events],ensure_ascii=True),flush=True)
+          assert receipt['status']=='completed' and receipt['exit_code']==0,'LIFECYCLE_NOT_COMPLETED'
+          assert result.exists(timeout=1) and result.is_visible(),'SUCCESS_RESULT_DIALOG_MISSING'
+          actions={x['component_id']:x['action'] for x in receipt['components']}
+          assert actions=={x:'INSTALL' for x in ('runtime','print-agent','maintenance','maintenance-update-engine','maintenance-recovery-console')},'NOT_ALL_FIRST_INSTALL'
+          initial=[e for e in events if e.get('event_name')=='recovery_initial_provision_completed' and e.get('result')=='completed']
+          assert len(initial)==1 and initial[0]['data']['existing_recovery_mutation'] is False,'FIRST_RECOVERY_PROVISION_UNVERIFIED'
+          assert initial[0]['data']['after_sha256']=='6d3f6af078b8b7c484d03b32c5376891216c06f9ec038b12939ae26691508f69'
           # Independent readback of registered service paths and installed bytes.
           srv=json.loads(ps("Get-CimInstance Win32_Service | Where-Object { $_.Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor') } | Select-Object Name,State,PathName | ConvertTo-Json -Compress"))
           assert len(srv)==3,'INTEGRATED_SERVICE_COUNT'
@@ -1704,7 +1735,7 @@ jobs:
           assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.schema_migrations')=='94'
           assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.users')=='1'
           evidence.mkdir(parents=True,exist_ok=True)
-          (evidence/'clean-integration.json').write_text(json.dumps(dict(status='PASS',prerequisite_sha256=json.loads((temp/'helper'/'artifact-index.json').read_text(encoding='utf-8-sig'))['sha256'],rewrite_module_loaded=True,php_zip_loaded=True,shell_sha256=sha(shell),web_sha256=sha(web_zip),actual_bootstrap_dashboard_setuphost=True,service_file_hashes_verified=True,maintenance_running=True,print_running=True,runtime_state=by['SoknaRuntime']['State'],pairing_tested=False,web_http_setup=True,migrations=94,admin_only=True,operator_authorized=False,production_approved=False),indent=2))
+          (evidence/'clean-integration.json').write_text(json.dumps(dict(status='PASS',prerequisite_sha256=json.loads((temp/'helper'/'artifact-index.json').read_text(encoding='utf-8-sig'))['sha256'],rewrite_module_loaded=True,php_zip_loaded=True,shell_sha256=sha(shell),web_sha256=sha(web_zip),actual_bootstrap_dashboard_setuphost=True,initial_recovery_provision_verified=True,all_five_initial_actions_verified=True,service_file_hashes_verified=True,maintenance_running=True,print_running=True,runtime_state=by['SoknaRuntime']['State'],pairing_tested=False,web_http_setup=True,migrations=94,admin_only=True,operator_authorized=False,production_approved=False),indent=2))
           print('PASS INTEGRATED CLEAN INSTALLED EXACT COMPONENTS',flush=True)
           '@
           $s+=[Environment]::NewLine+$extra
@@ -1714,7 +1745,7 @@ jobs:
           python $p "$env:SOKNA_QA_INFRA_EXE" "$env:SOKNA_QA_INFRA_ROOT" "$env:RUNNER_TEMP/clean-integration"
           if($LASTEXITCODE-ne0){throw 'INTEGRATION_FAILED'}
           $r=Get-Content "$env:RUNNER_TEMP/clean-integration/clean-integration.json" -Raw|ConvertFrom-Json
-          if($r.status-ne'PASS' -or !$r.actual_bootstrap_dashboard_setuphost -or !$r.service_file_hashes_verified -or !$r.web_http_setup -or !$r.admin_only -or $r.production_approved){throw 'INTEGRATION_RECEIPT_INVALID'}
+          if($r.status-ne'PASS' -or !$r.actual_bootstrap_dashboard_setuphost -or !$r.initial_recovery_provision_verified -or !$r.all_five_initial_actions_verified -or !$r.service_file_hashes_verified -or !$r.web_http_setup -or !$r.admin_only -or $r.production_approved){throw 'INTEGRATION_RECEIPT_INVALID'}
       - uses: actions/upload-artifact@v4
         if: success() && env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
