@@ -1346,19 +1346,19 @@ jobs:
           run-id: 45707538026
           github-token: ${{ github.token }}
           path: original
-      - name: Apply proven rewrite and declared PHP ZIP prerequisite fix; reuse exact vendor dependencies
+      - name: Apply PHP absolute extension path compatibility fix; retain rewrite, zip and exact vendor dependencies
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
           if((& git rev-parse "HEAD:packaging/prerequisites/setup-ui/Program.cs").Trim()-cne'fe7256bcc3824a016f30d9a360ea34fc77330a08'){throw 'RECOVERY_SOURCE_DRIFT'}
-          Copy-Item 'scoped-fix/release-ops/qa-local-public-field-ux-20261202/prerequisites-107/Program.cs' 'packaging/prerequisites/setup-ui/Program.cs' -Force
+          Copy-Item 'scoped-fix/release-ops/qa-local-public-field-ux-20261202/prerequisites-108/Program.cs' 'packaging/prerequisites/setup-ui/Program.cs' -Force
           $lock=Get-Content 'original/QA-release-lock.json' -Raw|ConvertFrom-Json
           $h=@{'php'='6df2a5f59f10f08022bede47a26d61c3c16756c54d86aad58503dc8a9d3c25ad';'mariadb'='4d92fb5f16c0ec8d5a9fc1efdb33a377eaa712d6bce97451e151465c3041ccac';'apache'='44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'}
           foreach($k in $h.Keys){if(($lock.artifacts|Where-Object dependency -eq $k).sha256-cne$h[$k]){throw 'DEPENDENCY_LOCK_DRIFT'}}
           Copy-Item 'original/QA-release-lock.json' 'platform/windows/release-lock.json' -Force
-          Set-Content packaging/prerequisites/VERSION.txt '1.0.7-qa.1' -Encoding utf8NoBOM
+          Set-Content packaging/prerequisites/VERSION.txt '1.0.8-qa.1' -Encoding utf8NoBOM
           $cs='packaging/prerequisites/setup-ui/Sokna.Prerequisites.Setup.csproj'
-          (Get-Content $cs -Raw).Replace('<Version>1.0.4</Version>','<Version>1.0.7-qa.1</Version>').Replace('1.0.4.0','1.0.7.0')|Set-Content $cs -Encoding utf8NoBOM
+          (Get-Content $cs -Raw).Replace('<Version>1.0.4</Version>','<Version>1.0.8-qa.1</Version>').Replace('1.0.4.0','1.0.8.0')|Set-Content $cs -Encoding utf8NoBOM
           python tests/g7-infrastructure-prerequisites-gate.py
           if($LASTEXITCODE-ne0){throw 'G7_GATE_FAILED'}
           choco install innosetup --yes --no-progress
@@ -1367,14 +1367,14 @@ jobs:
           Copy-Item platform/windows/release-lock.json "$env:RUNNER_TEMP/build/installer/QA-release-lock.json"
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-PREREQUISITES-107-WEB-COMPAT-QA-NOT-INSTALL
+          name: SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL
           path: ${{ runner.temp }}/build/installer/*
           if-no-files-found: error
           retention-days: 30
 
   local-clean-integration:
     needs: prerequisite-web-compatibility-build
-    if: ${{ always() && (needs.prerequisite-web-compatibility-build.result == 'success' || contains(github.event.head_commit.message, '[local-clean-integration-retry]')) }}
+    if: ${{ needs.prerequisite-web-compatibility-build.result == 'success' }}
     env:
       SOKNA_CLEAN_DIAGNOSTIC: 'NO'
     runs-on: windows-latest
@@ -1388,9 +1388,7 @@ jobs:
         with: {python-version: '3.11'}
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-PREREQUISITES-107-WEB-COMPAT-QA-NOT-INSTALL
-          run-id: ${{ contains(github.event.head_commit.message, '[local-clean-integration-retry]') && '47307206340' || github.run_id }}
-          github-token: ${{ github.token }}
+          name: SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL
           path: ${{ runner.temp }}/helper
       - uses: actions/download-artifact@v4
         with:
@@ -1411,7 +1409,7 @@ jobs:
           $dir=Join-Path $env:RUNNER_TEMP 'helper'
           $index=Get-Content "$dir/artifact-index.json" -Raw|ConvertFrom-Json
           $setup=Join-Path $dir $index.file
-          if($index.sha256 -cne '03d26434e3de907d4957dc12c07ad16a9bf2a2eacd2521add0bcbc5c83fc3827' -or (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $index.sha256){throw 'HELPER_HASH_MISMATCH'}
+          if((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $index.sha256){throw 'HELPER_HASH_MISMATCH'}
           $lock=Get-Content "$dir/QA-release-lock.json" -Raw|ConvertFrom-Json
           $cache=Join-Path $env:ProgramData 'SOKNA/PrerequisiteCache'
           New-Item -ItemType Directory -Force $cache|Out-Null
