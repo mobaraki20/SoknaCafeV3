@@ -18,11 +18,11 @@ def readzip(raw):
  with zipfile.ZipFile(io.BytesIO(raw)) as z:
   assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
   return {n:z.read(n) for n in z.namelist() if not n.endswith('/')}
-def pack(d):
+def pack(d,stamp=(2026,12,4,0,0,0)):
  b=io.BytesIO()
  with zipfile.ZipFile(b,'w') as z:
   for n,v in sorted(d.items()):
-   i=zipfile.ZipInfo(n,(2026,12,4,0,0,0));i.create_system=3;i.external_attr=0o100644<<16;i.compress_type=zipfile.ZIP_DEFLATED;z.writestr(i,v,compresslevel=9)
+   i=zipfile.ZipInfo(n,stamp);i.create_system=3;i.external_attr=0o100644<<16;i.compress_type=zipfile.ZIP_DEFLATED;z.writestr(i,v,compresslevel=9)
  assert readzip(b.getvalue())==d
  return b.getvalue()
 def excluded(n):return n.lower() in ('config.php','install.lock','php.ini','.user.ini') or n.startswith('storage/') or n in ('README.md','manifest.json') or n.startswith(('Q3_P1_','tools/'))
@@ -67,4 +67,66 @@ def main():
  cn='PUBLIC-35JV-CLEAN-QA-NOT-INSTALL.zip';un='PUBLIC-35JV-UPDATE-QA-NOT-INSTALL.zip';a.out.mkdir(exist_ok=False);(a.out/cn).write_bytes(clean);(a.out/un).write_bytes(update)
  receipt=dict(status='QA_PAIR_SOURCE_AND_BYTE_PARITY_PASS_NOT_INSTALL',production_authorized=False,native_acceptance='NOT_RUN',factory_workflow_executed=False,source_pins_sha256=PINS,preintegration_clean_sha256=PRE,foundation_archive_sha256=BRIDGE,shared_manifest_sha256=SHARED,version=VERSION,managed_files=len(m),protected_files=len(protected),recovery_owner_paths=sorted(n for n in d if recovery(n)),migrations=len(sql),metadata_changes=sorted(changed),unchanged_source_files=len(d)-len(changed),target_tree_sha256=TREE(m),canonical_tree_sha256=i['source']['canonical_tree_sha256'],supported_baselines=manifest['compatibility']['supported_baselines'],baseline_qualification='Historical QA origin only; new target and first transition NOT RUN',exact_clean_update_managed_parity=True,packages={cn:H(clean),un:H(update)})
  (a.out/'receipt.json').write_bytes(J(receipt));print(json.dumps(receipt,indent=2))
-if __name__=='__main__':main()
+
+def controlled_handoff(source_raw,clean_raw,update_raw):
+ # CC52 controlled candidate metadata procedure; retain exact 35jv QA bytes.
+ # No operational permission and no new baseline qualification.
+ import stat
+ def strict(raw):
+  with zipfile.ZipFile(io.BytesIO(raw)) as z:
+   assert all(n and not n.startswith('/') and '\\' not in n and '..' not in n.split('/') and not n.endswith('/') for n in z.namelist())
+   assert all(not stat.S_ISLNK(i.external_attr>>16) for i in z.infolist())
+  return readzip(raw)
+ source_sha='61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d'
+ target_version='3.0.0-g3.6-workspace.35jw-controlled-operator-20261205'
+ tier='CONTROLLED_OPERATOR_FIELD_ACCEPTANCE_PENDING'
+ checkpoint='231hg-35jv-recovered-joint-qa-20261205'
+ assert (H(source_raw),H(clean_raw),H(update_raw))==(source_sha,'8c924c9a05126068c695cfff9dd4ea33e999cefc998a8b263b204073f8a4b4d9','ec09f988aedf44de03b190d539e7d7322ffda7c7fbcd2c1da654f4442d5597ab')
+ source=strict(source_raw);old=strict(clean_raw);u=strict(update_raw);m=json.loads(u.pop('manifest.json'));d=dict(old)
+ oldid=json.loads(d.pop('tools/clean-install-identity-v1.json'))
+ assert len(source)==len(d)==267 and set(source)==set(d)
+ old_managed=managed(d);protected={n:b for n,b in d.items() if stable(n)}
+ assert len(old_managed)==261 and len(protected)==6 and set(d)==set(old_managed)|set(protected)
+ assert {n[8:]:v for n,v in u.items()}==old_managed and all(n.startswith('payload/') for n in u)
+ assert m['format']=='sokna-component-package-v1' and m['component']=='public-edge' and m['qualification']=='QA_ONLY_NOT_INSTALL'
+ assert m['version']==oldid['version']==d['VERSION.txt'].decode().strip()==VERSION
+ assert m['target_managed_tree_sha256']==oldid['managed_tree_sha256']==TREE(old_managed)
+ assert m['files']==oldid['files']==rows(old_managed) and oldid['protected_files']==rows(protected)
+ assert m['compatibility']['supported_baselines']==[{'managed_tree_sha256':'e330ad10fbcfc5642b44d12c43c6db5ec4080132ccbba854d8886020d567fadc','version':'3.0.0-g3.6-workspace.35jt-ui-only-qa'}]
+ meta={'VERSION.txt','src/Update/emergency-owner-v1.json','resources/release-identity-v1.json','resources/build-provenance.json'}
+ assert {n for n in d if d[n]!=source[n]}==meta|{'resources/SHARED_STAFF_UI_MANIFEST.json'}
+ assert H(d['resources/SHARED_STAFF_UI_MANIFEST.json'])==SHARED
+ sql={n:b for n,b in d.items() if n.startswith('database/migrations/') and n.endswith('.sql')};assert len(sql)==13
+ assert all(source[n]==b for n,b in sql.items())
+ rid='sokna-public-35jw-controlled-operator-20261205'
+ d['VERSION.txt']=(target_version+'\n').encode()
+ k='src/Update/emergency-owner-v1.json';o=json.loads(d[k]);assert o['release_version']==VERSION and o['sha256']==H(d['src/Update/EmergencyOwnerCandidate.php']);o['release_version']=target_version;d[k]=J(o)
+ k='resources/release-identity-v1.json';i=json.loads(d[k]);ex=set(i['source']['digest_excludes']);assert CANON(old_managed,ex)==i['source']['canonical_tree_sha256']
+ i.update(version=target_version,release_set_id=rid,qualification={'tier':tier,'claim_rule':'Pending exact final QA gates and separate operator delivery approval. No installation or production authorization.'})
+ i['source']['canonical_tree_sha256']=CANON(managed(d),ex);d[k]=J(i)
+ k='resources/build-provenance.json';p=json.loads(d[k]);p.update(version=target_version,release_set_id=rid,classification=tier,scope='Controlled Public candidate pending exact final archive gates; update exact proven origins only, clean empty path and DB only',operator_warning='NOT INSTALL until separate final delivery approval and exact host preflight; no automatic deployment.',full_business_acceptance=False,installed_host_accepted=False,production_host_install_verified=False,target_host_install_verified=False,qualification_only=False,qa_only_schema_compatibility=False);d[k]=J(p)
+ assert {n for n in d if d[n]!=old[n]}==meta
+ assert all(d[n]==b for n,b in protected.items()) and all(d[n]==b for n,b in sql.items())
+ target=managed(d);tree=TREE(target);assert CANON(target,ex)==i['source']['canonical_tree_sha256']
+ identity=dict(oldid,version=target_version,managed_tree_sha256=tree,files=rows(target),protected_files=rows(protected))
+ m.update(version=target_version,target_managed_tree_sha256=tree,files=rows(target),qualification=tier)
+ m['provenance']={'build':'CC52 metadata-only controlled candidate from exact 35jv factory pair','release_qualification':tier,'qualification_qa_run':'EXACT_FINAL_DELIVERY_RECEIPT_REQUIRED','installation_authorized':False,'production_host_qualified':False,'offline_qualified':False,'host_operator_note':'NOT INSTALL; separate delivery approval, exact host preflight and independent backup required.'}
+ cl=pack(d|{'tools/clean-install-identity-v1.json':J(identity)},(2026,12,5,0,0,0))
+ up=pack({'manifest.json':J(m)}|{'payload/'+n:b for n,b in target.items()},(2026,12,5,0,0,0))
+ assert managed(strict(cl))=={n[8:]:b for n,b in strict(up).items() if n.startswith('payload/')}
+ assert H(cl)=='5ef2a8395aae5a1529008a1bfd8edb502dcc8e7b6138d794b140a83d75a5fc3b'
+ assert H(up)=='6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9'
+ receipt={'status':'PENDING_EXACT_FINAL_GATE_NOT_INSTALL','checkpoint':checkpoint,'source_sha256':source_sha,'target':target_version,'tree':tree,'canonical':i['source']['canonical_tree_sha256'],'protected':{n:H(b) for n,b in sorted(protected.items())},'update_sha256':H(up),'clean_sha256':H(cl),'files':len(d),'migrations':len(sql),'changed_files':sorted(meta),'generated_clean_identity_sha256':H(J(identity)),'source_to_candidate_metadata':{n:H(d[n]) for n in sorted(meta|{'resources/SHARED_STAFF_UI_MANIFEST.json'})},'baselines':m['compatibility']['supported_baselines'],'scope':'CONTROLLED_CANDIDATE_PREPARATION_ONLY','delivery_authorized':False,'production_authorized':False,'field_acceptance':False,'native_exact_target':'NOT_RUN','source_approved_for_release':False}
+ return cl,up,receipt
+
+if __name__=='__main__':
+ import sys
+ if len(sys.argv)==6 and sys.argv[1]=='--controlled-handoff':
+  source,clean,update,out=map(P,sys.argv[2:])
+  cl,up,r=controlled_handoff(source.read_bytes(),clean.read_bytes(),update.read_bytes())
+  out.mkdir(exist_ok=False)
+  (out/'PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip').write_bytes(cl)
+  (out/'PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip').write_bytes(up)
+  (out/'factory-build-receipt.json').write_bytes(J(r))
+  print(json.dumps(r,indent=2))
+ else:main()
