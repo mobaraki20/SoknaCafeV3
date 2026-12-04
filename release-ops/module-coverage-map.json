@@ -205,5 +205,16 @@
       "PKG-03",
       "PKG-05"
     ]
+  },
+  "public_source_additions": {
+    "61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d": {
+      "Backup": [
+        "PKG-03",
+        "PKG-07",
+        "DB-05",
+        "DB-06",
+        "SEC-04"
+      ]
+    }
   }
 }

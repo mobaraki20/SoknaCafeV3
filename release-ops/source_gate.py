@@ -13,7 +13,7 @@ import pathlib
 import sys
 import zipfile
 
-from audit import hashes, issue, sha
+from audit import hashes, issue, sha, check_public_root_clean, check_public_update
 
 HEX = set("0123456789abcdef")
 
@@ -103,7 +103,7 @@ def inspect(path: pathlib.Path, checkpoint: str, component: str, register: pathl
                 if not route:
                     issue(result, "CANDIDATE_ROUTE_REQUIRED")
                 else:
-                    result["candidate_comparison"] = compare_candidate(z, files, candidate, component, route, result)
+                    result["candidate_comparison"] = compare_candidate(z, files, candidate, component, route, result, pin)
         result["source_integrity"] = "PASS" if not result["errors"] else "FAIL"
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
         issue(result, "SOURCE_INSPECTION_ERROR_" + type(exc).__name__)
@@ -118,8 +118,51 @@ def inspect(path: pathlib.Path, checkpoint: str, component: str, register: pathl
     return result
 
 
+def pinned_public_metadata(candidate, outer, actual, source_files, path, version, route, pin, result):
+    """Recognize only reviewed, exact QA package metadata; never grant release authority.
+
+    No general metadata exemption: source ZIP, candidate ZIP, version, named
+    generated/restamped file bytes and current official layout checks must agree.
+    Any unregistered candidate continues through the original strict comparison.
+    """
+    contracts = (pin or {}).get("qa_candidate_metadata")
+    if contracts is None:
+        return set(), set()
+    if not isinstance(contracts, dict) or route not in contracts:
+        issue(result, "PUBLIC_QA_METADATA_CONTRACT_MISSING")
+        return set(), set()
+    c = contracts[route]
+    allowed = {"resources/SHARED_STAFF_UI_MANIFEST.json", "resources/build-provenance.json",
+               "resources/release-identity-v1.json"}
+    generated = {"tools/clean-install-identity-v1.json"} if route == "public-root-clean" else set()
+    if (not isinstance(c, dict) or set(c) != {"package_sha256", "version", "restamped", "generated"}
+        or c["package_sha256"] != sha(path.read_bytes()) or c["version"] != version
+        or not isinstance(c["restamped"], dict) or set(c["restamped"]) != allowed
+        or not isinstance(c["generated"], dict) or set(c["generated"]) != generated
+        or not allowed.issubset(source_files) or generated.intersection(source_files)):
+        issue(result, "PUBLIC_QA_METADATA_CONTRACT_MISMATCH")
+        return set(), set()
+    for name, digest in {**c["restamped"], **c["generated"]}.items():
+        if (not isinstance(digest, str) or len(digest) != 64 or any(ch not in HEX for ch in digest)
+            or actual.get(name, (None, 0))[0] != digest):
+            issue(result, "PUBLIC_QA_METADATA_FILE_PIN_MISMATCH")
+            return set(), set()
+    # Reuse the current official layout/ownership/tree checks rather than
+    # accepting a generated identity or protected file purely by filename.
+    prior_errors = len(result["errors"])
+    if route == "public-root-clean":
+        check_public_root_clean(candidate, outer, result)
+    else:
+        check_public_update(candidate, outer, result)
+    if len(result["errors"]) != prior_errors:
+        return set(), set()
+    result["exact_qa_candidate_metadata_verified"] = True
+    result["qa_candidate_package_sha256"] = c["package_sha256"]
+    return allowed, generated
+
+
 def compare_candidate(z, source_files: dict, path: pathlib.Path, component: str,
-                      route: str, result: dict) -> dict:
+                      route: str, result: dict, pin: dict | None = None) -> dict:
     valid = {
         "local": ("local-legacy-update", "local-maintenance-update"),
         "public": ("public-update", "public-root-clean"),
@@ -166,6 +209,11 @@ def compare_candidate(z, source_files: dict, path: pathlib.Path, component: str,
                         "emergency.php", "resources/update-trust-v1.json"}
             expected = {n for n in expected if n not in excluded and not n.startswith(
                 ("src/Emergency/", "storage/", "tools/", "Q3_P1_"))}
+        exact_metadata, exact_generated = set(), set()
+        if component == "public":
+            exact_metadata, exact_generated = pinned_public_metadata(
+                candidate, outer, actual, source_files, path, version, route, pin, result)
+            expected.update(exact_generated)
         if route == "local-maintenance-update":
             # Different managed-file owners are possible. An explicit inventory
             # is authoritative; never expect all source-only tools in a slot.
@@ -188,7 +236,7 @@ def compare_candidate(z, source_files: dict, path: pathlib.Path, component: str,
             issue(result, "CANDIDATE_SOURCE_FILE_SET_MISMATCH")
         # Every shared executable/asset/SQL must preserve exact source bytes.
         # Only target release metadata is allowed to change; no guessed merge.
-        exceptions = {"VERSION.txt"}
+        exceptions = {"VERSION.txt"} | exact_metadata
         if component == "public":
             exceptions.add("src/Update/emergency-owner-v1.json")
             owner = "src/Update/emergency-owner-v1.json"

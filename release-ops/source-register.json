@@ -25,6 +25,47 @@
           "migration_count": 8
         }
       }
+    },
+    "35jv-recovered-source-20261204": {
+      "status": "SOURCE_ONLY_NOT_INSTALLABLE",
+      "authority": "Library libfile_db684d188d348191a9d91cfc428681f8 — recovered immutable QA reference; NOT active, NOT approved for release",
+      "source_approved": false,
+      "owner_approval_for_release": false,
+      "sources": {
+        "public": {
+          "file": "SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip",
+          "library_path": "/SoknaCafeV3/SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip",
+          "zip_sha256": "61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d",
+          "source_tree_sha256": "86ce657eb02a47814f305d899135352c86ecff837d9e325d66db753e89a43401",
+          "file_count": 267,
+          "original_version": "3.0.0-g3.6-workspace.35ju-ui-only-qa",
+          "migration_count": 13,
+          "qa_candidate_metadata": {
+            "public-root-clean": {
+              "package_sha256": "8c924c9a05126068c695cfff9dd4ea33e999cefc998a8b263b204073f8a4b4d9",
+              "version": "3.0.0-g3.6-workspace.35jv-cumulative-qa-20261204",
+              "restamped": {
+                "resources/SHARED_STAFF_UI_MANIFEST.json": "c6d694ab3510ff7a843b64471ed08698cc793116db566543dbaab298a11028ef",
+                "resources/build-provenance.json": "59ee85c029f69009b74efa0650383e1fed84deeda85152df67461d25866d2de7",
+                "resources/release-identity-v1.json": "b165355fb3927aa70dfa87f8b963756b977f6f95cf56544dacdc62c2f3d27ab3"
+              },
+              "generated": {
+                "tools/clean-install-identity-v1.json": "6cdae2445f1690fd7526baf9b2b933d55ee6387d696099f25ccdafd6d3f575a6"
+              }
+            },
+            "public-update": {
+              "package_sha256": "ec09f988aedf44de03b190d539e7d7322ffda7c7fbcd2c1da654f4442d5597ab",
+              "version": "3.0.0-g3.6-workspace.35jv-cumulative-qa-20261204",
+              "restamped": {
+                "resources/SHARED_STAFF_UI_MANIFEST.json": "c6d694ab3510ff7a843b64471ed08698cc793116db566543dbaab298a11028ef",
+                "resources/build-provenance.json": "59ee85c029f69009b74efa0650383e1fed84deeda85152df67461d25866d2de7",
+                "resources/release-identity-v1.json": "b165355fb3927aa70dfa87f8b963756b977f6f95cf56544dacdc62c2f3d27ab3"
+              },
+              "generated": {}
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -32,7 +32,18 @@ def inspect(source: pathlib.Path, component: str, map_file: pathlib.Path, regist
             raise ValueError("DUPLICATE_RISK_IDS")
         if component not in ("local", "public"):
             raise ValueError("UNKNOWN_COMPONENT")
+        if not source.is_file():
+            raise ValueError("SOURCE_ZIP_MISSING")
+        result["source_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
         top_map = m["local_src"] if component == "local" else m["public_src"]
+        if component == "public":
+            profiles = m.get("public_source_additions", {})
+            if not isinstance(profiles, dict):
+                raise ValueError("BAD_PUBLIC_SOURCE_ADDITIONS")
+            additions = profiles.get(result["source_sha256"], {})
+            if not isinstance(additions, dict) or set(additions).intersection(top_map):
+                raise ValueError("BAD_PUBLIC_SOURCE_ADDITION_OWNER")
+            top_map = {**top_map, **additions}
         domain_map = m["local_domain"] if component == "local" else None
         for group in (top_map, domain_map):
             if group is None:
@@ -46,9 +57,6 @@ def inspect(source: pathlib.Path, component: str, map_file: pathlib.Path, regist
                 for risk in ids:
                     if risk not in known:
                         result["bad_references"].append(name + ":" + str(risk))
-        if not source.is_file():
-            raise ValueError("SOURCE_ZIP_MISSING")
-        result["source_sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
         with zipfile.ZipFile(source) as z:
             if z.testzip() is not None:
                 raise ValueError("SOURCE_ZIP_CRC_FAILED")

@@ -83,5 +83,26 @@ class ModuleRiskMapTest(unittest.TestCase):
         self.assertIn("Orders:UNKNOWN-99",r["bad_references"])
 
 
-if __name__=="__main__":
+    def test_public_reviewed_backup_owner_is_exact_source_scoped(self):
+        import hashlib
+        files = {"src/Core/Migrations.php":b"<?php", "src/Update/Owner.php":b"<?php",
+                 "src/Backup/Backup.php":b"<?php"}
+        self.write(files)
+        mapping=json.loads(self.map.read_text())
+        digest=hashlib.sha256(self.source.read_bytes()).hexdigest()
+        mapping["public_source_additions"]={digest:{"Backup":["DB-01"]}}
+        self.map.write_text(json.dumps(mapping))
+        r=inspect(self.source,"public",self.map,self.register)
+        self.assertEqual(r["status"],"PASS_INVENTORY_ONLY",r)
+        self.assertFalse(r["production_authorized"])
+        files["src/Backup/Backup.php"] += b" changed"
+        self.write(files)
+        self.assertIn("src/Backup",inspect(self.source,"public",self.map,self.register)["unexpected"])
+        # Historical source stays accepted with the original 2-module map.
+        del files["src/Backup/Backup.php"]
+        self.write(files)
+        self.assertEqual(inspect(self.source,"public",self.map,self.register)["status"],"PASS_INVENTORY_ONLY")
+
+
+if __name__ == "__main__":
     unittest.main(verbosity=2)

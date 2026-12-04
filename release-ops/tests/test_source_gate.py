@@ -209,6 +209,67 @@ class SourceGate(unittest.TestCase):
         r = g.inspect(src, "T", "public", reg, final, "public-root-clean")
         self.assertIn("CANDIDATE_PUBLIC_OWNER_RELEASE_IDENTITY_STALE", r["errors"])
 
+    def test_registered_metadata_does_not_accept_unpinned_candidate_or_functional_drift(self):
+        data = dict(self.public)
+        metadata = {"resources/SHARED_STAFF_UI_MANIFEST.json", "resources/build-provenance.json",
+                    "resources/release-identity-v1.json"}
+        data.update({name: b"{}" for name in metadata})
+        data["setup/api.php"] = b"<?php"
+        src, reg = self.pin("public", data)
+        target = dict(data)
+        target["VERSION.txt"] = b"new-public-v2\n"
+        target["src/Update/emergency-owner-v1.json"] = canonical({
+            "release_version": "new-public-v2", "sha256": sha(target["src/Update/EmergencyOwnerCandidate.php"])})
+        target.update({name: b'{"new":true}' for name in metadata})
+        # Valid current generated Clean identity with protected Emergency file.
+        from audit import tree
+        protected = {k: v for k, v in target.items() if k.startswith("src/Emergency/")}
+        managed = {k: v for k, v in target.items() if k not in protected}
+        def manifest_rows(entries):
+            return [{"path": k, "sha256": sha(v), "size": len(v)} for k,v in sorted(entries.items())]
+        identity = "tools/clean-install-identity-v1.json"
+        target[identity] = canonical({"format":"sokna-public-clean-install-identity-v1", "component":"public-edge",
+            "version":"new-public-v2", "managed_tree_policy":"sokna-public-runtime-excluded-v1",
+            "managed_tree_sha256":tree({k:(sha(v),len(v)) for k,v in managed.items()}),
+            "files":manifest_rows(managed), "protected_files":manifest_rows(protected)})
+        final = self.base / "new.zip"
+        final.write_bytes(zip_bytes(target))
+        old = g.inspect(src, "T", "public", reg, final, "public-root-clean")
+        self.assertIn("SOURCE_TO_CANDIDATE_FUNCTIONAL_BYTE_DRIFT", old["errors"])
+        registry = json.loads(reg.read_text())
+        profile = {"package_sha256":sha(final.read_bytes()), "version":"new-public-v2",
+                   "restamped":{n:sha(target[n]) for n in metadata}, "generated":{identity:sha(target[identity])}}
+        registry["checkpoints"]["T"]["sources"]["public"]["qa_candidate_metadata"] = {"public-root-clean":profile}
+        reg.write_text(json.dumps(registry))
+        r = g.inspect(src, "T", "public", reg, final, "public-root-clean")
+        self.assertEqual(r["source_integrity"], "PASS", r)
+        self.assertFalse(r["release_authorized"])
+        final.write_bytes(final.read_bytes() + b"tamper")
+        r = g.inspect(src, "T", "public", reg, final, "public-root-clean")
+        self.assertIn("PUBLIC_QA_METADATA_CONTRACT_MISMATCH", r["errors"])
+        # Even if the outer digest is re-pinned, the named metadata pins must match.
+        profile["package_sha256"] = sha(final.read_bytes())
+        profile["restamped"][next(iter(metadata))] = "0" * 64
+        reg.write_text(json.dumps(registry))
+        r = g.inspect(src, "T", "public", reg, final, "public-root-clean")
+        self.assertIn("PUBLIC_QA_METADATA_FILE_PIN_MISMATCH", r["errors"])
+        # Exact metadata pins do not authorize any functional code drift, even
+        # if a new outer ZIP SHA and a consistent generated identity are pinned.
+        changed = dict(target)
+        changed["index.php"] = b"<?php echo 'unreviewed';"
+        managed["index.php"] = changed["index.php"]
+        changed[identity] = canonical({"format":"sokna-public-clean-install-identity-v1", "component":"public-edge",
+            "version":"new-public-v2", "managed_tree_policy":"sokna-public-runtime-excluded-v1",
+            "managed_tree_sha256":tree({k:(sha(v),len(v)) for k,v in managed.items()}),
+            "files":manifest_rows(managed), "protected_files":manifest_rows(protected)})
+        final.write_bytes(zip_bytes(changed))
+        profile["package_sha256"] = sha(final.read_bytes())
+        profile["restamped"] = {n:sha(changed[n]) for n in metadata}
+        profile["generated"] = {identity:sha(changed[identity])}
+        reg.write_text(json.dumps(registry))
+        r = g.inspect(src, "T", "public", reg, final, "public-root-clean")
+        self.assertIn("SOURCE_TO_CANDIDATE_FUNCTIONAL_BYTE_DRIFT", r["errors"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
