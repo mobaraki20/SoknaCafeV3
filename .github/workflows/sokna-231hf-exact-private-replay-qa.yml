@@ -1197,7 +1197,10 @@ jobs:
           path: scoped-fix
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
-        with: {dotnet-version: '8.0.x'}
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
       - uses: actions/download-artifact@v4
         with:
           name: SOKNA-MAINTENANCE-0329-FIXED-PAIR-PLAN-QA-NOT-INSTALL
@@ -1216,7 +1219,7 @@ jobs:
           & "scoped-fix/release-ops/qa-local-public-field-ux-20261202/maintenance-0329/prepare-clean-shell-0329.ps1" -PriorExe (Resolve-Path old-shell.exe).Path -PriorIndex (Resolve-Path old-index.json).Path -FixedPairDir (Resolve-Path fixed).Path -RepoRoot $PWD.Path -OutputRoot (Join-Path $PWD.Path 'clean-services-candidate')
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-WINDOWS-SERVICES-1129-CLEAN-SHELL-QA-NOT-INSTALL
+          name: SOKNA-WINDOWS-SERVICES-1129-IDENTITY-FIX-QA-NOT-INSTALL
           path: clean-services-candidate/*
           if-no-files-found: error
           retention-days: 30

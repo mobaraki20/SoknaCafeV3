@@ -86,6 +86,21 @@ foreach($f in $pair.files){
 }
 # Package version changes; the other component versions and bytes stay exact.
 $version='1.1.29'
+# The exact earlier candidate was blocked by the real Dashboard identity gate:
+# diagnostic 47313787283 verified UI and Host ProductVersion 1.1.28 vs manifest 1.1.29.
+# Keep the lifecycle guard; rebuild only the package-owned UI/Host with canonical builders.
+foreach($n in @('SoknaSetupUi.exe','SoknaSetupHost.exe')){
+  $p=Join-Path $shell $n
+  Need (([Diagnostics.FileVersionInfo]::GetVersionInfo($p).ProductVersion)-ceq'1.1.28') 'PRIOR_SHELL_PE_IDENTITY_DRIFT'
+}
+Set-Content (Join-Path $RepoRoot 'packaging/windows/WINDOWS_SERVICES_VERSION.txt') $version -Encoding UTF8
+& (Join-Path $RepoRoot 'packaging/windows/scripts/build-setup-ui.ps1') -RepoRoot $RepoRoot -OutputPath (Join-Path $shell 'SoknaSetupUi.exe')
+& (Join-Path $RepoRoot 'packaging/windows/scripts/build-setup-host.ps1') -RepoRoot $RepoRoot -OutputPath (Join-Path $shell 'SoknaSetupHost.exe')
+foreach($n in @('SoknaSetupUi.exe','SoknaSetupHost.exe')){
+  $p=Join-Path $shell $n
+  Need (([Diagnostics.FileVersionInfo]::GetVersionInfo($p).ProductVersion)-ceq$version) 'SHELL_PRODUCT_VERSION_MISMATCH'
+  Need (([Diagnostics.FileVersionInfo]::GetVersionInfo($p).FileVersion)-ceq($version+'.0')) 'SHELL_FILE_VERSION_MISMATCH'
+}
 $c.package_version=$version
 foreach($row in $c.components){
   if($row.component_id-in@('maintenance','maintenance-update-engine')){
@@ -110,8 +125,8 @@ foreach($row in $m.files){
   if($h-cne$before[$row.path]){$changed+=@($row.path)}
   $row.sha256=$h;$row.size=(Get-Item $p).Length
 }
-$expected=@('windows-services-component-manifest-v2.json','WINDOWS_SERVICES_VERSION.txt','_payload/maintenance/app/SoknaMaintenanceSupervisor.exe','_payload/maintenance/app/SoknaMaintenanceUpdateEngine.exe')
-Need ($changed.Count-eq4 -and @($changed|Where-Object{$_-notin$expected}).Count-eq0) 'UNRELATED_SHELL_PAYLOAD_CHANGED'
+$expected=@('windows-services-component-manifest-v2.json','WINDOWS_SERVICES_VERSION.txt','_payload/maintenance/app/SoknaMaintenanceSupervisor.exe','_payload/maintenance/app/SoknaMaintenanceUpdateEngine.exe','SoknaSetupUi.exe','SoknaSetupHost.exe')
+Need ($changed.Count-eq6 -and @($changed|Where-Object{$_-notin$expected}).Count-eq0) 'UNRELATED_SHELL_PAYLOAD_CHANGED'
 $m|ConvertTo-Json -Depth 20|Set-Content (Join-Path $shell 'payload-manifest.json') -Encoding UTF8
 # Call the existing full Windows Services builder, never republish a component.
 Set-Content (Join-Path $RepoRoot 'packaging/windows/WINDOWS_SERVICES_VERSION.txt') $version -Encoding UTF8
@@ -125,4 +140,4 @@ Copy-Item $exe $OutputRoot
 Copy-Item (Join-Path $out 'INSTALLER_BUILD.json') $OutputRoot
 Copy-Item (Join-Path $shell 'payload-manifest.json') $OutputRoot
 Copy-Item (Join-Path $shell 'windows-services-component-manifest-v2.json') $OutputRoot
-@{status='BUILT_QA_ONLY';source_prior_installer_sha256=(Get-ExactSha $PriorExe);source_prior_index_sha256=(Get-ExactSha $PriorIndex);output_installer_sha256=(Get-ExactSha $exe);changed_payload_files=$changed;unchanged_payload_files=$before.Count-$changed.Count;fixed_pair=$pair.files;component_activation_tested=$false;production_authorized=$false}|ConvertTo-Json -Depth 10|Set-Content (Join-Path $OutputRoot 'CLEAN-SHELL-BUILD-QA.json') -Encoding UTF8
+@{status='BUILT_QA_ONLY';source_prior_installer_sha256=(Get-ExactSha $PriorExe);source_prior_index_sha256=(Get-ExactSha $PriorIndex);output_installer_sha256=(Get-ExactSha $exe);changed_payload_files=$changed;unchanged_payload_files=$before.Count-$changed.Count;fixed_pair=$pair.files;shell_pe_identity_verified=$true;ui_product_version=$version;host_product_version=$version;prior_rejected_candidate_sha256='de95849c5fa672de0ddfd1568e5d2690f0a8c8ae1929c5fb1ed8dff7f0afccfe';component_activation_tested=$false;production_authorized=$false}|ConvertTo-Json -Depth 10|Set-Content (Join-Path $OutputRoot 'CLEAN-SHELL-BUILD-QA.json') -Encoding UTF8
