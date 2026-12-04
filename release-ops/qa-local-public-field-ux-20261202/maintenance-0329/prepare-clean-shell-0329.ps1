@@ -2,17 +2,17 @@ param([Parameter(Mandatory)][string]$PriorExe,[Parameter(Mandatory)][string]$Pri
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 if($env:GITHUB_ACTIONS-ne'true' -or $env:RUNNER_OS-ne'Windows'){throw 'DISPOSABLE_ONLY'}
-function H([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()}
+function Get-ExactSha([string]$p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()}
 function Need([bool]$b,[string]$why){if(!$b){throw $why}}
 function CheckServicesAbsent {
   Need (@(Get-Service -ErrorAction Stop|Where-Object{$_.Name-in@('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor','SoknaApache','SoknaMariaDB')}).Count-eq0) 'REFUSE_EXISTING_SERVICES'
 }
 CheckServicesAbsent
 Need (!(Test-Path (Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'SOKNA'))) 'REFUSE_EXISTING_DATA'
-Need ((H $PriorExe)-ceq'c044d95b8d248657ae18c72f939afb0f520e50ebc81987c401cbeb660089e0a9') 'PRIOR_SHELL_EXE_SHA'
-Need ((H $PriorIndex)-ceq'9fae9a7563eb9aa94826fe61b4e07a8c26f02b851fb9dabff673c2b90d05c29d') 'PRIOR_SHELL_INDEX_SHA'
+Need ((Get-ExactSha $PriorExe)-ceq'c044d95b8d248657ae18c72f939afb0f520e50ebc81987c401cbeb660089e0a9') 'PRIOR_SHELL_EXE_SHA'
+Need ((Get-ExactSha $PriorIndex)-ceq'9fae9a7563eb9aa94826fe61b4e07a8c26f02b851fb9dabff673c2b90d05c29d') 'PRIOR_SHELL_INDEX_SHA'
 $idx=Get-Content $PriorIndex -Raw|ConvertFrom-Json
-Need ($idx.package_version-eq'1.1.28' -and $idx.windows_services.sha256-ceq(H $PriorExe)) 'PRIOR_SHELL_INDEX'
+Need ($idx.package_version-eq'1.1.28' -and $idx.windows_services.sha256-ceq(Get-ExactSha $PriorExe)) 'PRIOR_SHELL_INDEX'
 $lab=Join-Path $env:RUNNER_TEMP ('sokna-clean-shell-'+[Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $lab|Out-Null
 $core=Join-Path $lab 'original-core.exe'
@@ -35,7 +35,7 @@ try{
             $path=Join-Path ([IO.Path]::GetTempPath()) ('SOKNA/Installer/'+$c.transaction_id+'/SOKNA-Windows-Services-Core.exe')
             if((Test-Path $path) -and (Get-Item $path).Length-gt100000000){
               Copy-Item $path $core
-              Need ((H $core)-ceq(H $path)) 'CORE_CAPTURE_CHANGED'
+              Need ((Get-ExactSha $core)-ceq(Get-ExactSha $path)) 'CORE_CAPTURE_CHANGED'
               $ready=$true;break
             }
           }
@@ -58,7 +58,7 @@ Need ($p.ExitCode-eq0) 'PRIOR_CORE_SHELL_COPY_FAILED'
 CheckServicesAbsent
 $mp=Join-Path $original 'payload-manifest.json'
 $cp=Join-Path $original 'windows-services-component-manifest-v2.json'
-Need ((H $mp)-ceq$idx.shell_manifest_sha256 -and (H $cp)-ceq$idx.component_manifest_sha256) 'PUBLISHED_SHELL_MANIFEST_DRIFT'
+Need ((Get-ExactSha $mp)-ceq$idx.shell_manifest_sha256 -and (Get-ExactSha $cp)-ceq$idx.component_manifest_sha256) 'PUBLISHED_SHELL_MANIFEST_DRIFT'
 $m=Get-Content $mp -Raw|ConvertFrom-Json
 $c=Get-Content $cp -Raw|ConvertFrom-Json
 Need ($m.format-eq'sokna-windows-services-shell-v3' -and $m.package_version-eq'1.1.28' -and $c.package_version-eq'1.1.28') 'PUBLISHED_SHELL_CONTRACT'
@@ -68,7 +68,7 @@ foreach($row in $m.files){
   $rel=[string]$row.path
   Need ($rel-notmatch '(^/|\\|(^|/)\.\.(/|$)|:)' -and !$before.ContainsKey($rel)) 'SHELL_MANIFEST_PATH_UNSAFE'
   $src=Join-Path $original $rel
-  Need ((Test-Path $src -PathType Leaf) -and (Get-Item $src).Length-eq[long]$row.size -and (H $src)-ceq$row.sha256) 'PUBLISHED_SHELL_FILE_DRIFT'
+  Need ((Test-Path $src -PathType Leaf) -and (Get-Item $src).Length-eq[long]$row.size -and (Get-ExactSha $src)-ceq$row.sha256) 'PUBLISHED_SHELL_FILE_DRIFT'
   Need (((Get-Item $src -Force).Attributes-band[IO.FileAttributes]::ReparsePoint)-eq0) 'SHELL_REPARSE_FILE'
   $dst=Join-Path $shell $rel;New-Item -ItemType Directory -Force (Split-Path $dst -Parent)|Out-Null
   Copy-Item $src $dst
@@ -79,7 +79,7 @@ $pins=@{'SoknaMaintenanceSupervisor.exe'='5d19ef53ff8d75cb1af66f75b496ba40dd83da
 Need ($pair.version-eq'0.3.29' -and @($pair.files).Count-eq2 -and !$pair.production_authorized) 'FIXED_PAIR_RECEIPT'
 foreach($f in $pair.files){
   $src=Join-Path $FixedPairDir $f.file
-  Need ($pins[$f.file]-ceq$f.sha256 -and (H $src)-ceq$f.sha256) 'FIXED_PAIR_DRIFT'
+  Need ($pins[$f.file]-ceq$f.sha256 -and (Get-ExactSha $src)-ceq$f.sha256) 'FIXED_PAIR_DRIFT'
   $dst=Join-Path $shell ('_payload/maintenance/app/'+$f.file)
   Need (Test-Path $dst -PathType Leaf) 'EXISTING_COMPONENT_PATH_MISSING'
   Copy-Item $src $dst -Force
@@ -98,15 +98,15 @@ Set-Content (Join-Path $shell 'WINDOWS_SERVICES_VERSION.txt') $version -Encoding
 $m.package_version=$version;$m.source_git_sha=$env:GITHUB_SHA
 foreach($row in $m.components){
   if($row.component_id-in@('maintenance','maintenance-update-engine')){
-    $row.version='0.3.29';$row.primary_sha256=H (Join-Path $shell $row.primary_path)
+    $row.version='0.3.29';$row.primary_sha256=Get-ExactSha (Join-Path $shell $row.primary_path)
   }else{
-    Need ((H (Join-Path $shell $row.primary_path))-ceq$row.primary_sha256) 'UNCHANGED_COMPONENT_DRIFT'
+    Need ((Get-ExactSha (Join-Path $shell $row.primary_path))-ceq$row.primary_sha256) 'UNCHANGED_COMPONENT_DRIFT'
   }
 }
 $changed=@()
 foreach($row in $m.files){
   $p=Join-Path $shell $row.path
-  $h=H $p
+  $h=Get-ExactSha $p
   if($h-cne$before[$row.path]){$changed+=@($row.path)}
   $row.sha256=$h;$row.size=(Get-Item $p).Length
 }
@@ -125,4 +125,4 @@ Copy-Item $exe $OutputRoot
 Copy-Item (Join-Path $out 'INSTALLER_BUILD.json') $OutputRoot
 Copy-Item (Join-Path $shell 'payload-manifest.json') $OutputRoot
 Copy-Item (Join-Path $shell 'windows-services-component-manifest-v2.json') $OutputRoot
-@{status='BUILT_QA_ONLY';source_prior_installer_sha256=(H $PriorExe);source_prior_index_sha256=(H $PriorIndex);output_installer_sha256=(H $exe);changed_payload_files=$changed;unchanged_payload_files=$before.Count-$changed.Count;fixed_pair=$pair.files;component_activation_tested=$false;production_authorized=$false}|ConvertTo-Json -Depth 10|Set-Content (Join-Path $OutputRoot 'CLEAN-SHELL-BUILD-QA.json') -Encoding UTF8
+@{status='BUILT_QA_ONLY';source_prior_installer_sha256=(Get-ExactSha $PriorExe);source_prior_index_sha256=(Get-ExactSha $PriorIndex);output_installer_sha256=(Get-ExactSha $exe);changed_payload_files=$changed;unchanged_payload_files=$before.Count-$changed.Count;fixed_pair=$pair.files;component_activation_tested=$false;production_authorized=$false}|ConvertTo-Json -Depth 10|Set-Content (Join-Path $OutputRoot 'CLEAN-SHELL-BUILD-QA.json') -Encoding UTF8
