@@ -1,4 +1,4 @@
-name: Public exact Clean native QA - registered inputs, receipt only
+name: Public exact Clean QA and approved software artifact intake
 on:
   push:
     branches: [qa/local-public-field-ux-20261202]
@@ -11,6 +11,7 @@ permissions:
   actions: read
 jobs:
   native-clean:
+    if: ${{ !contains(github.event.head_commit.message, '[public-exact-intake]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -167,3 +168,78 @@ jobs:
           name: SOKNA-PUBLIC-EXACT-CLEAN-NATIVE-RECEIPT-ONLY
           path: ${{ runner.temp }}/clean-acceptance.json
           if-no-files-found: error
+
+  exact-producer:
+    if: ${{ contains(github.event.head_commit.message, '[public-exact-intake]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Validate registered Public input
+        id: params
+        shell: bash
+        run: python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/replay_public_pair.py --github-output "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.params.outputs.parent_artifact }}
+          run-id: ${{ steps.params.outputs.parent_run_id }}
+          github-token: ${{ github.token }}
+          path: parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.params.outputs.bridge_artifact }}
+          run-id: ${{ steps.params.outputs.bridge_run_id }}
+          github-token: ${{ github.token }}
+          path: bridge
+      - name: Replay exact Public-only bytes in disposable runner
+        env:
+          PARENT_FILE: ${{ steps.params.outputs.parent_file }}
+          BRIDGE_FILE: ${{ steps.params.outputs.bridge_file }}
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/replay_public_pair.py "parent/$PARENT_FILE" "bridge/$BRIDGE_FILE" "$RUNNER_TEMP/exact-public"
+      - name: Register only reviewed exact Public software pair for shared factory
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib,json,os,pathlib,shutil
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])/'exact-public'
+          o=pathlib.Path('candidate');o.mkdir()
+          version='3.0.0-g3.6-workspace.35jv-cumulative-qa-20261204'
+          rows=[]
+          for kind,name,digest in [
+              ('public-clean','PUBLIC-35JV-CLEAN-QA-NOT-INSTALL.zip','8c924c9a05126068c695cfff9dd4ea33e999cefc998a8b263b204073f8a4b4d9'),
+              ('public-update','PUBLIC-35JV-UPDATE-QA-NOT-INSTALL.zip','ec09f988aedf44de03b190d539e7d7322ffda7c7fbcd2c1da654f4442d5597ab')]:
+              f=p/name
+              assert hashlib.sha256(f.read_bytes()).hexdigest()==digest
+              shutil.copyfile(f,o/name)
+              rows.append(dict(file=name,sha256=digest,component='public',kind=kind,version=version))
+          contract=dict(schema='sokna-candidate-contract-v1',component='public',
+              producer=dict(run_id='same_run',artifact='SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL'),
+              source_authority=dict(approved_checkpoint='35jv-exact-cumulative-QA-only',source_sha256='d42161d0e2267c95680720e94aa5d0bfc349d000ab479b1668fcef254b81cc98'),
+              packages=rows,production_authorized=False)
+          (o/'candidate-contract.json').write_text(json.dumps(contract,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 30
+  existing-factory:
+    needs: exact-producer
+    uses: ./.github/workflows/sokna-release-factory.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL
