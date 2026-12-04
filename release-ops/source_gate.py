@@ -13,7 +13,8 @@ import pathlib
 import sys
 import zipfile
 
-from audit import hashes, issue, sha, check_public_root_clean, check_public_update
+from audit import hashes, issue, sha, check_public_root_clean, check_public_update, check_local_release
+from local_web_tree import check_local_web_tree
 
 HEX = set("0123456789abcdef")
 
@@ -161,6 +162,62 @@ def pinned_public_metadata(candidate, outer, actual, source_files, path, version
     return allowed, generated
 
 
+def pinned_local_metadata(candidate, outer, actual, actual_data, source_files, path, version, route, pin, result):
+    """Only a registered, quarantined Local candidate may supply generated Web metadata.
+
+    This is exact source-to-QA byte comparison, not release or install qualification.
+    The recovered source is already QA-stamped; final release stamping stays required.
+    """
+    contracts = (pin or {}).get("qa_candidate_metadata")
+    if contracts is None:
+        return set()
+    generated = {"resources/build-provenance.json", "resources/release-identity-v1.json"}
+    if not isinstance(contracts, dict) or set(contracts) != {"local-maintenance-update"} or route not in contracts:
+        issue(result, "LOCAL_QA_METADATA_CONTRACT_MISSING")
+        return set()
+    c = contracts[route]
+    if (not isinstance(c, dict) or set(c) != {"package_sha256", "web_sha256", "version", "source_pins_sha256", "generated"}
+        or c["package_sha256"] != sha(path.read_bytes()) or c["version"] != version
+        or c["web_sha256"] != outer.get("artifacts/local/web.zip", (None, 0))[0]
+        or not isinstance(c["source_pins_sha256"], str) or len(c["source_pins_sha256"]) != 64
+        or any(ch not in HEX for ch in c["source_pins_sha256"])
+        or not isinstance(c["generated"], dict) or set(c["generated"]) != generated
+        or generated.intersection(source_files) or set(actual) != set(source_files) | generated):
+        issue(result, "LOCAL_QA_METADATA_CONTRACT_MISMATCH")
+        return set()
+    for name, digest in c["generated"].items():
+        if (not isinstance(digest, str) or len(digest) != 64 or any(ch not in HEX for ch in digest)
+            or actual.get(name, (None, 0))[0] != digest):
+            issue(result, "LOCAL_QA_METADATA_FILE_PIN_MISMATCH")
+            return set()
+    # No functional, VERSION or inventory differences are allowed for this
+    # already-stamped QA checkpoint, even if a candidate digest is re-pinned.
+    if any(actual[n] != source_files[n] for n in source_files):
+        issue(result, "LOCAL_QA_CANONICAL_SOURCE_BYTE_DRIFT")
+        return set()
+    m = json.loads(candidate.read("release-set.json"))
+    provenance = json.loads(actual_data["resources/build-provenance.json"])
+    if (m.get("status") != "QA_ONLY_NOT_INSTALL" or m.get("for_install") is not False
+        or m.get("production_pass") is not False or m.get("signature", "missing") is not None
+        or provenance.get("consolidated_source_sha256") != c["source_pins_sha256"]):
+        issue(result, "LOCAL_QA_METADATA_QUARANTINE_OR_SOURCE_PIN_MISMATCH")
+        return set()
+    # Reuse both official archive and Web identity checks without changing them.
+    check = {"errors": [], "not_proven": []}
+    check_local_release(candidate, outer, check)
+    with zipfile.ZipFile(io.BytesIO(candidate.read("artifacts/local/web.zip"))) as inner:
+        check_local_web_tree(inner, actual, check)
+    if check["errors"]:
+        for error in check["errors"]:
+            issue(result, error)
+        return set()
+    result["exact_qa_candidate_metadata_verified"] = True
+    result["qa_candidate_package_sha256"] = c["package_sha256"]
+    result["qa_candidate_web_sha256"] = c["web_sha256"]
+    result["qa_generated_metadata_paths"] = sorted(generated)
+    return generated
+
+
 def compare_candidate(z, source_files: dict, path: pathlib.Path, component: str,
                       route: str, result: dict, pin: dict | None = None) -> dict:
     valid = {
@@ -214,6 +271,11 @@ def compare_candidate(z, source_files: dict, path: pathlib.Path, component: str,
             exact_metadata, exact_generated = pinned_public_metadata(
                 candidate, outer, actual, source_files, path, version, route, pin, result)
             expected.update(exact_generated)
+        local_contract = component == "local" and (pin or {}).get("qa_candidate_metadata") is not None
+        if local_contract:
+            exact_generated = pinned_local_metadata(
+                candidate, outer, actual, actual_data, source_files, path, version, route, pin, result)
+            expected.update(exact_generated)
         if route == "local-maintenance-update":
             # Different managed-file owners are possible. An explicit inventory
             # is authoritative; never expect all source-only tools in a slot.
@@ -226,7 +288,7 @@ def compare_candidate(z, source_files: dict, path: pathlib.Path, component: str,
                     issue(result, "MAINTENANCE_CANDIDATE_INVENTORY_MISMATCH")
             if not set(actual).issubset(expected):
                 issue(result, "MAINTENANCE_CANDIDATE_UNKNOWN_FILES")
-            if not any(k in result["errors"] for k in (
+            if (not local_contract or exact_generated) and not any(k in result["errors"] for k in (
                 "MAINTENANCE_CANDIDATE_INVENTORY_MISSING",
                 "MAINTENANCE_CANDIDATE_INVENTORY_MISMATCH",
                 "MAINTENANCE_CANDIDATE_UNKNOWN_FILES")):

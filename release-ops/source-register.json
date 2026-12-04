@@ -80,7 +80,19 @@
           "source_tree_sha256": "a06c01a942f66bc5b4b1a098e45ef20b56c37523102fffd7c1f016d3408d25f9",
           "file_count": 627,
           "original_version": "3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204",
-          "migration_count": 94
+          "migration_count": 94,
+          "qa_candidate_metadata": {
+            "local-maintenance-update": {
+              "package_sha256": "a310b2f8dfec073ef82b80af8b0133d9d8e96aaf35ace2600fc1498fe7d89f22",
+              "web_sha256": "246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59",
+              "version": "3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204",
+              "source_pins_sha256": "21d3648a3e4d350642426161e296db07b81f6ba748bbe98635bc5becc9231e9b",
+              "generated": {
+                "resources/build-provenance.json": "05f3a840453c75e292257fc6f2a79ae396a9025a8ca5dbd9aacea15c02310e6c",
+                "resources/release-identity-v1.json": "7d2d5a0ade97907802e4550c29922509602b456b6808bae8a4d73bbf18ed6221"
+              }
+            }
+          }
         }
       }
     }
