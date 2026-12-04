@@ -1376,6 +1376,7 @@ jobs:
     if: ${{ contains(github.event.head_commit.message, '[local-clean-integration-retry]') }}
     env:
       SOKNA_CLEAN_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[local-clean-shell-diagnostic]') && 'YES' || 'NO' }}
+      SOKNA_FIRST_PROVISION_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[local-clean-first-provision-diagnostic]') && 'YES' || 'NO' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -1484,6 +1485,25 @@ jobs:
            proceed=plan.child_window(title='اجرای برنامه')
            result['plan_visible']=True
            result['plan_proceed_enabled']=proceed.exists(timeout=2) and proceed.wrapper_object().is_enabled()
+          if os.environ.get('SOKNA_FIRST_PROVISION_DIAGNOSTIC')=='YES':
+           assert ready and not blocked and not modal and result.get('plan_proceed_enabled'),'DIAG_PLAN_NOT_READY'
+           data=Path(os.environ['ProgramData'])/'SOKNA'
+           logs=data/'Installer'/'logs'
+           before=set(logs.glob('*/install-result.json'))
+           proceed.wrapper_object().post_message(0x00F5)
+           deadline=time.monotonic()+180
+           rows=set()
+           while time.monotonic()<deadline:
+            rows=set(logs.glob('*/install-result.json'))-before
+            if rows:break
+            time.sleep(1)
+           assert rows,'DIAG_RESULT_MISSING'
+           receipt_path=max(rows,key=lambda x:x.stat().st_mtime)
+           receipt=read(receipt_path)
+           # The lifecycle itself writes the redacted summary on this disposable runner.
+           # Only the component diagnostic and safe failure message are retained, never plan or environment contents.
+           result.update(component_lifecycle_invoked=True,lifecycle_status=receipt.get('status'),lifecycle_exit_code=receipt.get('exit_code'),failed_component=receipt.get('failed_component'),failed_phase=receipt.get('failed_phase'),rollback_complete=receipt.get('rollback_complete'),failure_summary=receipt.get('summary','')[:500])
+           print('DIAG_LIFECYCLE_STATUS',json.dumps({k:result[k] for k in ('lifecycle_status','lifecycle_exit_code','failed_component','failed_phase','rollback_complete','failure_summary')},ensure_ascii=True),flush=True)
           assert blocked or ready or modal,'DASHBOARD_CLASSIFICATION_UNKNOWN'
           out=t/'shell-diagnostic';out.mkdir(exist_ok=True)
           (out/'shell-diagnostic.json').write_text(json.dumps(result,indent=2))
@@ -1495,11 +1515,11 @@ jobs:
           if($LASTEXITCODE-ne0){throw 'UI_AUTOMATION_UNAVAILABLE'}
           python $p
           if($LASTEXITCODE-ne0){throw 'DIAGNOSTIC_FAILED'}
-          if(@(Get-Service -ErrorAction Stop|Where-Object Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor','SoknaApache','SoknaMariaDB')).Count-ne0){throw 'UNEXPECTED_SERVICE_MUTATION'}
+          if($env:SOKNA_FIRST_PROVISION_DIAGNOSTIC-ne'YES' -and @(Get-Service -ErrorAction Stop|Where-Object Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor','SoknaApache','SoknaMariaDB')).Count-ne0){throw 'UNEXPECTED_SERVICE_MUTATION'}
       - uses: actions/upload-artifact@v4
         if: success() && env.SOKNA_CLEAN_DIAGNOSTIC == 'YES'
         with:
-          name: SOKNA-1129-FIXED-CLEAN-PLAN-DIAGNOSTIC-ONLY
+          name: SOKNA-1129-FIRST-PROVISION-FAILURE-DIAGNOSTIC-ONLY
           path: ${{ runner.temp }}/shell-diagnostic/shell-diagnostic.json
           if-no-files-found: error
           retention-days: 30
