@@ -150,6 +150,7 @@ internal static class PrerequisiteInspection
             var info=new DirectoryInfo(p);
             if((info.Attributes&FileAttributes.ReparsePoint)==0||string.IsNullOrWhiteSpace(info.LinkTarget))return null;
             string raw=info.LinkTarget!;
+            if(raw.StartsWith(@"\\?\",StringComparison.Ordinal)||raw.StartsWith(@"\??\",StringComparison.Ordinal))raw=raw[4..];
             var target=LocalFixedPath(Path.IsPathFullyQualified(raw)?raw:Path.Combine(root,raw));
             if(target==null||Same(target,p)||Reparse(target)||!Directory.Exists(target))return null;
             // Do not accept a directory that can replace the selected root,
@@ -175,7 +176,7 @@ internal static class PrerequisiteInspection
            !Same(a.Config,Path.Combine(root,"Infrastructure","Apache","conf","httpd.conf")))return "apache_owner";
         if(doc==null||port==null||policy==null)return "apache_state";
         try{
-            if(a.Config==null||a.Executable==null||Reparse(a.Config)||Reparse(a.Executable)||
+            if(a.Config==null||a.Executable==null||!File.Exists(a.Executable)||Reparse(a.Config)||Reparse(a.Executable)||
                Reparse(Path.Combine(root,"Infrastructure"))||Reparse(LanAccess.StatePath(Path.Combine(root,"Infrastructure")))||
                Reparse(Path.Combine(root,"Infrastructure","lan-access.lock")))return "apache_mutable_path";
             // Exact managed topology is validated again before mutation;
@@ -563,6 +564,7 @@ internal static class PrerequisiteInspection
             File.WriteAllText(ini,"[mysqld]\ndatadir="+db.Replace('\\','/')+"\nbind-address=127.0.0.1\n");
             var a=new RegisteredService("SoknaApache","registered",Path.Combine(ap,"bin","httpd.exe"),conf,root,null);
             var m=new RegisteredService("SoknaMariaDB","registered",Path.Combine(infra,"MariaDB","bin","mysqld.exe"),ini,root,null);
+            Directory.CreateDirectory(Path.GetDirectoryName(a.Executable!)!);File.WriteAllText(a.Executable!,"synthetic");
             var existing=Inspect(root,a,m);if(existing.State!="existing"||existing.ActualPort!=18081||!existing.CanEnableLan||existing.CanInstall||!existing.CanRepair)return 50;
             var wrong=Inspect(Path.Combine(tmp,"Other"),a,m);if(wrong.State!="path_conflict"||wrong.CanInstall||wrong.CanRepair||wrong.CanEnableLan)return 51;
             var absentA=new RegisteredService("SoknaApache","not_registered",null,null,null,null);
@@ -613,6 +615,43 @@ internal static class PrerequisiteInspection
             if(Inspect(root,a with{Config=Path.Combine(tmp,"other-httpd.conf")},m).CanEnableLan)return 64;
             File.WriteAllText(b,"{\"format\":\"sokna-local-installation-binding-v1\",\"installation_id\":\"wrong\",\"web_version\":\"old\"}");
             if(Inspect(root,a,m).CanEnableLan)return 65;
+            File.WriteAllText(b,"{\"format\":\"sokna-local-installation-binding-v1\",\"installation_id\":\"local-fixture\",\"web_version\":\"test-version\"}");
+            File.WriteAllText(Path.Combine(web,"VERSION.txt"),"test-version");
+            var target=Path.Combine(tmp,"LinkedWeb");
+            Directory.Move(web,target);
+            var identity=WindowsIdentity.GetCurrent();
+            using(identity)
+            {
+                var sid=identity.User??throw new InvalidOperationException("fixture owner missing");
+                var security=new DirectorySecurity();
+                security.SetOwner(sid);security.SetAccessRuleProtection(true,false);
+                foreach(var principal in new[]{sid,new SecurityIdentifier("S-1-5-18"),new SecurityIdentifier("S-1-5-32-544")}.Distinct())
+                    security.AddAccessRule(new FileSystemAccessRule(principal,FileSystemRights.FullControl,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
+                new DirectoryInfo(target).SetAccessControl(security);
+            }
+            // Native directory link, no actual service, listener or firewall.
+            var start=new ProcessStartInfo{FileName=Path.Combine(Environment.SystemDirectory,"cmd.exe"),UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true};
+            foreach(var arg in new[]{"/d","/c","mklink","/J",web,target})start.ArgumentList.Add(arg);
+            using(var proc=Process.Start(start)??throw new InvalidOperationException("junction fixture start failed"))
+            {
+                var so=proc.StandardOutput.ReadToEndAsync();var se=proc.StandardError.ReadToEndAsync();
+                if(!proc.WaitForExit(15000)){proc.Kill(true);return 66;}Task.WaitAll(so,se);if(proc.ExitCode!=0)return 66;
+            }
+            try{
+                // Junction ACL and target ACL must both be trusted. The
+                // temporary junction's inherited ACL is made explicit only
+                // in the fixture, never in the product.
+                new DirectoryInfo(web).SetAccessControl(new DirectoryInfo(target).GetAccessControl(AccessControlSections.Access|AccessControlSections.Owner));
+                var linked=Inspect(root,a,m);
+                if(!Same(linked.ResolvedWebRoot,target)||!linked.CanEnableLan||linked.StandardLayout||linked.CanRepair)return 67;
+                var foreignDoc=Path.Combine(tmp,"OtherWeb","public");Directory.CreateDirectory(foreignDoc);
+                var oldConf=File.ReadAllText(conf);
+                File.WriteAllText(conf,oldConf.Replace(doc.Replace('\\','/'),foreignDoc.Replace('\\','/')));
+                if(Inspect(root,a,m).CanEnableLan)return 68;
+                File.WriteAllText(conf,oldConf);
+                File.WriteAllText(Path.Combine(target,".sokna-installation.json"),"{\"format\":\"sokna-local-installation-binding-v1\",\"installation_id\":\"wrong\",\"web_version\":\"test-version\"}");
+                if(Inspect(root,a,m).CanEnableLan)return 69;
+            }finally{Directory.Delete(web);}
             return 0;
         }finally{Directory.Delete(tmp,true);}
     }
