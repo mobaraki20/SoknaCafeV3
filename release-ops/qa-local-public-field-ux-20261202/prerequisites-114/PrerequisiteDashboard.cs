@@ -1,3 +1,4 @@
+using System.Diagnostics;
 namespace Sokna.Prerequisites.Setup;
 
 internal static class SetupPalette
