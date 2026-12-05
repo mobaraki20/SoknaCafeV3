@@ -2449,8 +2449,16 @@ jobs:
             proceed=confirm.child_window(title='اصلاح MariaDB').wrapper_object()
             check=confirm.child_window(title='از داده‌های سامانه نسخه پشتیبان معتبر دارم.').wrapper_object()
             assert not proceed.is_enabled() and check.get_check_state()==0
-            check.post_message(0x00F5)
+            receipt['checks']['native_component_dialog_and_default_backup_guard']=True
+            flush()
+            # BM_CLICK posted to an inactive modal checkbox can be ignored.
+            # Activate the real dialog and perform the normal visible click;
+            # never set the check state programmatically or skip confirmation.
+            confirm.set_focus()
+            check.click_input()
             ready(lambda:proceed.is_enabled() and check.get_check_state()==1,'BACKUP_CONFIRMATION_NOT_EFFECTIVE',20)
+            receipt['checks']['native_backup_confirmed_by_real_click']=True
+            flush()
             proceed.post_message(0x00F5)
             notice=app.window(title='نتیجه عملیات')
             notice.wait('exists ready',timeout=180)
