@@ -91,9 +91,9 @@ internal sealed partial class MainForm
         // mutation endpoint, external redirect, Setup or internal API request.
         try
         {
-            using var client=new HttpClient(new SocketsHttpHandler{UseProxy=false,AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(8)};
+            using var client=new HttpClient(new SocketsHttpHandler{UseProxy=false,AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(8),MaxResponseContentBufferSize=1024*1024};
             var baseUri=new Uri(origin,UriKind.Absolute);
-            using var response=client.GetAsync(new Uri(baseUri,"login.php"),HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
+            using var response=client.GetAsync(new Uri(baseUri,"login.php")).GetAwaiter().GetResult();
             if(response.StatusCode!=HttpStatusCode.OK||!response.Headers.TryGetValues("X-Sokna-Build",out var versions)||!versions.Contains(expectedVersion,StringComparer.Ordinal))return false;
             using var stream=response.Content.ReadAsStream();
             using var reader=new StreamReader(stream,Encoding.UTF8);
@@ -113,7 +113,7 @@ internal sealed partial class MainForm
             if(js==null||css==null)return false;
             foreach(var u in new[]{js,css})
             {
-                using var asset=client.GetAsync(u,HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
+                using var asset=client.GetAsync(u).GetAwaiter().GetResult();
                 if(asset.StatusCode!=HttpStatusCode.OK)return false;
                 string type=asset.Content.Headers.ContentType?.MediaType??"";
                 if(u==js?!type.Contains("javascript",StringComparison.OrdinalIgnoreCase):!type.Contains("css",StringComparison.OrdinalIgnoreCase))return false;
