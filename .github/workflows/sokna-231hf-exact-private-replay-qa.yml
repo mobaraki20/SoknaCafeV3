@@ -2448,7 +2448,12 @@ jobs:
             confirm=app.window(title='اصلاح محدود MariaDB');confirm.wait('exists ready',timeout=90)
             proceed=confirm.child_window(title='اصلاح MariaDB').wrapper_object()
             check=confirm.child_window(title='از داده‌های سامانه نسخه پشتیبان معتبر دارم.').wrapper_object()
-            assert not proceed.is_enabled() and check.get_check_state()==0
+            from pywinauto import Desktop
+            # WinForms managed checkbox state may not be reflected by BM_GETCHECK.
+            # Read the real accessibility TogglePattern for the same HWND.
+            accessible_check=Desktop(backend='uia').window(handle=check.handle).wrapper_object()
+            def toggle_state():return int(accessible_check.iface_toggle.CurrentToggleState)
+            assert not proceed.is_enabled() and toggle_state()==0
             receipt['checks']['native_component_dialog_and_default_backup_guard']=True
             flush()
             # A full-width RTL checkbox is not reliably activated by a center
@@ -2458,13 +2463,14 @@ jobs:
             check.set_focus()
             check.type_keys("{SPACE}",set_foreground=False)
             try:
-             ready(lambda:proceed.is_enabled() and check.get_check_state()==1,'BACKUP_CONFIRMATION_NOT_EFFECTIVE',20)
+             ready(lambda:proceed.is_enabled() and toggle_state()==1,'BACKUP_CONFIRMATION_NOT_EFFECTIVE',20)
             except AssertionError:
-             receipt['backup_interaction_observed']={'method':'focused_space','checkbox_state':check.get_check_state(),'proceed_enabled':proceed.is_enabled(),'checkbox_visible':check.is_visible(),'checkbox_enabled':check.is_enabled()}
+             receipt['backup_interaction_observed']={'method':'focused_space','checkbox_state_win32':check.get_check_state(),'checkbox_state_uia':toggle_state(),'proceed_enabled':proceed.is_enabled(),'checkbox_visible':check.is_visible(),'checkbox_enabled':check.is_enabled()}
              flush()
              try:confirm.capture_as_image().save(str(evidence/'backup-confirmation-failure.png'))
              except Exception:pass
              raise
+            receipt['backup_interaction_observed']={'method':'focused_space','checkbox_state_win32':check.get_check_state(),'checkbox_state_uia':toggle_state(),'proceed_enabled':proceed.is_enabled()}
             receipt['checks']['native_backup_confirmed_by_keyboard']=True
             flush()
             proceed.post_message(0x00F5)
