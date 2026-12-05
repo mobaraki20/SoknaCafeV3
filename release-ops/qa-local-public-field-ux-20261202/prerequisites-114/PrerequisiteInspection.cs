@@ -9,8 +9,17 @@ namespace Sokna.Prerequisites.Setup;
 // Read-only detection. No PHP execution, setup requests, credentials in receipts,
 // automatic adoption, migrations, directory creation, or service modification.
 internal sealed record RegisteredService(string Name,string Status,string? Executable,string? Config,string? Root,string? Error);
-internal sealed record InstallMarkers(string State,bool ConfigPresent,bool LockPresent,bool BindingPresent,bool LockValid,bool BindingValid,bool BindingCurrent,bool Legacy,string? AppData,string? WebVersion,string? Error);
-internal sealed record InstallObservation(string SelectedRoot,string? DetectedRoot,RegisteredService Apache,RegisteredService Maria,string? DocumentRoot,int? ActualPort,bool? Wildcard,string? ActualData,string DataStatus,InstallMarkers Web,string State,string Reason,bool StandardLayout,bool CanInstall,bool CanRepair,bool CanRecover,bool CanEnableLan,string? LanNetwork,bool? LanEnabled,string StateStatus);
+internal sealed record InstallMarkers(string State,bool ConfigPresent,bool LockPresent,bool BindingPresent,bool LockValid,bool BindingValid,bool BindingCurrent,bool Legacy,string? AppData,string? WebVersion,string? Error)
+{
+    public string? LocalOrigin { get; init; }
+    public string DbEndpointStatus { get; init; }="unknown";
+}
+internal sealed record InstallObservation(string SelectedRoot,string? DetectedRoot,RegisteredService Apache,RegisteredService Maria,string? DocumentRoot,int? ActualPort,bool? Wildcard,string? ActualData,string DataStatus,InstallMarkers Web,string State,string Reason,bool StandardLayout,bool CanInstall,bool CanRepair,bool CanRecover,bool CanEnableLan,string? LanNetwork,bool? LanEnabled,string StateStatus)
+{
+    public int? SavedPort { get; init; }
+    public bool OriginMatches { get; init; }
+    public string? LastOperation { get; init; }
+}
 
 internal static class PrerequisiteInspection
 {
@@ -162,6 +171,9 @@ internal static class PrerequisiteInspection
             var cfg=new PhpLiteral(Small(config)).Parse();
             var id=Get(cfg,"installation","id");
             data=Full(Get(cfg,"app","data_dir"));
+            var origin=Get(cfg,"runtime","local_base_url");
+            var host=Get(cfg,"db","host");
+            var dbEndpoint=cfg.TryGetValue("db",out var dbo)&&dbo is Dictionary<string,object?> db&&db.TryGetValue("port",out var dbp)&&Convert.ToString(dbp,System.Globalization.CultureInfo.InvariantCulture)=="3306"&&host is "127.0.0.1" or "localhost"?"loopback":"unknown";
             if(string.IsNullOrWhiteSpace(id)||!cfg.ContainsKey("db")||!cfg.ContainsKey("app"))
                 return new("partial",c,l,b,false,false,false,legacy,data,version,"config_identity_missing");
             if(l){using var j=ReadJson(marker);lv=J(j.RootElement,"format")=="sokna-install-lock-v3"&&J(j.RootElement,"installation_id")==id;}
@@ -170,20 +182,30 @@ internal static class PrerequisiteInspection
             if(legacy&&state=="installed")state="legacy";
             if(state=="installed"&&(!Present(Path.Combine(web,"public","index.php"))||!Present(Path.Combine(web,"public","login.php"))||!Present(Path.Combine(web,"bootstrap.php"))))
                 return new("partial",c,l,b,lv,bv,current,legacy,data,version,"web_payload_incomplete");
-            return new(state,c,l,b,lv,bv,current,legacy,data,version,state=="installed"?null:state=="legacy"?"legacy_parent_markers":state=="existing"?"binding_not_current":"identity_not_verified");
+            return new InstallMarkers(state,c,l,b,lv,bv,current,legacy,data,version,state=="installed"?null:state=="legacy"?"legacy_parent_markers":state=="existing"?"binding_not_current":"identity_not_verified"){LocalOrigin=CanonicalOrigin(origin),DbEndpointStatus=dbEndpoint};
         }
         catch{return new("inconsistent",c,l,b,lv,bv,current,legacy,data,version,"identity_unreadable_or_unsupported");}
     }
 
+    internal static string? CanonicalOrigin(string? input)
+    {
+        if(!Uri.TryCreate(input,UriKind.Absolute,out var uri)||uri.Scheme!="http"||uri.Host is not ("127.0.0.1" or "localhost" or "[::1]" or "::1")||uri.Port<1024||uri.Port>65535||uri.AbsolutePath!="/"||uri.Query!=""||uri.Fragment!=""||uri.UserInfo!="")return null;
+        return $"http://127.0.0.1:{uri.Port}/";
+    }
     internal static InstallObservation Inspect(string selected)
     {
+        var a=Service("SoknaApache");var m=Service("SoknaMariaDB");
+        return Inspect(selected,a,m);
+    }
+    private static InstallObservation Inspect(string selected,RegisteredService a,RegisteredService m)
+    {
         var root=Full(selected)??throw new InvalidOperationException("مسیر ریشه معتبر نیست.");
-        var a=Service("SoknaApache");var m=Service("SoknaMariaDB");var detected=SuggestedRoot();
+        var detected=a.Status=="registered"&&m.Status=="registered"?(Same(a.Root,m.Root)?a.Root:null):a.Status=="registered"?a.Root:m.Status=="registered"?m.Root:null;
         string? conf= a.Status=="registered"?a.Config:Path.Combine(root,"Infrastructure","Apache","conf","httpd.conf");
         string? ini= m.Status=="registered"?m.Config:Path.Combine(root,"Data","MariaDB","my.ini");
         string? doc=null,dat=null,network=null;int? port=null;bool? wildcard=null,lanEnabled=null;
         var statePath=Path.Combine(root,"Infrastructure","infrastructure-state.json");
-        var stateStatus="missing";bool stateMatches=true;
+        var stateStatus="missing";bool stateMatches=true;int? savedPort=null;string? lastOperation=null;
         try{
             if(Present(statePath)){
                 using var j=ReadJson(statePath);var s=j.RootElement;
@@ -192,6 +214,8 @@ internal static class PrerequisiteInspection
                     stateMatches=Same(J(p,"apache"),Path.Combine(root,"Infrastructure","Apache"))&&Same(J(p,"mariadb"),Path.Combine(root,"Infrastructure","MariaDB"))&&Same(J(p,"local_web_root"),Path.Combine(root,"Web"))&&Same(J(p,"mariadb_data"),Path.Combine(root,"Data","MariaDB"));
                 }
                 else stateMatches=false;
+                if(stateMatches&&s.TryGetProperty("endpoints",out var endpoints)&&endpoints.TryGetProperty("local_web",out var ep)&&ep.TryGetProperty("port",out var pv)&&pv.TryGetInt32(out int sp)&&sp>=1024&&sp<=65535&&J(ep,"host")=="127.0.0.1")savedPort=sp;
+                if(J(s,"last_operation") is string op&&op is "install" or "repair" or "recover")lastOperation=op;
                 stateStatus=stateMatches?"matches":"mismatch";
             }
         }catch{stateMatches=false;stateStatus="unreadable";}
@@ -223,19 +247,25 @@ internal static class PrerequisiteInspection
         bool knownA=a.Status=="not_registered"||(a.Status=="registered"&&Same(a.Root,root)&&Same(a.Config,Path.Combine(root,"Infrastructure","Apache","conf","httpd.conf")));
         bool knownM=m.Status=="not_registered"||(m.Status=="registered"&&Same(m.Root,root)&&Same(m.Config,Path.Combine(expectedData,"my.ini"))&&Same(dat,expectedData));
         bool layout=knownA&&knownM&&stateMatches&&(doc==null?a.Status=="not_registered":Same(doc,Path.Combine(expectedWeb,"public")))&&(dat==null?m.Status=="not_registered":Same(dat,expectedData));
+        if(port!=null&&savedPort!=null&&port!=savedPort)layout=false;
+        int? webPort=web.LocalOrigin!=null?new Uri(web.LocalOrigin).Port:null;
+        if(webPort!=null&&((port!=null&&port!=webPort)||(savedPort!=null&&savedPort!=webPort)))layout=false;
+        savedPort??=webPort;
         try{if(Reparse(root)||Reparse(expectedWeb)||Reparse(expectedData)||Reparse(Path.Combine(root,"Infrastructure")))layout=false;}catch{layout=false;}
         bool footprints=true;
         try{footprints=Nonempty(Path.Combine(root,"Infrastructure"))||Nonempty(expectedWeb)||Nonempty(Path.Combine(root,"Data"))||web.State!="new"||Present(statePath);}catch{}
         bool fresh=servicesAbsent&&layout&&!footprints&&dataStatus=="missing";
-        bool repair=layout&&dataStatus=="present"&&(!servicesAbsent);
-        bool recover=layout&&dataStatus=="present"&&servicesAbsent;
+        bool knownPort=port!=null||savedPort!=null||web.State=="new";
+        bool repair=layout&&knownPort&&dataStatus=="present"&&(!servicesAbsent);
+        bool recover=layout&&knownPort&&dataStatus=="present"&&servicesAbsent;
         var state=fresh?"new":!layout?"path_conflict":recover?"recoverable":repair?"existing":"review";
         try{
             var lp=LanAccess.Load(Path.Combine(root,"Infrastructure"));lanEnabled=lp.Enabled;network=lp.Enabled?lp.Network:null;
         }catch{}
-        bool canLan=layout&&a.Status=="registered"&&m.Status=="registered"&&port!=null&&dataStatus=="present"&&web.State=="installed"&&lanEnabled!=null;
+        bool originMatches=port!=null&&webPort==port&&web.DbEndpointStatus=="loopback";
+        bool canLan=layout&&a.Status=="registered"&&m.Status=="registered"&&port!=null&&dataStatus=="present"&&web.State=="installed"&&lanEnabled!=null&&originMatches;
         var reason=state=="path_conflict"?"مسیر انتخابی با تنظیمات یا سرویس ثبت‌شده یکسان نیست؛ هیچ تغییری اعمال نمی‌شود.":state=="new"?"زیرساخت موجود در این مسیر شناسایی نشد.":state=="recoverable"?"داده موجود است؛ مسیر بازیابی زیرساخت را انتخاب کنید.":state=="existing"?"زیرساخت موجود شناسایی شد؛ نصب جدید مجاز نیست.":"وضعیت نصب ناقص یا نامشخص است؛ ابتدا جزئیات را بررسی کنید.";
-        return new(root,detected,a,m,doc,port,wildcard,dat??(servicesAbsent?expectedData:null),dataStatus,web,state,reason,layout,fresh,repair,recover,canLan,network,lanEnabled,stateStatus);
+        return new InstallObservation(root,detected,a,m,doc,port,wildcard,dat??(servicesAbsent?expectedData:null),dataStatus,web,state,reason,layout,fresh,repair,recover,canLan,network,lanEnabled,stateStatus){SavedPort=savedPort,OriginMatches=originMatches,LastOperation=lastOperation};
     }
 
     internal static string LanReason(InstallObservation x)
@@ -248,6 +278,7 @@ internal static class PrerequisiteInspection
         if(x.Web.State=="existing")return "نسخه Web موجود نیاز به تکمیل اتصال هویت نصب دارد. از localhost گزینه ادامه نصب موجود را انتخاب کنید.";
         if(x.Web.State!="installed")return "وضعیت Local Web: "+WebLabel(x.Web.State)+"؛ "+(x.Web.State=="new"?"ابتدا Local Web را از localhost نصب کنید.":"نصب جدید انجام ندهید؛ هویت یا فایل‌های نصب را بررسی کنید.");
         if(x.LanEnabled==null)return "تنظیمات ذخیره‌شده شبکه قابل خواندن نیست؛ نیاز به بررسی دارد.";
+        if(!x.OriginMatches)return "آدرس محلی ثبت‌شده یا تنظیم اتصال پایگاه داده با پورت و زیرساخت شناسایی‌شده تطبیق ندارد؛ ابتدا از مسیر استاندارد سامانه بررسی کنید.";
         return "آماده بررسی تنظیم شبکه خصوصی؛ سلامت واقعی فایروال هنگام اعمال احراز می‌شود.";
     }
     internal static string WebLabel(string state)=>state switch{"installed"=>"نصب معتبر","existing"=>"نصب موجود؛ نیازمند تکمیل","legacy"=>"نصب تاریخی معتبر","partial"=>"نصب ناقص","inconsistent"=>"هویت ناسازگار","new"=>"نصب شناسایی نشد",_=>"نامشخص"};
@@ -259,7 +290,7 @@ internal static class PrerequisiteInspection
         try{
             var root=Path.Combine(tmp,"SOKNA");var web=Path.Combine(root,"Web");Directory.CreateDirectory(Path.Combine(web,"public"));
             if(Markers(root,web).State!="new")return 41;
-            const string cfg="<?php\ndeclare(strict_types=1);\nreturn array ('app'=>array ('data_dir'=>'D:/SOKNA/Data'), 'db'=>array ('pass'=>'qa-only'), 'installation'=>array ('id'=>'local-fixture'));";
+            const string cfg="<?php\ndeclare(strict_types=1);\nreturn array ('app'=>array ('data_dir'=>'D:/SOKNA/Data'), 'db'=>array ('host'=>'127.0.0.1','port'=>3306,'pass'=>'qa-only'), 'runtime'=>array ('local_base_url'=>'http://127.0.0.1:18081/'), 'installation'=>array ('id'=>'local-fixture'));";
             var c=Path.Combine(root,"config.php");var l=Path.Combine(root,"install.lock");var b=Path.Combine(web,".sokna-installation.json");
             var lockText="{\"format\":\"sokna-install-lock-v3\",\"installation_id\":\"local-fixture\"}";
             File.WriteAllText(c,cfg);if(Markers(root,web).State!="partial")return 42;
@@ -277,6 +308,23 @@ internal static class PrerequisiteInspection
             File.WriteAllText(c,"<?php file_put_contents('bad','bad'); return [];");if(Markers(root,web).State!="inconsistent")return 48;
             File.WriteAllText(c,cfg);File.WriteAllText(b,"{\"format\":\"sokna-local-installation-binding-v1\",\"installation_id\":\"local-fixture\",\"web_version\":\"old\"}");
             if(Markers(root,web).State!="existing")return 49;
+            File.WriteAllText(b,"{\"format\":\"sokna-local-installation-binding-v1\",\"installation_id\":\"local-fixture\",\"web_version\":\"test-version\"}");
+            var infra=Path.Combine(root,"Infrastructure");var ap=Path.Combine(infra,"Apache");var db=Path.Combine(root,"Data","MariaDB");var doc=Path.Combine(web,"public");
+            Directory.CreateDirectory(Path.Combine(ap,"conf"));Directory.CreateDirectory(Path.Combine(db,"mysql"));
+            var conf=Path.Combine(ap,"conf","httpd.conf");var ini=Path.Combine(db,"my.ini");
+            File.WriteAllText(conf,"Listen 127.0.0.1:18081\nDocumentRoot \""+doc.Replace('\\','/')+"\"\n");
+            File.WriteAllText(ini,"[mysqld]\ndatadir="+db.Replace('\\','/')+"\nbind-address=127.0.0.1\n");
+            var a=new RegisteredService("SoknaApache","registered",Path.Combine(ap,"bin","httpd.exe"),conf,root,null);
+            var m=new RegisteredService("SoknaMariaDB","registered",Path.Combine(infra,"MariaDB","bin","mysqld.exe"),ini,root,null);
+            var existing=Inspect(root,a,m);if(existing.State!="existing"||existing.ActualPort!=18081||!existing.CanEnableLan||existing.CanInstall||!existing.CanRepair)return 50;
+            var wrong=Inspect(Path.Combine(tmp,"Other"),a,m);if(wrong.State!="path_conflict"||wrong.CanInstall||wrong.CanRepair||wrong.CanEnableLan)return 51;
+            var absentA=new RegisteredService("SoknaApache","not_registered",null,null,null,null);
+            var absentM=new RegisteredService("SoknaMariaDB","not_registered",null,null,null,null);
+            var recovery=Inspect(root,absentA,absentM);if(!recovery.CanRecover||recovery.CanInstall||recovery.CanEnableLan)return 52;
+            var fresh=Inspect(Path.Combine(tmp,"Empty"),absentA,absentM);if(!fresh.CanInstall)return 53;
+            File.WriteAllText(ini,"[mysqld]\ndatadir="+Path.Combine(tmp,"OtherData").Replace('\\','/')+"\n");
+            if(Inspect(root,a,m).State!="path_conflict")return 54;
+            if(CanonicalOrigin("http://10.2.3.4:18081/")!=null||CanonicalOrigin("http://localhost:18081/")!="http://127.0.0.1:18081/")return 55;
             return 0;
         }finally{Directory.Delete(tmp,true);}
     }
