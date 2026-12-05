@@ -163,7 +163,7 @@ internal sealed partial class MainForm
         _runtime=report;
         foreach(var (dep,name,port) in new (string,string,int?)[]{("apache","SoknaApache",x.ActualPort),("mariadb","SoknaMariaDB",3306)})
         {
-            var h=PrerequisiteDiagnostics.ServiceHealth(report,name,port);_componentHealth[dep].Text=h;_componentHealth[dep].ForeColor=h is "در حال اجرا" or "در حال اجرا · محلی"?SetupPalette.Good:SetupPalette.Warning;
+            var h=PrerequisiteDiagnostics.ServiceHealth(report,name,port);_componentHealth[dep].Text=h=="شنونده نیازمند بررسی"?"نیازمند بررسی":h;_detailsTip.SetToolTip(_componentHealth[dep],h);_componentHealth[dep].ForeColor=h is "در حال اجرا" or "در حال اجرا · محلی"?SetupPalette.Good:SetupPalette.Warning;
         }
         // PHP is an executable, not an independent Windows service. File
         // metadata alone cannot claim the interpreter or Web login is healthy.
