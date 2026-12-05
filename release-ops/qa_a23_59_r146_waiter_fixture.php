@@ -8,6 +8,16 @@ public static function bundle(): array {
     $items=[];foreach(['بستنی وانیلی','بستنی شکلاتی','بستنی زعفرانی','بستنی توت فرنگی','چای'] as $k=>$name){
         $items[]=['id'=>$k+1,'category_id'=>1,'name'=>$name,'price'=>100000,'available'=>true,'takeaway_allowed'=>true,'description'=>'نمونه آزمایشی'];
     }
+    // Separate current-featured fixture: only the changed price/card context.
+    if (getenv('SOKNA_QA_FEATURED_CONTEXT')==='35jw') {
+        foreach ($items as $k=>&$item) {
+            $item['featured']=$k<4;
+            $item['featured_position']=$k+1;
+            $item['description']=$k%2===0?'نمونه آزمایشی':'توضیح آزمایشی طولانی برای بررسی چیدمان کارت پیشنهادهای کافه';
+        }
+        unset($item);
+        $items[0]['discount_reference_price']=125000;
+    }
     return ['snapshot'=>['cafe_name'=>'سکنا آزمایشی','categories'=>[['id'=>1,'name'=>'منو']],'items'=>$items,'tables'=>[['id'=>1,'name'=>'میز آزمایشی','token'=>'qa-table']]],'availability'=>['order_acceptance'=>true,'waiter_enabled_table'=>true,'tables'=>['1'=>['session'=>['status'=>'active','token'=>'qa-session','session_token'=>'qa-session']]]]];
 }
 public static function state(): array {return ['enabled'=>true,'model_fresh'=>true,'availability_fresh'=>true,'order_intake_enabled'=>true,'command_ready'=>true,'mutation_ready'=>true];}
