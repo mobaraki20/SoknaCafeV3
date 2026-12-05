@@ -850,7 +850,7 @@ internal sealed partial class MainForm : Form
         if (string.IsNullOrWhiteSpace(root) || Path.GetPathRoot(root) is null) throw new InvalidOperationException("مسیر ریشه معتبر نیست.");
         var observation=PrerequisiteInspection.Inspect(root);
         if(!ModeAllowed(mode,observation))throw new InvalidOperationException(observation.Reason);
-        if(mode!=OperationMode.Install&&observation.ActualPort is int actual&&actual!=ApachePort())throw new InvalidOperationException("پورت موجود را حفظ کنید؛ انتقال آدرس از مسیر تعمیر مجاز نیست.");
+        if(mode!=OperationMode.Install&&(observation.ActualPort??observation.SavedPort) is int actual&&actual!=ApachePort())throw new InvalidOperationException("پورت موجود را حفظ کنید؛ انتقال آدرس از مسیر تعمیر مجاز نیست.");
         if (mode == OperationMode.Install && !MariaDataInitialized())
         {
             if (_password.Text.Length < 10) throw new InvalidOperationException("برای نصب جدید، رمز root ماریا‌دی‌بی حداقل ۱۰ نویسه باشد.");
@@ -1994,7 +1994,7 @@ DirectoryIndex index.php index.html
                 try{
                     // Export only structured allowlisted observations. No raw
                     // config.php, install.lock, logs, state files or secrets.
-                    var report=new {format="sokna-prerequisites-support-v2",created_at_utc=DateTime.UtcNow,version=ShortVersion,build=Application.ProductVersion,
+                    var report=new {format="sokna-prerequisites-support-v2",created_at_utc=DateTime.UtcNow,version=ShortVersion,build=BuildIdentity,
                         executable_sha256=Environment.ProcessPath is { } exe?Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(exe))).ToLowerInvariant():null,
                         observation,runtime,last_result=_lastResult,notes="No raw credentials, application data, logs or command lines. Effective LAN connectivity is not inferred."};
                     File.WriteAllText(Path.Combine(temp,"diagnostics.json"),JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}),new UTF8Encoding(false));
