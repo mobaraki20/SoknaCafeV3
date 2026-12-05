@@ -273,7 +273,7 @@ internal sealed partial class MainForm
     private Form BuildLanDialog(InstallObservation x,bool preview)
     {
         bool canDisable=x.CanDisableLan;
-        JsonElement? observedRuntime=preview?VisualRuntime(x.Web.State=="unknown"||!x.StandardLayout):null;
+        JsonElement? observedRuntime=preview?VisualRuntime(x.Web.State=="unknown"||!x.CanEnableLan,x.LanWarnings.Length>0):null;
         AdapterObservation[] current=Array.Empty<AdapterObservation>();
         var f=new Form{Text="مدیریت دسترسی شبکه داخلی",ClientSize=new Size(780,550),MinimumSize=new Size(700,530),StartPosition=FormStartPosition.CenterParent,Font=SetupPalette.Font(9.5f),BackColor=SetupPalette.Canvas,ForeColor=SetupPalette.Text,RightToLeft=RightToLeft.Yes,RightToLeftLayout=false,AutoScaleMode=AutoScaleMode.Dpi,ShowInTaskbar=false};
         var t=Table(1,9);t.Padding=new Padding(16);t.BackColor=SetupPalette.Canvas;
