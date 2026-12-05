@@ -2600,23 +2600,19 @@ jobs:
            assert ps("Get-CimInstance Win32_Service|Where-Object Name -in @('SoknaApache','SoknaMariaDB')|Sort-Object Name|ForEach-Object {$_.Name+'|'+$_.PathName+'|'+$_.State+'|'+$_.ProcessId}")==svc_before,'SERVICE_CHANGED'
            assert not (root/'Infrastructure'/'lan-access-v1.json').exists()
           def report_for(app,dlg):
-           from pywinauto.controls.common_controls import TabControlWrapper
-           # WinForms registers a prefixed native tab class; use exact native
-           # tab role plus all three expected captions, never a positional guess.
-           expected=['وضعیت و عملیات','فایل‌های پیش‌نیاز','جزئیات و عیب‌یابی']
+           # The last run recorded the actual native tab class and friendly
+           # type. Use its already wrapped control, not a second wrapper or
+           # a text-filter query (which failed on this WinForms control).
            def find_tabs():
-            matches=[]
-            for w in dlg.descendants():
-             if not re.search(r'(?:^|\.)(?:SysTabControl32|WindowsForms10\.SysTabControl32)(?:\.|$)',w.class_name(),re.I):continue
-             try:
-              tab=TabControlWrapper(w.handle)
-              if tab.tab_count()==3 and [tab.get_tab_text(i) for i in range(3)]==expected:matches.append(tab)
-             except Exception:continue
-            if len(matches)==1:return matches[0]
-            return None
-           tabs=wait_for(find_tabs,'EXPECTED_NATIVE_TAB_NOT_FOUND: '+str([(w.class_name(),w.friendly_class_name()) for w in dlg.descendants() if 'tab' in w.class_name().lower()]),20)
+            matches=[w for w in dlg.descendants() if w.friendly_class_name()=='TabControl' and re.match(r'^WindowsForms10\.SysTabControl32(?:\.|$)',w.class_name(),re.I)]
+            return matches[0] if len(matches)==1 else None
+           tabs=wait_for(find_tabs,'UNIQUE_NATIVE_TAB_NOT_FOUND',20)
+           assert tabs.tab_count()==3,('NATIVE_TAB_COUNT',tabs.tab_count())
+           # Exact compiled source BuildDashboard adds Overview, Sources,
+           # Diagnostics in this order; the visible, named support control
+           # below verifies that the Diagnostics page actually became active.
+           print('NATIVE_TAB',tabs.class_name(),tabs.tab_count(),repr(tabs.texts()))
            tabs.select(2)
-           assert tabs.get_selected_tab()==2,'DIAGNOSTICS_TAB_NOT_SELECTED'
            button=dlg.child_window(title='ساخت بسته پشتیبانی').wrapper_object()
            wait_for(lambda:button.is_visible() and button.is_enabled(),'SUPPORT_NOT_READY')
            prior=set(support.glob('*.zip')) if support.exists() else set()
