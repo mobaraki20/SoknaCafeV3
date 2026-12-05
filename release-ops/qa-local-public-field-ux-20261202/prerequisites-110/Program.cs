@@ -117,7 +117,7 @@ internal static class MariaBindPolicy
     {
         if(original.Length==0 || original.Length>1024*1024 || original.Contains((byte)0))
             throw new InvalidOperationException("Unsupported MariaDB configuration encoding/size.");
-        var text=Utf8.GetString(original);
+        var text=Utf8.GetString(original).TrimStart('\uFEFF');
         if(Regex.IsMatch(text,@"(?im)^[ \t]*!include") || !Regex.IsMatch(text,@"(?im)^[ \t]*\[(?:mysqld|mariadbd|server)\][ \t]*\r?$"))
             throw new InvalidOperationException("Unsupported MariaDB configuration topology; no automatic change.");
         var matches=Binding.Matches(text);
@@ -212,6 +212,8 @@ Write-Output 'SOKNA_DB_LOOPBACK_OWNED'
         var wildcard=Utf8.GetBytes("[mysqld]\nbind-address=0.0.0.0\n");
         if(!Render(wildcard).Take(wildcard.Length).SequenceEqual(wildcard))return 33;
         try{Render(Utf8.GetBytes("[mysqld]\n!includedir other\n"));return 34;}catch(InvalidOperationException){}
+        var bom=new byte[]{0xef,0xbb,0xbf}.Concat(old).ToArray();
+        if(!Render(bom).Take(bom.Length).SequenceEqual(bom))return 35;
         return 0;
     }
 }
@@ -1596,7 +1598,8 @@ DirectoryIndex index.php index.html
 
     private void StopOwnedMaria(string server)
     {
-        MariaBindPolicy.VerifyRegisteredOwner(MariaPath(), Path.Combine(DataPath(), "my.ini"));
+        if (!string.Equals(MariaBindPolicy.VerifyRegisteredOwner(MariaPath(), Path.Combine(DataPath(), "my.ini")),server,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("MariaDB service owner changed during repair.");
         if (string.Equals(ServiceStatus("SoknaMariaDB"), "STOPPED", StringComparison.OrdinalIgnoreCase)) return;
         // A graceful SCM stop only; never kill the database process.
         RunProcess("sc.exe", "stop SoknaMariaDB", "stop SoknaMariaDB", allowFailure: true);
@@ -1620,7 +1623,7 @@ DirectoryIndex index.php index.html
         if (original.SequenceEqual(candidate) && wasIsolated) return;
         var temp=ini+".sokna-bind-"+Guid.NewGuid().ToString("N")+".tmp";
         var backup=ini+".sokna-bind-backup-"+DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff")+"-"+Guid.NewGuid().ToString("N");
-        bool replaced=false;
+        bool replaced=false, startedHere=false;
         try
         {
             // Validate effective vendor defaults before stopping the service.
@@ -1639,6 +1642,7 @@ DirectoryIndex index.php index.html
                 File.Replace(temp,ini,backup);
                 replaced=true;
             }
+            startedHere=true;
             RunProcess("sc.exe","start SoknaMariaDB","start SoknaMariaDB",allowFailure:true);
             if(!WaitForPort(3306,TimeSpan.FromSeconds(45)))
                 throw new InvalidOperationException("MariaDB پس از اصلاح روی localhost پاسخ نداد.");
@@ -1667,11 +1671,12 @@ DirectoryIndex index.php index.html
                 catch(Exception rollback)
                 {throw new InvalidOperationException("بازگشت کامل تنظیم MariaDB ناموفق بود. پشتیبان تنظیمات حفظ شد؛ از عملیات دیگر خودداری کنید.",new AggregateException(failure,rollback));}
             }
-            else if(!wasIsolated && string.Equals(ServiceStatus("SoknaMariaDB"),"RUNNING",StringComparison.OrdinalIgnoreCase) && !MariaBindPolicy.Isolated(server))
+            else if(startedHere && !wasIsolated)
             {
-                // No config change to roll back. A failed startup isolation
-                // check must not be reported as a successful repair.
-                Log("MariaDB existing listener isolation not established.");
+                // A failed new startup must not leave an unverified listener.
+                // Do not stop a previously running DB on preflight failure.
+                try { StopOwnedMaria(server); }
+                catch(Exception stopFailure) { throw new InvalidOperationException("MariaDB isolation not established and graceful stop failed.",new AggregateException(failure,stopFailure)); }
             }
             throw new InvalidOperationException("اصلاح محدود MariaDB موفق نشد. راه‌اندازی مجدد ناامن خودکار انجام نمی‌شود.",failure);
         }
