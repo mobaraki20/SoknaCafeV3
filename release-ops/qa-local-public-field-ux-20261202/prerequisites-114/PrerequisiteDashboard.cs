@@ -39,10 +39,12 @@ internal sealed partial class MainForm
     private readonly Label _installReason=new(){Dock=DockStyle.Fill,AutoEllipsis=true};
     private readonly Label _webStatus=new(){Dock=DockStyle.Fill,AutoEllipsis=true};
     private readonly Label _lanStatus=new(){Dock=DockStyle.Fill,AutoEllipsis=true};
-    private readonly Button _useDetectedRoot=new(){Text="مسیر شناسایی‌شده",AutoSize=true};
+    private readonly Button _useDetectedRoot=new(){Text="مسیر واقعی",AutoSize=true};
     private readonly TextBox _localAddress=new(){ReadOnly=true,Dock=DockStyle.Fill,RightToLeft=RightToLeft.No};
     private readonly Dictionary<string,Label> _currentVersions=new();
     private readonly Dictionary<string,Label> _componentHealth=new();
+    private readonly ToolTip _detailsTip=new(){AutoPopDelay=20000};
+    private static string CompactVersion(string s)=>s.Length>16?s.Split('-')[0]:s;
     private readonly Panel _passwordPanel=new(){Dock=DockStyle.Fill,Visible=false};
     private readonly Label _footerTime=new(){AutoSize=true,ForeColor=SetupPalette.Muted};
     private static string ShortVersion=>Application.ProductVersion.Split('+')[0];
@@ -75,12 +77,12 @@ internal sealed partial class MainForm
     private Control BuildDashboard()
     {
         var root=Table(1,4);root.BackColor=SetupPalette.Canvas;root.Padding=new Padding(16,12,16,10);
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute,76));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
-        var head=Table(2,1);head.BackColor=SetupPalette.Brand;head.Padding=new Padding(16,8,16,8);head.Margin=new Padding(0,0,0,8);head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,200));head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        var badge=Caption("Prerequisites "+ShortVersion,true,true);badge.ForeColor=SetupPalette.BrandDark;badge.BackColor=Color.White;badge.TextAlign=ContentAlignment.MiddleCenter;badge.Dock=DockStyle.None;badge.AutoSize=true;badge.Padding=new Padding(10,6,10,6);badge.Anchor=AnchorStyles.None;head.Controls.Add(badge,0,0);
-        var titles=Table(1,2);titles.BackColor=SetupPalette.Brand;titles.RowStyles.Add(new RowStyle(SizeType.Percent,58));titles.RowStyles.Add(new RowStyle(SizeType.Percent,42));
-        var title=Caption("زیرساخت سامانه سکنا",true);title.ForeColor=Color.White;title.Font=SetupPalette.Font(16f,FontStyle.Bold);
-        var sub=Caption("نصب، وضعیت، تعمیر و دسترسی شبکه داخلی");sub.ForeColor=Color.FromArgb(221,239,236);titles.Controls.Add(title,0,0);titles.Controls.Add(sub,0,1);head.Controls.Add(titles,1,0);root.Controls.Add(head,0,0);
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute,84));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
+        var head=Table(2,1);head.BackColor=SetupPalette.Brand;head.Padding=new Padding(16,8,16,8);head.Margin=new Padding(0,0,0,8);head.RowStyles.Add(new RowStyle(SizeType.Percent,100));head.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,226));head.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var badge=Caption("Prerequisites "+ShortVersion,true,true);badge.ForeColor=SetupPalette.BrandDark;badge.BackColor=Color.White;badge.TextAlign=ContentAlignment.MiddleCenter;badge.Dock=DockStyle.Fill;badge.AutoSize=false;badge.Margin=new Padding(6,12,12,12);badge.Padding=new Padding(4);head.Controls.Add(badge,0,0);
+        var titles=Table(1,2);titles.AutoSize=false;titles.BackColor=SetupPalette.Brand;titles.RowStyles.Add(new RowStyle(SizeType.Percent,58));titles.RowStyles.Add(new RowStyle(SizeType.Percent,42));
+        var title=Caption("زیرساخت سامانه سکنا",true);title.ForeColor=Color.White;title.Font=SetupPalette.Font(16f,FontStyle.Bold);title.RightToLeft=RightToLeft.No;title.TextAlign=ContentAlignment.MiddleRight;
+        var sub=Caption("نصب، وضعیت، تعمیر و دسترسی شبکه داخلی");sub.ForeColor=Color.FromArgb(221,239,236);sub.RightToLeft=RightToLeft.No;sub.TextAlign=ContentAlignment.MiddleRight;titles.Controls.Add(title,0,0);titles.Controls.Add(sub,0,1);head.Controls.Add(titles,1,0);root.Controls.Add(head,0,0);
         _tabs.RightToLeft=RightToLeft.Yes;_tabs.RightToLeftLayout=true;_tabs.Font=SetupPalette.Font(9.4f,FontStyle.Bold);
         var overview=new TabPage("وضعیت و عملیات"){Padding=new Padding(4)};
         var sources=new TabPage("فایل‌های پیش‌نیاز"){Padding=new Padding(8)};
@@ -103,12 +105,12 @@ internal sealed partial class MainForm
     private Control BuildOperationCard()
     {
         var t=Table(1,9);
-        foreach(int h in new[]{26,24,36,36,34,32,28})t.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
+        foreach(int h in new[]{26,24,42,42,34,32,28})t.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
         t.RowStyles.Add(new RowStyle(SizeType.Percent,100));t.RowStyles.Add(new RowStyle(SizeType.Absolute,40));
         t.Controls.Add(Caption("مسیر و برنامه عملیات",true),0,0);
         t.Controls.Add(Caption("پوشه اصلی سامانه (زیرساخت، Web و داده)"),0,1);
         var path=Table(2,1);path.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));path.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_root.RightToLeft=RightToLeft.No;_root.TextAlign=HorizontalAlignment.Left;_root.Dock=DockStyle.Fill;_root.Margin=new Padding(4,6,4,4);path.Controls.Add(_browse,0,0);path.Controls.Add(_root,1,0);t.Controls.Add(path,0,2);
-        var port=Table(3,1);port.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,130));port.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));port.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,94));port.Controls.Add(_useDetectedRoot,0,0);_apachePort.RightToLeft=RightToLeft.No;_apachePort.Dock=DockStyle.Fill;_apachePort.Margin=new Padding(8,6,8,4);port.Controls.Add(_apachePort,1,0);port.Controls.Add(Caption("پورت Apache"),2,0);t.Controls.Add(port,0,3);
+        var port=Table(3,1);port.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,154));port.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));port.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,94));port.Controls.Add(_useDetectedRoot,0,0);_apachePort.RightToLeft=RightToLeft.No;_apachePort.Dock=DockStyle.Fill;_apachePort.Margin=new Padding(8,6,8,4);port.Controls.Add(_apachePort,1,0);port.Controls.Add(Caption("پورت Apache"),2,0);t.Controls.Add(port,0,3);
         var modes=Flow(_install,_repair,_recover);t.Controls.Add(modes,0,4);t.SetRowSpan(modes,2);
         _modeHelp.AutoSize=false;_modeHelp.Padding=Padding.Empty;_modeHelp.AutoEllipsis=true;_modeHelp.ForeColor=SetupPalette.Muted;t.Controls.Add(_modeHelp,0,6);
         var pw=Table(2,3);pw.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));pw.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,126));pw.RowStyles.Add(new RowStyle(SizeType.Absolute,30));pw.RowStyles.Add(new RowStyle(SizeType.Absolute,30));pw.RowStyles.Add(new RowStyle(SizeType.Percent,100));
@@ -135,7 +137,7 @@ internal sealed partial class MainForm
         foreach(var dep in new[]{"php","apache","mariadb"})
         {
             var health=Caption("بررسی نشده");var current=Caption("—",false,true);_componentHealth[dep]=health;_currentVersions[dep]=current;
-            grid.Controls.Add(health,0,row);grid.Controls.Add(Caption(Artifact(dep).Version,false,true),1,row);grid.Controls.Add(current,2,row);grid.Controls.Add(Caption(DependencyDisplayName(dep),true),3,row);row++;
+            grid.Controls.Add(health,0,row);var target=Caption(CompactVersion(Artifact(dep).Version),false,true);_detailsTip.SetToolTip(target,Artifact(dep).Version);grid.Controls.Add(target,1,row);grid.Controls.Add(current,2,row);grid.Controls.Add(Caption(DependencyDisplayName(dep),true),3,row);row++;
         }
         t.Controls.Add(grid,0,5);_lanStatus.TextAlign=ContentAlignment.MiddleRight;t.Controls.Add(_lanStatus,0,6);t.Controls.Add(Flow(_lan),0,7);
         return t;
@@ -174,13 +176,13 @@ internal sealed partial class MainForm
             var exe=dep=="php"?Path.Combine(x.SelectedRoot,"Infrastructure","PHP","php.exe"):dep=="apache"?x.Apache.Executable:x.Maria.Executable;
             if(exe!=null&&File.Exists(exe))
             {
-                try{_currentVersions[dep].Text=FileVersionInfo.GetVersionInfo(exe).FileVersion??"نامشخص";}catch{_currentVersions[dep].Text="نامشخص";}
+                try{var full=FileVersionInfo.GetVersionInfo(exe).FileVersion??"نامشخص";_currentVersions[dep].Text=CompactVersion(full);_detailsTip.SetToolTip(_currentVersions[dep],full);}catch{_currentVersions[dep].Text="نامشخص";}
                 _componentHealth[dep].Text="فایل موجود؛ بررسی نشده";
             }
             else{_currentVersions[dep].Text="—";_componentHealth[dep].Text="پیدا نشد / نامشخص";}
         }
         _footerTime.Text="آخرین بررسی: "+Sokna.Shared.IranPresentation.Display(DateTimeOffset.UtcNow);
-        _status.Text=ObservedDetails(x);
+        _status.Text=ObservedDetails(x)+"\n\nنسخه‌های هدف: "+string.Join(" | ",new[]{"php","apache","mariadb"}.Select(d=>d+": "+Artifact(d).Version));
         RefreshModeHelp();
     }
     private static bool ModeAllowed(OperationMode mode,InstallObservation x)=>mode switch{OperationMode.Install=>x.CanInstall,OperationMode.Repair=>x.CanRepair,_=>x.CanRecover};
@@ -256,7 +258,7 @@ internal sealed partial class MainForm
         var f=new Form{Text=isError?"عملیات کامل نشد":"نتیجه عملیات",ClientSize=new Size(660,330),MinimumSize=new Size(580,310),StartPosition=FormStartPosition.CenterParent,Font=SetupPalette.Font(9.5f),BackColor=SetupPalette.Canvas,ForeColor=SetupPalette.Text,RightToLeft=RightToLeft.Yes,RightToLeftLayout=false,AutoScaleMode=AutoScaleMode.Dpi,ShowInTaskbar=false,Icon=Icon};
         var t=Table(1,3);t.BackColor=SetupPalette.Canvas;t.Padding=new Padding(20);t.RowStyles.Add(new RowStyle(SizeType.Absolute,44));t.RowStyles.Add(new RowStyle(SizeType.Percent,100));t.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
         var h=Caption(title,true);h.ForeColor=isError?SetupPalette.Danger:SetupPalette.Good;h.Font=SetupPalette.Font(15f,FontStyle.Bold);t.Controls.Add(h,0,0);
-        var msg=new RichTextBox{Dock=DockStyle.Fill,ReadOnly=true,Text=message,BorderStyle=BorderStyle.FixedSingle,RightToLeft=RightToLeft.Yes,BackColor=SetupPalette.Surface,ForeColor=SetupPalette.Text};t.Controls.Add(msg,0,1);
+        var msg=new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,TextAlign=HorizontalAlignment.Right,BorderStyle=BorderStyle.FixedSingle,RightToLeft=RightToLeft.Yes,BackColor=SetupPalette.Surface,ForeColor=SetupPalette.Text};t.Controls.Add(msg,0,1);msg.Text=message;
         var ok=new Button{Text="بستن",DialogResult=DialogResult.OK};StyleButton(ok,true);t.Controls.Add(Flow(ok),0,2);f.Controls.Add(t);f.AcceptButton=ok;f.CancelButton=ok;return f;
     }
 }
