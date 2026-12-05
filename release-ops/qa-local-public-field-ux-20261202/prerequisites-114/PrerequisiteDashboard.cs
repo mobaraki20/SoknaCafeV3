@@ -107,7 +107,7 @@ internal sealed partial class MainForm
         t.Controls.Add(Caption("پوشه اصلی سامانه (زیرساخت، Web و داده)"),0,1);
         var path=Table(2,1);path.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));path.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));_root.RightToLeft=RightToLeft.No;_root.TextAlign=HorizontalAlignment.Left;_root.Dock=DockStyle.Fill;_root.Margin=new Padding(4,6,4,4);path.Controls.Add(_browse,0,0);path.Controls.Add(_root,1,0);t.Controls.Add(path,0,2);
         var port=Table(3,1);port.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,130));port.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));port.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,94));port.Controls.Add(_useDetectedRoot,0,0);_apachePort.RightToLeft=RightToLeft.No;_apachePort.Dock=DockStyle.Fill;_apachePort.Margin=new Padding(8,6,8,4);port.Controls.Add(_apachePort,1,0);port.Controls.Add(Caption("پورت Apache"),2,0);t.Controls.Add(port,0,3);
-        t.Controls.Add(Flow(_install,_repair),0,4);t.Controls.Add(Flow(_recover),0,5);
+        var modes=Flow(_install,_repair,_recover);t.Controls.Add(modes,0,4);t.SetRowSpan(modes,2);
         _modeHelp.AutoSize=false;_modeHelp.Padding=Padding.Empty;_modeHelp.AutoEllipsis=true;_modeHelp.ForeColor=SetupPalette.Muted;t.Controls.Add(_modeHelp,0,6);
         var pw=Table(2,3);pw.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));pw.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,126));pw.RowStyles.Add(new RowStyle(SizeType.Absolute,30));pw.RowStyles.Add(new RowStyle(SizeType.Absolute,30));pw.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         foreach(var p in new[]{_password,_password2}){p.Dock=DockStyle.Fill;p.RightToLeft=RightToLeft.No;}
@@ -178,6 +178,7 @@ internal sealed partial class MainForm
             else{_currentVersions[dep].Text="—";_componentHealth[dep].Text="پیدا نشد / نامشخص";}
         }
         _footerTime.Text="آخرین بررسی: "+Sokna.Shared.IranPresentation.Display(DateTimeOffset.UtcNow);
+        _status.Text=ObservedDetails(x);
         RefreshModeHelp();
     }
     private static bool ModeAllowed(OperationMode mode,InstallObservation x)=>mode switch{OperationMode.Install=>x.CanInstall,OperationMode.Repair=>x.CanRepair,_=>x.CanRecover};
@@ -191,6 +192,61 @@ internal sealed partial class MainForm
         var path=Caption("مسیر و آدرس:\n"+Technical(x.SelectedRoot)+"\n"+Technical(LocalWebUrl()));path.AutoEllipsis=false;t.Controls.Add(path,0,1);
         var box=new RichTextBox{Dock=DockStyle.Fill,ReadOnly=true,BorderStyle=BorderStyle.FixedSingle,RightToLeft=RightToLeft.Yes,Text=mode==OperationMode.Install?"PHP، Apache و MariaDB از فایل‌های معتبر آماده می‌شوند. Local Web و حساب‌های کاربردی در این مرحله نصب نمی‌شوند.": "فایل‌ها و سرویس‌های زیرساخت بررسی و در صورت نیاز ترمیم می‌شوند. داده MariaDB و حساب‌ها دوباره ایجاد نمی‌شوند. پورت نصب فعلی حفظ می‌شود. در صورت نیاز سرویس‌ها موقتاً متوقف می‌شوند."};
         t.Controls.Add(box,0,2);var proceed=new Button{Text="اجرای عملیات",DialogResult=DialogResult.OK,Enabled=ModeAllowed(mode,x)};var cancel=new Button{Text="انصراف",DialogResult=DialogResult.Cancel};t.Controls.Add(Flow(proceed,cancel),0,3);f.Controls.Add(t);StyleTree(f);f.AcceptButton=proceed;f.CancelButton=cancel;return f;
+    }
+
+    private Form BuildLanDialog(InstallObservation x,bool preview)
+    {
+        bool canEnable=x.CanEnableLan;
+        bool canDisable=x.StandardLayout&&x.ActualPort!=null&&x.Apache.Status=="registered"&&x.Wildcard==true&&x.LanEnabled!=null;
+        var f=new Form{Text="مدیریت دسترسی شبکه داخلی",ClientSize=new Size(740,460),MinimumSize=new Size(660,440),StartPosition=FormStartPosition.CenterParent,Font=SetupPalette.Font(9.5f),BackColor=SetupPalette.Canvas,ForeColor=SetupPalette.Text,RightToLeft=RightToLeft.Yes,RightToLeftLayout=false,AutoScaleMode=AutoScaleMode.Dpi,ShowInTaskbar=false};
+        var t=Table(1,9);t.Padding=new Padding(20);t.BackColor=SetupPalette.Canvas;
+        foreach(int h in new[]{38,52,24,34,24,38,34})t.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
+        t.RowStyles.Add(new RowStyle(SizeType.Percent,100));t.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
+        var heading=Caption("دسترسی شبکه داخلی",true);heading.Font=SetupPalette.Font(16f,FontStyle.Bold);t.Controls.Add(heading,0,0);
+        var status=Caption(PrerequisiteInspection.LanReason(x));status.AutoEllipsis=false;status.ForeColor=canEnable?SetupPalette.Good:SetupPalette.Warning;status.TextAlign=ContentAlignment.TopRight;t.Controls.Add(status,0,1);
+        t.Controls.Add(Caption("آدرس روی خود کامپیوتر",true),0,2);
+        var local=new TextBox{ReadOnly=true,Dock=DockStyle.Fill,RightToLeft=RightToLeft.No,Text=x.ActualPort is int port?$"http://127.0.0.1:{port}/":"آدرس احراز نشد"};local.Margin=new Padding(4);t.Controls.Add(local,0,3);
+        t.Controls.Add(Caption("آدرس دستگاه‌های شبکه (پیش‌نمایش، نه تأیید اتصال)",true),0,4);
+        var addrRow=Table(2,1);addrRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));addrRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var addresses=new ComboBox{Dock=DockStyle.Fill,RightToLeft=RightToLeft.No,DropDownStyle=ComboBoxStyle.DropDownList,Margin=new Padding(4,6,4,4)};
+        var copy=new Button{Text="کپی آدرس",Enabled=false};addrRow.Controls.Add(copy,0,0);addrRow.Controls.Add(addresses,1,0);t.Controls.Add(addrRow,0,5);
+        var row=Table(2,1);row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
+        var enabled=new CheckBox{Text="اجازه دسترسی از شبکه خصوصی",AutoSize=true,Checked=x.Wildcard==true&&x.LanEnabled==true,Enabled=canEnable||canDisable,Anchor=AnchorStyles.Right};
+        var network=new TextBox{Dock=DockStyle.Fill,RightToLeft=RightToLeft.No,Text=x.LanNetwork??(preview?"10.23.40.0/24":LanAccess.SuggestedNetwork()),Margin=new Padding(4,6,4,4)};
+        row.Controls.Add(network,0,0);row.Controls.Add(enabled,1,0);t.Controls.Add(row,0,6);
+        var hint=new RichTextBox{Dock=DockStyle.Fill,ReadOnly=true,BorderStyle=BorderStyle.None,BackColor=SetupPalette.Canvas,ForeColor=SetupPalette.Muted,RightToLeft=RightToLeft.Yes,Text="شبکه مجاز را به شکل IPv4/CIDR وارد کنید. پورت نصب فعلی ثابت می‌ماند. تغییر IP در همان زیرشبکه نیاز به نصب مجدد ندارد.\nاین مسیر HTTP رمزنگاری نشده است؛ فقط برای شبکه خصوصی مورداعتماد. فایروال، Setup، API داخلی و HTTPS کارکنان کنترل‌های مستقل دارند."};t.Controls.Add(hint,0,7);
+        var apply=new Button{Text="اعمال تنظیم شبکه"};var close=new Button{Text="بستن",DialogResult=DialogResult.Cancel};
+        void RefreshAddresses(){
+            network.Enabled=canEnable&&enabled.Checked;
+            apply.Enabled=enabled.Checked?canEnable:canEnable||canDisable;
+            addresses.Items.Clear();copy.Enabled=false;
+            try{
+                if(x.ActualPort is int p&&enabled.Checked){
+                    var validated=LanAccess.Validate(new LanPolicy(true,network.Text.Trim()));
+                    var ips=preview?new[]{"10.23.40.8"}:LanAccess.Addresses(validated.Network);
+                    foreach(var ip in ips)addresses.Items.Add($"http://{ip}:{p}/");
+                }
+            }catch{}
+            if(addresses.Items.Count>0){addresses.SelectedIndex=0;copy.Enabled=!preview;}
+        }
+        enabled.CheckedChanged+=(_,_)=>RefreshAddresses();network.TextChanged+=(_,_)=>RefreshAddresses();
+        copy.Click+=(_,_)=>{if(addresses.SelectedItem is string value)Clipboard.SetText(value);};
+        apply.Click+=(_,_)=>
+        {
+            if(preview)return;
+            try{
+                apply.Enabled=close.Enabled=false;f.UseWaitCursor=true;
+                var requested=LanAccess.Validate(new LanPolicy(enabled.Checked,network.Text.Trim()));
+                var current=PrerequisiteInspection.Inspect(RootPath());
+                if(!current.StandardLayout||current.ActualPort!=x.ActualPort)throw new InvalidOperationException("مسیر یا پورت پس از بررسی تغییر کرده است؛ دوباره بررسی کنید.");
+                if(requested.Enabled&&!current.CanEnableLan)throw new InvalidOperationException(PrerequisiteInspection.LanReason(current));
+                using var guard=LanAccess.Lock(InfraPath());
+                ApplyLanPolicy(requested,true);
+                f.DialogResult=DialogResult.OK;f.Close();
+            }catch(Exception ex){_lastResult="تغییر شبکه ناموفق؛ "+ex.GetType().Name;Log("LAN apply failed: "+ex);using var error=BuildNotice("تغییر شبکه انجام نشد",ex.Message,true);error.ShowDialog(f);}
+            finally{close.Enabled=true;f.UseWaitCursor=false;if(!f.IsDisposed)RefreshAddresses();}
+        };
+        t.Controls.Add(Flow(apply,close),0,8);f.Controls.Add(t);StyleTree(f);f.CancelButton=close;RefreshAddresses();return f;
     }
 
     private Form BuildNotice(string title,string message,bool isError)
