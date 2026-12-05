@@ -45,6 +45,7 @@ internal sealed partial class MainForm
     private readonly Panel _passwordPanel=new(){Dock=DockStyle.Fill,Visible=false};
     private readonly Label _footerTime=new(){AutoSize=true,ForeColor=SetupPalette.Muted};
     private static string ShortVersion=>Application.ProductVersion.Split('+')[0];
+    private static string BuildIdentity=>ShortVersion+" · "+(System.Reflection.Assembly.GetExecutingAssembly().GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute),false).OfType<System.Reflection.AssemblyMetadataAttribute>().FirstOrDefault(a=>a.Key=="SoknaSourceCommit")?.Value??"unknown");
     private static Label Caption(string text,bool bold=false, bool technical=false)=>new(){Text=text,AutoSize=false,Dock=DockStyle.Fill,TextAlign=technical?ContentAlignment.MiddleLeft:ContentAlignment.MiddleRight,RightToLeft=technical?RightToLeft.No:RightToLeft.Yes,AutoEllipsis=true,Font=SetupPalette.Font(bold?10.3f:9.2f,bold?FontStyle.Bold:FontStyle.Regular),ForeColor=bold?SetupPalette.BrandDark:SetupPalette.Muted,Margin=new Padding(3)};
     private static Panel Card(Control body)=>new(){Dock=DockStyle.Fill,BackColor=SetupPalette.Surface,BorderStyle=BorderStyle.FixedSingle,Padding=new Padding(12),Margin=new Padding(4),Controls={body}};
     private static TableLayoutPanel Table(int cols,int rows)=>new(){Dock=DockStyle.Fill,ColumnCount=cols,RowCount=rows,Margin=Padding.Empty,RightToLeft=RightToLeft.No,BackColor=SetupPalette.Surface};
@@ -89,7 +90,7 @@ internal sealed partial class MainForm
         var sourceScroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=SetupPalette.Canvas};
         sourceScroll.Controls.Add(BuildArtifactSourcesBox());sources.Controls.Add(sourceScroll);
         var diagnostic=Table(1,3);diagnostic.RowStyles.Add(new RowStyle(SizeType.Absolute,40));diagnostic.RowStyles.Add(new RowStyle(SizeType.Percent,100));diagnostic.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
-        var build=Caption("هویت ساخت: "+Application.ProductVersion,false,true);build.AutoEllipsis=true;
+        var build=Caption("هویت ساخت: "+BuildIdentity,false,true);build.AutoEllipsis=true;
         diagnostic.Controls.Add(build,0,0);_status.BorderStyle=BorderStyle.FixedSingle;_status.Font=SetupPalette.Font(9.3f);_status.RightToLeft=RightToLeft.Yes;diagnostic.Controls.Add(_status,0,1);
         diagnostic.Controls.Add(Flow(_logs,_support),0,2);details.Controls.Add(diagnostic);
         var progress=Table(2,1);progress.BackColor=SetupPalette.Canvas;progress.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,28));progress.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,72));
@@ -154,8 +155,8 @@ internal sealed partial class MainForm
         _installReason.Text=x.Reason;
         _webStatus.Text="وب محلی: "+PrerequisiteInspection.WebLabel(x.Web.State);
         _webStatus.ForeColor=x.Web.State=="installed"?SetupPalette.Good:SetupPalette.Muted;
-        if(x.ActualPort is int port&&port>=_apachePort.Minimum&&port<=_apachePort.Maximum)_apachePort.Value=port;
-        _localAddress.Text=x.ActualPort!=null?$"http://127.0.0.1:{x.ActualPort}/":x.CanInstall?LocalWebUrl():"آدرس احراز نشد";
+        if((x.ActualPort??x.SavedPort) is int port&&port>=_apachePort.Minimum&&port<=_apachePort.Maximum)_apachePort.Value=port;
+        _localAddress.Text=x.ActualPort!=null?$"http://127.0.0.1:{x.ActualPort}/":x.SavedPort!=null?$"http://127.0.0.1:{x.SavedPort}/ (ثبت‌شده)":x.CanInstall?LocalWebUrl():"آدرس احراز نشد";
         _lanStatus.Text=x.Wildcard==true?"شبکه: تنظیم شنونده فعال؛ اتصال نیازمند بررسی":x.CanEnableLan?"شبکه: خاموش؛ آماده تنظیم":"شبکه: "+(x.Wildcard==false?"خاموش":"نیازمند بررسی");
         _lanStatus.ForeColor=x.CanEnableLan?SetupPalette.BrandDark:SetupPalette.Warning;
         _useDetectedRoot.Enabled=!_busy&&x.DetectedRoot!=null&&!PrerequisiteInspection.Same(x.DetectedRoot,x.SelectedRoot);
