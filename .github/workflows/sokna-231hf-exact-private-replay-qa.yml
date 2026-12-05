@@ -2617,7 +2617,7 @@ jobs:
            # Exact compiled source BuildDashboard adds Overview, Sources,
            # Diagnostics in this order; the visible, named support control
            # below verifies that the Diagnostics page actually became active.
-           print('NATIVE_TAB',tabs.class_name(),tabs.tab_count(),repr(tabs.texts()))
+           print('NATIVE_TAB',tabs.class_name(),tabs.tab_count(),ascii(tabs.texts()))
            tabs.select(2)
            button=dlg.child_window(title='ساخت بسته پشتیبانی').wrapper_object()
            wait_for(lambda:button.is_visible() and button.is_enabled(),'SUPPORT_NOT_READY')
@@ -2672,6 +2672,7 @@ jobs:
           ($s+[Environment]::NewLine+$extra)|Set-Content $p -Encoding utf8NoBOM
           pip install pywinauto
           if($LASTEXITCODE -ne 0){throw 'UI_AUTOMATION_UNAVAILABLE'}
+          $env:PYTHONIOENCODING='utf-8'
           python qa/sokna-prerequisites-real/windows-ui.py "$env:SOKNA_QA_INFRA_EXE" "$env:SOKNA_QA_INFRA_ROOT" "$env:RUNNER_TEMP/infra-evidence"
           if($LASTEXITCODE -ne 0){throw 'NATIVE_DISCOVERY_FAILED'}
       - uses: actions/upload-artifact@v4
