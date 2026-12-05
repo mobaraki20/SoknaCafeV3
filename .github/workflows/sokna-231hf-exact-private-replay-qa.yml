@@ -4,6 +4,7 @@ on:
     branches: [qa/local-public-field-ux-20261202]
     paths:
       - '.github/workflows/sokna-231hf-exact-private-replay-qa.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/prerequisites-114/**'
       - 'release-ops/qa-local-public-field-ux-20261202/maintenance-0328/**'
       - 'release-ops/qa-local-public-field-ux-20261202/maintenance-0329/**'
       - 'release-ops/qa-local-public-field-ux-20261202/local-231hf-ci-replay/seed_free.py'
