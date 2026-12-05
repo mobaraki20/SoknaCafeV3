@@ -44,11 +44,11 @@ internal sealed partial class MainForm
         var x=VisualFixture(state);if(state=="new")_apachePort.Value=18080;_refreshing=true;try{ApplyObservation(x,true);}finally{_refreshing=false;}
         if(state!="new")
         {
-            foreach(var d in new[]{"php","apache","mariadb"}){_currentVersions[d].Text=CompactVersion(Artifact(d).Version);_componentHealth[d].Text=state=="recoverable"?"ثبت نشده":"در حال اجرا";_componentHealth[d].ForeColor=state=="recoverable"?SetupPalette.Warning:SetupPalette.Good;}
+            foreach(var d in new[]{"php","apache","mariadb"}){_currentVersions[d].Text=CompactVersion(Artifact(d).Version);_componentHealth[d].Text=state=="recoverable"?"ثبت نشده":d=="php"?"فایل موجود":"در حال اجرا";_componentHealth[d].ForeColor=state=="recoverable"?SetupPalette.Warning:SetupPalette.Good;}
         }
         if(state=="field"||state=="existing"){
             var runtime=VisualRuntime(state=="field");_runtime=runtime;
-            if(state=="field"){_componentHealth["mariadb"].Text="شنونده نیازمند بررسی";_componentHealth["mariadb"].ForeColor=SetupPalette.Warning;_lanStatus.Text="شبکه: پیش‌شرط امنیتی نیازمند بررسی";_lanStatus.ForeColor=SetupPalette.Warning;}
+            if(state=="field"){_componentHealth["mariadb"].Text="نیازمند بررسی";_componentHealth["mariadb"].ForeColor=SetupPalette.Warning;_lanStatus.Text="شبکه: پیش‌شرط امنیتی نیازمند بررسی";_lanStatus.ForeColor=SetupPalette.Warning;}
             RenderDiagnosticSummary(x,runtime,VisualAdapters(x.ActualPort));
             _status.Text=JsonSerializer.Serialize(new{observation=x,runtime,security=PrerequisiteDiagnostics.Security(runtime),network=VisualAdapters(x.ActualPort)},new JsonSerializerOptions{WriteIndented=true});
         }
