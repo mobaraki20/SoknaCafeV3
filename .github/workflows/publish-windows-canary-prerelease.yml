@@ -3,9 +3,10 @@ name: Publish SOKNA Windows Services Canary Pre-release
 # Distribution workflow only. Does not update Local/Public or any installed host.
 on:
   push:
-    branches: [main]
+    branches: [main, qa/local-public-field-ux-20261202]
     paths:
       - 'release/canary-requests/*.json'
+      - '.github/workflows/publish-windows-canary-prerelease.yml'
   workflow_dispatch:
     inputs:
       source_sha:
@@ -31,6 +32,7 @@ concurrency:
 
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     name: Build exact tested source and publish prerelease
     runs-on: windows-latest
     timeout-minutes: 65
@@ -260,3 +262,64 @@ jobs:
             --notes-file (Join-Path $out 'PRERELEASE_NOTES.md')
           if($LASTEXITCODE -ne 0){throw 'GitHub release creation failed.'}
           Write-Host "https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$env:RELEASE_TAG"
+
+  publish-prerequisites-114-limited:
+    name: Publish exact accepted Prerequisites 1.0.14 for limited home testing
+    if: github.event_name == 'push' && github.ref == 'refs/heads/qa/local-public-field-ux-20261202' && contains(github.event.head_commit.message, '[publish-prerequisites-114-limited]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: prerequisites-v1.0.14-qa.1
+      SOURCE_SHA: 08001d6928657fe61f2da052a8ebd902eb63675a
+      EXE_SHA: 97d79eb426d1f7c66b7ff047cb6cc8c955da0ebfc79f130ceb8ac81a6e7d9e61
+      EXE_NAME: SOKNA-Prerequisites-Setup-1.0.14-qa.1.exe
+    steps:
+      - name: Confirm exact successful build and accepted full-Web receipts
+        shell: bash
+        run: |
+          set -euo pipefail
+          for pair in '47463002367:08001d6928657fe61f2da052a8ebd902eb63675a' '47498839776:8f515788646268b5c5bdb5d7f27ce3cfdec17b23' '47499598463:22fc12e87720c03b39980c730d1ed40c825481a8'; do
+            run=$(echo "$pair" | cut -d: -f1)
+            head=$(echo "$pair" | cut -d: -f2)
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" | jq -e --arg head "$head" '.status=="completed" and .conclusion=="success" and .head_sha==$head'
+          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15908715231" | jq -e '.expired==false and .name=="SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE" and .workflow_run.id==47463002367 and .digest=="sha256:dfa060ff91db3d372fbb8809db13b6b7fae71e395f324155055b474cc05ef3c8"'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE
+          run-id: 47463002367
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Verify unchanged executable and prepare limited-scope release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -e --arg name "$EXE_NAME" --arg digest "$EXE_SHA" '.format=="sokna-prerequisites-artifact-v1" and .version=="1.0.14-qa.1" and .file==$name and .sha256==$digest' candidate/artifact-index.json
+          printf '%s  %s\n' "$EXE_SHA" "$EXE_NAME" > candidate/SHA256SUMS.txt
+          (cd candidate && sha256sum -c SHA256SUMS.txt)
+          cat > candidate/START-HERE-FA.md <<'EOF'
+          # SOKNA Prerequisites 1.0.14-qa.1
+          پیش‌انتشار مستقل برای تست کنترل‌شده سیستم خانه، مطابق تصمیم تجمعی نسخه ۶۷ و درخواست صریح مالک برای Pre-release.
+          
+          - همان فایل اجرایی پذیرفته‌شده، بدون بازسازی.
+          - مجاز: بررسی وضعیت، تشخیص نصب موجود، بسته پشتیبانی و تعمیر نصب استاندارد موجود با LAN خاموش.
+          - ابتدا نسخه پشتیبان معتبر تهیه کنید. مسیر نصب واقعی، Apache و MariaDB محدود به localhost، پورت موجود و نبود سیاست فعال یا نامشخص LAN باید احراز شوند.
+          - در صورت نامشخص بودن وضعیت فقط بررسی و بسته پشتیبانی انجام دهید. در صورت احراز شرایط، تعمیر نصب موجود را دستی انتخاب کنید؛ سپس سلامت سرویس‌ها و صفحه ورود localhost را بررسی کنید.
+          - فعال‌سازی یا تغییر تنظیمات LAN و فایروال هنوز پذیرفته نشده است؛ آن‌ها را اعمال نکنید. این فایل اجرایی ذاتاً LAN را قفل نمی‌کند و تعمیر ممکن است سیاست فعال قبلی را بازگرداند.
+          - استفاده عملیاتی کافه، Public، Local Update و Windows Services خارج از این تحویل هستند.
+          
+          شواهد: ساخت 47463002367، تشخیص نصب کامل 47498839776، تعمیر نصب کامل 47499598463.
+          EOF
+      - name: Publish immutable limited pre-release (no installation or rebuild)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'Existing release must not be overwritten.' >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "candidate/$EXE_NAME" candidate/SHA256SUMS.txt candidate/artifact-index.json candidate/START-HERE-FA.md \
+            --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --prerelease --latest=false \
+            --title "SOKNA Prerequisites 1.0.14-qa.1 — Limited Home QA" --notes-file candidate/START-HERE-FA.md
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isPrerelease,isDraft,tagName,url,assets | jq -e --arg tag "$RELEASE_TAG" --arg exe "$EXE_NAME" '.isPrerelease and (.isDraft|not) and .tagName==$tag and any(.assets[];.name==$exe)'
