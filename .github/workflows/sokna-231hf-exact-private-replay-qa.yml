@@ -2519,7 +2519,7 @@ jobs:
           if($p.ExitCode -ne 0){throw 'INSTALL_CANDIDATE_FAILED'}
           "SOKNA_QA_INFRA_ROOT=$root"|Out-File $env:GITHUB_ENV -Append
           "SOKNA_QA_INFRA_EXE=$(Join-Path $app 'SoknaPrerequisitesSetup.exe')"|Out-File $env:GITHUB_ENV -Append
-      - name: Real registered services: read-only discovery and support from exact 114, no LAN activation
+      - name: 'Real registered services: read-only discovery and support from exact 114, no LAN activation'
         shell: pwsh
         run: |
           # The original failure was the missing-service query returning exit 1.
