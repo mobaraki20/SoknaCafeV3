@@ -21,10 +21,10 @@ internal sealed partial class MainForm
     }
     internal void VisualState(string state,int tab=0,bool busy=false)
     {
-        var x=VisualFixture(state);_refreshing=true;try{ApplyObservation(x,true);}finally{_refreshing=false;}
+        var x=VisualFixture(state);if(state=="new")_apachePort.Value=18080;_refreshing=true;try{ApplyObservation(x,true);}finally{_refreshing=false;}
         if(state!="new")
         {
-            foreach(var d in new[]{"php","apache","mariadb"}){_currentVersions[d].Text=Artifact(d).Version;_componentHealth[d].Text=state=="recoverable"?"ثبت نشده":"در حال اجرا";_componentHealth[d].ForeColor=state=="recoverable"?SetupPalette.Warning:SetupPalette.Good;}
+            foreach(var d in new[]{"php","apache","mariadb"}){_currentVersions[d].Text=CompactVersion(Artifact(d).Version);_componentHealth[d].Text=state=="recoverable"?"ثبت نشده":"در حال اجرا";_componentHealth[d].ForeColor=state=="recoverable"?SetupPalette.Warning:SetupPalette.Good;}
         }
         _tabs.SelectedIndex=tab;
         if(busy){_progress.Value=62;_progressText.Text="در حال دریافت فایل‌های تأییدشده — ۶۲٪";_run.Enabled=false;_cancel.Enabled=true;UpdateArtifactProgress("apache",62,"در حال دریافت — ۸٫۵ از ۱۳٫۸ MB");}
@@ -79,11 +79,11 @@ internal static class PrerequisiteVisualQa
         form.StartPosition=FormStartPosition.Manual;form.Location=new Point(8,8);
         NativePaintReady(form);
         var errors=Audit(form).ToArray();
-        using var img=new Bitmap(Math.Max(1,form.ClientSize.Width),Math.Max(1,form.ClientSize.Height),PixelFormat.Format32bppArgb);
-        form.DrawToBitmap(img,new Rectangle(Point.Empty,form.ClientSize));
+        using var img=new Bitmap(Math.Max(1,form.Width),Math.Max(1,form.Height),PixelFormat.Format32bppArgb);
+        form.DrawToBitmap(img,new Rectangle(Point.Empty,form.Size));
         var file=label+".png";img.Save(Path.Combine(output,file),ImageFormat.Png);
         ShowWindow(form.Handle,0);
-        return new{label,file,width=form.ClientSize.Width,height=form.ClientSize.Height,dpi=form.DeviceDpi,errors};
+        return new{label,file,width=form.ClientSize.Width,height=form.ClientSize.Height,dpi=form.DeviceDpi,image_width=img.Width,image_height=img.Height,errors};
     }
     internal static int Run(string output)
     {
