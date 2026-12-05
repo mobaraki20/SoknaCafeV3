@@ -103,7 +103,7 @@ internal sealed partial class MainForm
         diagnostic.Controls.Add(build,0,0);
         var diagnosticBody=new Panel{Dock=DockStyle.Fill,BackColor=SetupPalette.Surface,Padding=new Padding(8)};
         _diagnosticSummary.Font=SetupPalette.Font(10f);_diagnosticSummary.Text="برای مشاهده وضعیت واقعی، «بررسی وضعیت» را اجرا کنید.";
-        _status.BorderStyle=BorderStyle.FixedSingle;_status.Font=new Font("Consolas",9.5f);_status.RightToLeft=RightToLeft.No;_status.TextAlign=HorizontalAlignment.Left;
+        _status.BorderStyle=BorderStyle.FixedSingle;_status.Font=new Font("Consolas",9.5f);_status.RightToLeft=RightToLeft.No;_status.SelectionAlignment=HorizontalAlignment.Left;
         _status.Dock=DockStyle.Fill;_status.Visible=false;diagnosticBody.Controls.Add(_status);diagnosticBody.Controls.Add(_diagnosticSummary);
         diagnostic.Controls.Add(diagnosticBody,0,1);
         var copyDetails=new Button{Text="کپی گزارش"};
