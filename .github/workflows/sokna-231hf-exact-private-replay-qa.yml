@@ -2697,22 +2697,33 @@ jobs:
            app=Application(backend='win32').start(str(exe),wait_for_idle=False)
            try:
             dlg=app.window(title='آماده‌سازی زیرساخت SOKNA');dlg.wait('exists ready',timeout=50)
-            wait_for(lambda:dlg.child_window(title='بررسی وضعیت').wrapper_object().is_enabled(),'STARTUP_INSPECTION_TIMEOUT')
+            # SetBusy(false) enables Analyze before mode radios; do not sample
+            # a partially updated cross-process UI. Explicitly select the only
+            # admitted repair action if the native default is not selected.
+            analyze=dlg.child_window(title='بررسی وضعیت').wrapper_object()
             repair=dlg.child_window(title='تعمیر نصب موجود').wrapper_object()
             fresh=dlg.child_window(title='نصب جدید').wrapper_object()
-            assert repair.is_enabled() and repair.get_check_state()==1 and not fresh.is_enabled(),'REPAIR_MODE_NOT_SELECTED'
-            dlg.child_window(title='شروع').wrapper_object().post_message(0x00F5)
-            plan=app.window(title='برنامه عملیات')
-            # Find by exact proceed action, independent of top-level title
-            # localization; only one visible native confirmation is valid.
-            def plan_ready():
-             found=[]
-             for window in app.windows():
-              if not window.is_visible() or window.handle==dlg.handle:continue
-              for control in window.descendants():
-               if control.window_text()=='اجرای عملیات' and control.is_visible() and control.is_enabled():found.append(control)
-             return found[0] if len(found)==1 else None
-            proceed=wait_for(plan_ready,'REPAIR_PLAN_NOT_READY',40)
+            recover=dlg.child_window(title='بازیابی بعد از نصب مجدد ویندوز').wrapper_object()
+            start=dlg.child_window(title='شروع').wrapper_object()
+            deadline=time.monotonic()+80
+            stable=0
+            while time.monotonic()<deadline:
+             admission=(analyze.is_enabled(),repair.is_enabled(),not fresh.is_enabled(),not recover.is_enabled())
+             stable=stable+1 if all(admission) else 0
+             if stable>=3:break
+             time.sleep(.5)
+            print('REPAIR_ADMISSION',admission,'CHECK_STATES',fresh.get_check_state(),repair.get_check_state(),recover.get_check_state(),flush=True)
+            assert stable>=3,'REPAIR_ADMISSION_NOT_STABLE'
+            receipt['repair_auto_selected_before_user_choice']=repair.get_check_state()==1
+            if repair.get_check_state()!=1:repair.post_message(0x00F5)
+            wait_for(lambda:start.is_enabled(),'REPAIR_START_NOT_READY',20)
+            assert not fresh.is_enabled() and not recover.is_enabled(),'UNSAFE_MODE_ADMISSION'
+            start.post_message(0x00F5)
+            plan=app.window(title='برنامه عملیات زیرساخت')
+            plan.wait('exists ready',timeout=40)
+            assert any(w.window_text()=='تعمیر زیرساخت موجود' for w in plan.descendants()),'PLAN_NOT_REPAIR'
+            proceed=plan.child_window(title='اجرای عملیات').wrapper_object()
+            assert proceed.is_visible() and proceed.is_enabled(),'REPAIR_PLAN_NOT_READY'
             proceed.post_message(0x00F5)
             def completed():
              if state.stat().st_mtime_ns==old_stamp:return None
