@@ -31,6 +31,7 @@ internal sealed record InstallObservation(string SelectedRoot,string? DetectedRo
     public string MariaRepairReason { get; init; }="not_verified";
     public string ApacheLanReason { get; init; }="not_verified";
     public bool CanDisableLan { get; init; }
+    public bool MariaLanOwner { get; init; }
     public string? ResolvedWebRoot { get; init; }
     public string[] LanWarnings { get; init; }=Array.Empty<string>();
 }
@@ -145,19 +146,25 @@ internal static class PrerequisiteInspection
         try
         {
             var p=LocalFixedPath(web);
-            if(p==null||!Directory.Exists(p)||Reparse(root))return null;
-            if(!Reparse(p))return p;
+            if(p==null||Reparse(root))return null;
+            var attributes=File.GetAttributes(p);
+            if((attributes&FileAttributes.Directory)==0)return null;
+            if((attributes&FileAttributes.ReparsePoint)==0)return Directory.Exists(p)?p:null;
             var info=new DirectoryInfo(p);
             if((info.Attributes&FileAttributes.ReparsePoint)==0||string.IsNullOrWhiteSpace(info.LinkTarget))return null;
             string raw=info.LinkTarget!;
-            if(raw.StartsWith(@"\\?\",StringComparison.Ordinal)||raw.StartsWith(@"\??\",StringComparison.Ordinal))raw=raw[4..];
+            bool extended=raw.StartsWith(@"\\?\",StringComparison.Ordinal)||raw.StartsWith(@"\??\",StringComparison.Ordinal);
+            if(extended){raw=raw[4..];if(raw.Length<3||!char.IsAsciiLetter(raw[0])||raw[1]!=':'||raw[2]!='\\')return null;}
+            if(Path.IsPathRooted(raw)&&!Path.IsPathFullyQualified(raw))return null;
             var target=LocalFixedPath(Path.IsPathFullyQualified(raw)?raw:Path.Combine(root,raw));
             if(target==null||Same(target,p)||Reparse(target)||!Directory.Exists(target))return null;
             // Do not accept a directory that can replace the selected root,
             // Infrastructure, or Data. The target must be an independent Web.
             bool Within(string a,string b)=>Same(a,b)||a.StartsWith(Path.TrimEndingDirectorySeparator(b)+"\\",StringComparison.OrdinalIgnoreCase);
             if(Within(root,target)||Within(target,Path.Combine(root,"Infrastructure"))||Within(target,Path.Combine(root,"Data")))return null;
-            if(!TrustedDirectoryOwner(p)||!TrustedDirectoryOwner(target))return null;
+            if(!TrustedDirectoryOwner(root)||!TrustedDirectoryOwner(p)||!TrustedDirectoryOwner(target))return null;
+            var actual=info.ResolveLinkTarget(false);
+            if(actual==null||!Same(LocalFixedPath(actual.FullName),target))return null;
             return target;
         }
         catch{return null;}
@@ -170,11 +177,11 @@ internal static class PrerequisiteInspection
                 .All(p=>File.Exists(p)&&!Reparse(p));
         }catch{return false;}
     }
-    private static string ApacheLanAdmission(string root,RegisteredService a,string? doc,int? port,bool? policy)
+    private static string ApacheLanAdmission(string root,RegisteredService a,string? doc,int? port)
     {
         if(a.Status!="registered"||!Same(a.Root,root)||!Same(a.Executable,Path.Combine(root,"Infrastructure","Apache","bin","httpd.exe"))||
            !Same(a.Config,Path.Combine(root,"Infrastructure","Apache","conf","httpd.conf")))return "apache_owner";
-        if(doc==null||port==null||policy==null)return "apache_state";
+        if(doc==null||port==null)return "apache_state";
         try{
             if(a.Config==null||a.Executable==null||!File.Exists(a.Executable)||Reparse(a.Config)||Reparse(a.Executable)||
                Reparse(Path.Combine(root,"Infrastructure"))||Reparse(LanAccess.StatePath(Path.Combine(root,"Infrastructure")))||
@@ -188,7 +195,7 @@ internal static class PrerequisiteInspection
     }
     private static string ApacheLanLabel(string reason)=>reason switch{
         "apache_owner"=>"مالکیت Apache یا فایل تنظیم فعال آن با نصب انتخابی احراز نشد.",
-        "apache_state"=>"پورت، ریشه Web یا سیاست ذخیره‌شده شبکه قابل احراز نیست.",
+        "apache_state"=>"پورت یا ریشه Web قابل احراز نیست.",
         "apache_mutable_path"=>"مسیر قابل تغییر Apache یا فایل سیاست شبکه دارای پیوند تأییدنشده است.",
         "apache_topology"=>"ساختار مدیریت‌شده Apache برای تغییر ایمن شبکه احراز نشد.",
         _=>"مالکیت یا تنظیم Apache نیازمند بررسی است."};
@@ -492,20 +499,23 @@ internal static class PrerequisiteInspection
             var lp=LanAccess.Load(Path.Combine(root,"Infrastructure"));lanEnabled=lp.Enabled;network=lp.Enabled?lp.Network:null;
         }catch{}
         bool originMatches=port!=null&&webPort==port&&web.DbEndpointStatus=="loopback";
-        string apacheLan=ApacheLanAdmission(root,a,doc,port,lanEnabled);
+        string apacheLan=ApacheLanAdmission(root,a,doc,port);
+        bool mariaLanOwner=false;
+        try{mariaLanOwner=m.Status=="registered"&&Same(m.Root,root)&&m.Executable!=null&&File.Exists(m.Executable)&&!Reparse(m.Executable)&&new[]{"mysqld.exe","mariadbd.exe"}.Any(n=>Same(m.Executable,Path.Combine(root,"Infrastructure","MariaDB","bin",n)));}catch{}
         bool webOwned=docOwned&&resolvedWeb!=null&&WebFilesSafe(resolvedWeb)&&web.LockValid&&web.BindingValid&&
             (web.State is "installed" or "legacy" or "existing")&&!string.IsNullOrWhiteSpace(web.WebVersion);
         // Binding identity is essential. Binding version drift alone is a
         // warning; before opening the listener the actual login/build is
         // validated. Never accept missing or inconsistent identity.
-        bool canLan=apacheLan=="ready"&&knownM&&m.Status=="registered"&&dataStatus=="present"&&webOwned&&originMatches;
+        bool canLan=apacheLan=="ready"&&mariaLanOwner&&webOwned&&originMatches&&lanEnabled!=null;
         var lanWarnings=new List<string>();
+        if(!knownM||dataStatus!="present")lanWarnings.Add("مسیر یا وضعیت داده نیازمند بررسی جداگانه است؛ عملیات LAN آن را تغییر نمی‌دهد.");
         if(!stateMatches||issues.Contains("saved_port_mismatch"))lanWarnings.Add("ثبت وضعیت قبلی زیرساخت با مشاهده فعلی متفاوت است؛ تغییر شبکه آن را بازنویسی نمی‌کند.");
         if(web.BindingValid&&!web.BindingCurrent)lanWarnings.Add("نسخه ثبت‌شده binding متفاوت است؛ صفحه ورود و هویت ساخت واقعی پیش از تغییر بررسی می‌شود.");
         if(web.Legacy)lanWarnings.Add("هویت معتبر از نشانگرهای تاریخی خوانده شد؛ هیچ انتقال یا adoption انجام نمی‌شود.");
         if(resolvedWeb!=null&&!Same(resolvedWeb,expectedWeb))lanWarnings.Add("مسیر Web به مقصد محلی معتبر متصل است: "+resolvedWeb);
         var reason=!layout?string.Join("؛ ",issues.Select(LayoutLabel).Distinct())+"؛ تعمیر کامل یا بازیابی نیازمند بررسی است.":state=="new"?"زیرساخت موجود در این مسیر شناسایی نشد.":state=="recoverable"?"داده موجود است؛ مسیر بازیابی زیرساخت را انتخاب کنید.":state=="existing"?"زیرساخت موجود شناسایی شد؛ نصب جدید مجاز نیست.":"وضعیت نصب ناقص یا نامشخص است؛ ابتدا جزئیات را بررسی کنید.";
-        var result=new InstallObservation(root,detected,a,m,doc,port,wildcard,dat??(servicesAbsent?expectedData:null),dataStatus,web,state,reason,layout,fresh,repair,recover,canLan,network,lanEnabled,stateStatus){SavedPort=savedPort,OriginMatches=originMatches,LastOperation=lastOperation,LayoutIssues=issues.ToArray(),PathLinks=links.Distinct().ToArray(),ApacheLanReason=apacheLan,CanDisableLan=apacheLan=="ready"&&wildcard==true,ResolvedWebRoot=docOwned?resolvedWeb:null,LanWarnings=lanWarnings.ToArray(),OriginStatus=originMatches?"matches":port==null||webPort==null||web.DbEndpointStatus=="unknown"?"unknown":"mismatch"};
+        var result=new InstallObservation(root,detected,a,m,doc,port,wildcard,dat??(servicesAbsent?expectedData:null),dataStatus,web,state,reason,layout,fresh,repair,recover,canLan,network,lanEnabled,stateStatus){SavedPort=savedPort,OriginMatches=originMatches,LastOperation=lastOperation,LayoutIssues=issues.ToArray(),PathLinks=links.Distinct().ToArray(),ApacheLanReason=apacheLan,MariaLanOwner=mariaLanOwner,CanDisableLan=apacheLan=="ready"&&wildcard==true,ResolvedWebRoot=docOwned?resolvedWeb:null,LanWarnings=lanWarnings.ToArray(),OriginStatus=originMatches?"matches":port==null||webPort==null||web.DbEndpointStatus=="unknown"?"unknown":"mismatch"};
         return result with {MariaRepairReason=MariaRepairAdmission(result)};
     }
 
@@ -513,7 +523,8 @@ internal static class PrerequisiteInspection
     {
         if(x.ApacheLanReason!="ready")return ApacheLanLabel(x.ApacheLanReason);
         if(x.ResolvedWebRoot==null)return "مقصد واقعی Web با نصب انتخابی تطبیق ندارد یا مالکیت پیوند احراز نشد.";
-        if(x.Maria.Status!="registered"||x.DataStatus!="present")return "مسیر داده MariaDB قابل احراز نیست؛ وضعیت زیرساخت را بررسی کنید.";
+        if(!x.MariaLanOwner)return "مالکیت سرویس MariaDB برای احراز شنونده محلی قابل تأیید نیست.";
+        if(x.LanEnabled==null)return "سیاست ذخیره‌شده شبکه قابل خواندن نیست؛ فعال‌سازی مجاز نیست، ولی خاموش‌کردن شنونده مدیریت‌شده مستقل است.";
         if(!x.Web.LockValid||!x.Web.BindingValid||x.Web.State is "unknown" or "inconsistent" or "partial" or "new")
             return "هویت Local Web: "+WebLabel(x.Web.State)+"؛ نشانگرهای معتبر لازم‌اند. نصب مجدد انجام ندهید.";
         if(!x.OriginMatches)return "آدرس محلی ثبت‌شده یا اتصال پایگاه داده با پورت واقعی تطبیق ندارد.";
@@ -565,6 +576,7 @@ internal static class PrerequisiteInspection
             var a=new RegisteredService("SoknaApache","registered",Path.Combine(ap,"bin","httpd.exe"),conf,root,null);
             var m=new RegisteredService("SoknaMariaDB","registered",Path.Combine(infra,"MariaDB","bin","mysqld.exe"),ini,root,null);
             Directory.CreateDirectory(Path.GetDirectoryName(a.Executable!)!);File.WriteAllText(a.Executable!,"synthetic");
+            Directory.CreateDirectory(Path.GetDirectoryName(m.Executable!)!);File.WriteAllText(m.Executable!,"synthetic");
             var existing=Inspect(root,a,m);if(existing.State!="existing"||existing.ActualPort!=18081||!existing.CanEnableLan||existing.CanInstall||!existing.CanRepair)return 50;
             var wrong=Inspect(Path.Combine(tmp,"Other"),a,m);if(wrong.State!="path_conflict"||wrong.CanInstall||wrong.CanRepair||wrong.CanEnableLan)return 51;
             var absentA=new RegisteredService("SoknaApache","not_registered",null,null,null,null);
@@ -587,7 +599,7 @@ internal static class PrerequisiteInspection
             }
             File.WriteAllText(ini,"[mysqld]\ndatadir="+db.Replace('\\','/')+"\nbind-address=127.0.0.1\n");
             var mismatched=Inspect(root,a,m with {Config=Path.Combine(tmp,"unexpected.ini")});
-            if(!mismatched.LayoutIssues.Contains("mariadb_config_mismatch")||mismatched.CanRepair||mismatched.CanEnableLan)return 57;
+            if(!mismatched.LayoutIssues.Contains("mariadb_config_mismatch")||mismatched.CanRepair||!mismatched.CanEnableLan)return 57;
             var unsafeCfg=cfg.Replace("'local-fixture'","getenv('SOKNA_INSTALLATION')");
             File.WriteAllText(c,unsafeCfg);
             var unverified=Inspect(root,a,m);
@@ -615,6 +627,12 @@ internal static class PrerequisiteInspection
             if(Inspect(root,a with{Config=Path.Combine(tmp,"other-httpd.conf")},m).CanEnableLan)return 64;
             File.WriteAllText(b,"{\"format\":\"sokna-local-installation-binding-v1\",\"installation_id\":\"wrong\",\"web_version\":\"old\"}");
             if(Inspect(root,a,m).CanEnableLan)return 65;
+            var originalApache=File.ReadAllText(conf);
+            File.WriteAllText(conf,LanAccess.Render(originalApache,doc,new LanPolicy(true,"10.0.0.0/24")));
+            File.WriteAllText(LanAccess.StatePath(infra),"{invalid");
+            var closing=Inspect(root,a,m);
+            if(!closing.CanDisableLan||closing.CanEnableLan)return 70;
+            File.Delete(LanAccess.StatePath(infra));File.WriteAllText(conf,originalApache);
             File.WriteAllText(b,"{\"format\":\"sokna-local-installation-binding-v1\",\"installation_id\":\"local-fixture\",\"web_version\":\"test-version\"}");
             File.WriteAllText(Path.Combine(web,"VERSION.txt"),"test-version");
             var target=Path.Combine(tmp,"LinkedWeb");
@@ -627,6 +645,7 @@ internal static class PrerequisiteInspection
                 security.SetOwner(sid);security.SetAccessRuleProtection(true,false);
                 foreach(var principal in new[]{sid,new SecurityIdentifier("S-1-5-18"),new SecurityIdentifier("S-1-5-32-544")}.Distinct())
                     security.AddAccessRule(new FileSystemAccessRule(principal,FileSystemRights.FullControl,InheritanceFlags.ContainerInherit|InheritanceFlags.ObjectInherit,PropagationFlags.None,AccessControlType.Allow));
+                new DirectoryInfo(root).SetAccessControl(security);
                 new DirectoryInfo(target).SetAccessControl(security);
             }
             // Native directory link, no actual service, listener or firewall.
