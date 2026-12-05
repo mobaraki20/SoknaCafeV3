@@ -1,13 +1,16 @@
 name: A23-59 R146 Public waiter scoped QA
 on:
   push:
-    branches: [qa/a23-55-finalization-clock-20261201]
+    branches: [qa/a23-55-finalization-clock-20261201, qa/local-public-field-ux-20261202]
     paths: ['.github/workflows/sokna-a23-59-r146-public-waiter.yml','release-ops/qa_a23_59_r146_public_waiter.py','release-ops/qa_a23_59_r146_waiter_fixture.php']
 permissions:
   contents: read
   actions: read
 jobs:
   browser:
+    if: github.ref != 'refs/heads/qa/local-public-field-ux-20261202' || contains(github.event.head_commit.message, '[35jw-featured-visual]')
+    env:
+      SOKNA_QA_FEATURED_CONTEXT: ${{ github.ref == 'refs/heads/qa/local-public-field-ux-20261202' && '35jw' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -17,14 +20,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 46636059930
-          name: SOKNA-A23-59-EXACT-SOURCE-QA-ONLY
+          run-id: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && '47440773253' || '46636059930' }}
+          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE' || 'SOKNA-A23-59-EXACT-SOURCE-QA-ONLY' }}
           path: ${{ runner.temp }}/source
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 46636059930
-          name: SOKNA-A23-59-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && '47444206301' || '46636059930' }}
+          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' || 'SOKNA-A23-59-PUBLIC-FACTORY-QA-NOT-INSTALL' }}
           path: ${{ runner.temp }}/factory
       - uses: actions/setup-python@v5
         with:
@@ -39,14 +42,19 @@ jobs:
           python -m playwright install --with-deps chromium
       - run: |
           set -euo pipefail
-          SOURCE=$(find "$RUNNER_TEMP/source" -type f -name 'SOKNA-A23-59-BATCH-SOURCE-QA-ONLY.zip')
-          CLEAN=$(find "$RUNNER_TEMP/factory" -type f -name 'PUBLIC-35JK-CLEAN-QA-NOT-INSTALL.zip')
+          if test "$SOKNA_QA_FEATURED_CONTEXT" = 35jw; then
+            SOURCE="$RUNNER_TEMP/source/SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip"
+            CLEAN="$RUNNER_TEMP/factory/PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip"
+          else
+            SOURCE=$(find "$RUNNER_TEMP/source" -type f -name 'SOKNA-A23-59-BATCH-SOURCE-QA-ONLY.zip')
+            CLEAN=$(find "$RUNNER_TEMP/factory" -type f -name 'PUBLIC-35JK-CLEAN-QA-NOT-INSTALL.zip')
+          fi
           test -f "$SOURCE" && test -f "$CLEAN"
           python release-ops/qa_a23_59_r146_public_waiter.py "$SOURCE" "$CLEAN" "$RUNNER_TEMP/report"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SOKNA-A23-59-R146-PUBLIC-WAITER-EVIDENCE
+          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-35JW-CURRENT-FEATURED-VISUAL-EVIDENCE' || 'SOKNA-A23-59-R146-PUBLIC-WAITER-EVIDENCE' }}
           path: ${{ runner.temp }}/report
           if-no-files-found: warn
           retention-days: 30
