@@ -2451,13 +2451,21 @@ jobs:
             assert not proceed.is_enabled() and check.get_check_state()==0
             receipt['checks']['native_component_dialog_and_default_backup_guard']=True
             flush()
-            # BM_CLICK posted to an inactive modal checkbox can be ignored.
-            # Activate the real dialog and perform the normal visible click;
-            # never set the check state programmatically or skip confirmation.
+            # A full-width RTL checkbox is not reliably activated by a center
+            # coordinate click. Exercise the normal focused keyboard interaction
+            # instead; never set the state or bypass the backup guard.
             confirm.set_focus()
-            check.click_input()
-            ready(lambda:proceed.is_enabled() and check.get_check_state()==1,'BACKUP_CONFIRMATION_NOT_EFFECTIVE',20)
-            receipt['checks']['native_backup_confirmed_by_real_click']=True
+            check.set_focus()
+            check.type_keys("{SPACE}",set_foreground=False)
+            try:
+             ready(lambda:proceed.is_enabled() and check.get_check_state()==1,'BACKUP_CONFIRMATION_NOT_EFFECTIVE',20)
+            except AssertionError:
+             receipt['backup_interaction_observed']={'method':'focused_space','checkbox_state':check.get_check_state(),'proceed_enabled':proceed.is_enabled(),'checkbox_visible':check.is_visible(),'checkbox_enabled':check.is_enabled()}
+             flush()
+             try:confirm.capture_as_image().save(str(evidence/'backup-confirmation-failure.png'))
+             except Exception:pass
+             raise
+            receipt['checks']['native_backup_confirmed_by_keyboard']=True
             flush()
             proceed.post_message(0x00F5)
             notice=app.window(title='نتیجه عملیات')
