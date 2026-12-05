@@ -1358,7 +1358,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if((& git rev-parse "HEAD:packaging/prerequisites/setup-ui/Program.cs").Trim()-cne'fe7256bcc3824a016f30d9a360ea34fc77330a08'){throw 'RECOVERY_SOURCE_DRIFT'}
-          $version=if($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.1'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14-qa.1'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10-qa.1'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9-qa.1'}else{'1.0.8-qa.1'}
+          $version=if($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.2'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14-qa.1'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10-qa.1'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9-qa.1'}else{'1.0.8-qa.1'}
           $peVersion=if($env:FIELD_BUILD -eq 'YES'){'1.0.15.0'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14.0'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10.0'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9.0'}else{'1.0.8.0'}
           $overlay=if($env:UX_BUILD -eq 'YES'){'prerequisites-114'}elseif($env:DB_BIND_BUILD -eq 'YES'){'prerequisites-110'}elseif($env:LAN_BUILD -eq 'YES'){'prerequisites-109'}else{'prerequisites-108'}
           $source="scoped-fix/release-ops/qa-local-public-field-ux-20261202/$overlay"
@@ -1418,7 +1418,7 @@ jobs:
           $out=Join-Path $env:RUNNER_TEMP 'prerequisite-visual'
           New-Item -ItemType Directory -Force $out|Out-Null
           $p=Start-Process -FilePath $app -ArgumentList '--self-test-inspection' -Wait -PassThru
-          [ordered]@{source_commit=$env:GITHUB_SHA;exe_sha256=(Get-FileHash $app).Hash.ToLowerInvariant();version=$(if($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.1'}else{'1.0.14-qa.1'});inspection_exit=$p.ExitCode;production_authorized=$false;native_lan='NOT_RUN';native_firewall='NOT_RUN'}|ConvertTo-Json|Set-Content "$out/inspection-receipt.json"
+          [ordered]@{source_commit=$env:GITHUB_SHA;exe_sha256=(Get-FileHash $app).Hash.ToLowerInvariant();version=$(if($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.2'}else{'1.0.14-qa.1'});inspection_exit=$p.ExitCode;production_authorized=$false;native_lan='NOT_RUN';native_firewall='NOT_RUN'}|ConvertTo-Json|Set-Content "$out/inspection-receipt.json"
           if($p.ExitCode-ne0){throw "INSPECTION_SELFTEST_FAILED_$($p.ExitCode)"}
           $p=Start-Process -FilePath $app -ArgumentList @('--layout-self-test',('"'+$out+'"')) -Wait -PassThru
           if($p.ExitCode-ne0){throw "VISUAL_SELFTEST_FAILED_$($p.ExitCode)"}
@@ -1426,13 +1426,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && env.UX_BUILD == 'YES'
         with:
-          name: ${{ env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-NATIVE-FIELD-VISUAL-EVIDENCE' || 'SOKNA-PREREQUISITES-114-NATIVE-VISUAL-EVIDENCE' }}
+          name: ${{ env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-QA2-NATIVE-FIELD-VISUAL-EVIDENCE' || 'SOKNA-PREREQUISITES-114-NATIVE-VISUAL-EVIDENCE' }}
           path: ${{ runner.temp }}/prerequisite-visual/
           if-no-files-found: warn
           retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-FIELD-QA-CANDIDATE' || env.UX_BUILD == 'YES' && 'SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE' || env.DB_BIND_BUILD == 'YES' && 'SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL' || env.LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-109-LAN-QA-CANDIDATE-NOT-INSTALL' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
+          name: ${{ env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-FIELD-QA2-CANDIDATE' || env.UX_BUILD == 'YES' && 'SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE' || env.DB_BIND_BUILD == 'YES' && 'SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL' || env.LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-109-LAN-QA-CANDIDATE-NOT-INSTALL' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
           path: ${{ runner.temp }}/build/installer/*
           if-no-files-found: error
           retention-days: 30
@@ -2455,9 +2455,16 @@ jobs:
           retention-days: 14
 
   prerequisite-114-readonly-discovery:
-    if: ${{ contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') || contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') || contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') }}
+    needs: prerequisite-web-compatibility-build
+    if: ${{ always() && ((contains(github.event.head_commit.message, '[prerequisites-field-115]') && needs.prerequisite-web-compatibility-build.result == 'success') || contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') || contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') || contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        web: ${{ fromJSON(contains(github.event.head_commit.message, '[prerequisites-field-115]') && '["gw","hg"]' || '["hg"]') }}
     env:
-      FULLWEB_DISCOVERY: ${{ (contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') || contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]')) && 'YES' || 'NO' }}
+      FIELD_DISCOVERY: ${{ contains(github.event.head_commit.message, '[prerequisites-field-115]') && 'YES' || 'NO' }}
+      DISCOVERY_WEB: ${{ matrix.web }}
+      FULLWEB_DISCOVERY: ${{ (contains(github.event.head_commit.message, '[prerequisites-field-115]') || contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') || contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]')) && 'YES' || 'NO' }}
       FULLWEB_REPAIR: ${{ contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && 'YES' || 'NO' }}
     runs-on: windows-latest
     timeout-minutes: 45
@@ -2482,15 +2489,15 @@ jobs:
           path: ${{ runner.temp }}/helper110
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE
-          run-id: 47463002367
+          name: ${{ env.FIELD_DISCOVERY == 'YES' && 'SOKNA-PREREQUISITES-115-FIELD-QA2-CANDIDATE' || 'SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE' }}
+          run-id: ${{ env.FIELD_DISCOVERY == 'YES' && github.run_id || 47463002367 }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/helper114
       - uses: actions/download-artifact@v4
         if: env.FULLWEB_DISCOVERY == 'YES'
         with:
-          name: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
-          run-id: 47280534122
+          name: ${{ matrix.web == 'gw' && 'SOKNA-A23-59-231GW-HOME-CAFE-LOCAL-FACTORY-QA-NOT-INSTALL' || 'SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL' }}
+          run-id: ${{ matrix.web == 'gw' && 46854358167 || 47280534122 }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/web-package
       - name: Acquire and verify all exact dependencies, install candidate on disposable volume
@@ -2587,9 +2594,18 @@ jobs:
           temp=Path(os.environ['RUNNER_TEMP'])
           fullweb=os.environ.get('FULLWEB_DISCOVERY')=='YES'
           repair_profile=os.environ.get('FULLWEB_REPAIR')=='YES'
+          field=os.environ.get('FIELD_DISCOVERY')=='YES'
+          web_profile=os.environ.get('DISCOVERY_WEB','hg')
+          expected_version='1.0.15-qa.2' if field else '1.0.14-qa.1'
+          expected_source=os.environ['GITHUB_SHA'] if field else '08001d6928657fe61f2da052a8ebd902eb63675a'
           candidate=temp/'helper114'
           idx=json.loads((candidate/'artifact-index.json').read_text(encoding='utf-8-sig'))
-          assert idx['version']=='1.0.14-qa.1' and idx['sha256']=='97d79eb426d1f7c66b7ff047cb6cc8c955da0ebfc79f130ceb8ac81a6e7d9e61'
+          assert idx['version']==expected_version and idx['file']=='SOKNA-Prerequisites-Setup-'+expected_version+'.exe'
+          if field:
+           accepted=json.loads((candidate/'inspection-receipt.json').read_text(encoding='utf-8-sig'))
+           assert accepted['version']==expected_version and accepted['source_commit']==expected_source and accepted['inspection_exit']==0
+           assert json.loads((candidate/'visual-receipt.json').read_text(encoding='utf-8-sig'))['status']=='PASS_NATIVE_LAYOUT_FIXTURES'
+          else:assert idx['sha256']=='97d79eb426d1f7c66b7ff047cb6cc8c955da0ebfc79f130ceb8ac81a6e7d9e61'
           setup=candidate/idx['file'];assert sha(setup)==idx['sha256']
           assert sha(candidate/'QA-release-lock.json')==sha(temp/'helper110'/'QA-release-lock.json')
           port=d['endpoints']['local_web']['port']
@@ -2600,8 +2616,8 @@ jobs:
           # mutation endpoint during subsequent discovery.
           if fullweb:
            import urllib.request,http.cookiejar
-           web_zip=temp/'web-package'/'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip'
-           assert sha(web_zip)=='246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59'
+           web_zip=temp/'web-package'/('LOCAL-231GW-CLEAN-WEB-QA-NOT-INSTALL.zip' if web_profile=='gw' else 'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip')
+           assert sha(web_zip)==('61faf02637a119f0b0bbacf6d2baf8c9aba2c8ccb63b99cd66818a914d252ba9' if web_profile=='gw' else '246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59')
            web=root/'Web'
            with zipfile.ZipFile(web_zip) as z:
             assert z.testzip() is None
@@ -2629,8 +2645,8 @@ jobs:
           svc_before=ps("Get-CimInstance Win32_Service|Where-Object Name -in @('SoknaApache','SoknaMariaDB')|Sort-Object Name|ForEach-Object {$_.Name+'|'+$_.PathName+'|'+$_.State+'|'+$_.ProcessId}")
           subprocess.run([str(setup),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR='+str(exe.parent)],check=True,timeout=180)
           support=Path(os.environ['ProgramData'])/'SOKNA'/'Prerequisites'/'Support'
-          receipt=dict(status='INCOMPLETE',scope='EXACT_114_READONLY_NATIVE_DISCOVERY',candidate_sha256=idx['sha256'],source_commit='08001d6928657fe61f2da052a8ebd902eb63675a',production_authorized=False,lan_activation=False,firewall_rules_changed=False,checks={})
-          if fullweb:receipt.update(scope='EXACT_114_FULL_INSTALLED_231HG_WEB_READONLY',web_sha256=sha(web_zip),fixture_migrations=94)
+          receipt=dict(status='INCOMPLETE',scope='EXACT_114_READONLY_NATIVE_DISCOVERY',candidate_sha256=idx['sha256'],source_commit=expected_source,production_authorized=False,lan_activation=False,firewall_rules_changed=False,checks={})
+          if fullweb:receipt.update(scope=('EXACT_115_QA2_FULL_INSTALLED_'+web_profile.upper()+'_WEB_READONLY' if field else 'EXACT_114_FULL_INSTALLED_231HG_WEB_READONLY'),web_sha256=sha(web_zip),fixture_migrations=94)
           def flush():
            evidence.mkdir(parents=True,exist_ok=True)
            (evidence/'discovery-native-receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
@@ -2681,7 +2697,7 @@ jobs:
              return json.loads(raw)
            result=wait_for(read,'SUPPORT_UNREADABLE')
            assert result['format']=='sokna-prerequisites-support-v2'
-           assert result['version']=='1.0.14-qa.1' and result['build'].endswith(receipt['source_commit'])
+           assert result['version']==expected_version and result['build'].endswith(receipt['source_commit'])
            return result
           def repair_only():
            # New 114 orchestration/confirmation on a real Web installation.
@@ -2798,6 +2814,11 @@ jobs:
              assert any(s['name']=='SoknaMariaDB' and s['state']=='Running' for s in runtime['services'])
              assert o['State']==('path_conflict' if wrong else 'existing'),o['State']
              assert o['CanRepair'] is (not wrong),o['Reason']
+             if field:
+              assert o['StandardLayout'] is (not wrong) and bool(o['LayoutIssues']) is wrong
+              assert o['OriginStatus']=='matches' and 'network' in result and 'security' in result
+              assert result['security']['MariaScope']=='loopback'
+              receipt['checks']['specific_layout_reasons_and_sanitized_network_security']=True
              receipt['checks']['wrong_root_safe_block' if wrong else 'real_registered_services_and_data_detected']=True
              receipt['checks']['support_actual_port_pid_rules_readonly']=True
              if fullweb and not wrong:
@@ -2818,14 +2839,19 @@ jobs:
               dialog=app.window(title='مدیریت دسترسی شبکه داخلی')
               dialog.wait('exists ready',timeout=30)
               checkbox=dialog.child_window(title='اجازه دسترسی از شبکه خصوصی').wrapper_object()
-              assert checkbox.is_enabled() and checkbox.get_check_state()==0
+              if field:
+               assert checkbox.get_check_state()==0
+               apply=dialog.child_window(title='اعمال تنظیم شبکه').wrapper_object()
+               assert not apply.is_enabled(),'UNSELECTED_POLICY_MUST_NOT_BE_APPLIED'
+               receipt['checks']['new_lan_dialog_readonly_no_activation']=True
+              else:assert checkbox.is_enabled() and checkbox.get_check_state()==0
               dialog.child_window(title='بستن').wrapper_object().post_message(0x00F5)
               receipt['checks']['actual_lan_dialog_opens_on_complete_web_without_error']=True
              preserved();flush()
             finally:
              if app.is_process_running():app.kill()
            receipt['checks']['no_service_restart_or_config_state_change']=True
-           receipt['status']='PASS_READONLY_NATIVE_DISCOVERY'
+           receipt['status']='PASS_115_FULLWEB_READONLY' if field else 'PASS_READONLY_NATIVE_DISCOVERY'
           finally:flush()
           '@
           ($s+[Environment]::NewLine+$extra)|Set-Content $p -Encoding utf8NoBOM
@@ -2837,7 +2863,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.FULLWEB_REPAIR == 'YES' && 'SOKNA-PREREQUISITES-114-FULLWEB-REPAIR-EVIDENCE' || env.FULLWEB_DISCOVERY == 'YES' && 'SOKNA-PREREQUISITES-114-FULLWEB-READONLY-EVIDENCE' || 'SOKNA-PREREQUISITES-114-READONLY-NATIVE-DISCOVERY' }}
+          name: ${{ env.FIELD_DISCOVERY == 'YES' && format('SOKNA-PREREQUISITES-115-QA2-{0}-FULLWEB-READONLY', matrix.web) || env.FULLWEB_REPAIR == 'YES' && 'SOKNA-PREREQUISITES-114-FULLWEB-REPAIR-EVIDENCE' || env.FULLWEB_DISCOVERY == 'YES' && 'SOKNA-PREREQUISITES-114-FULLWEB-READONLY-EVIDENCE' || 'SOKNA-PREREQUISITES-114-READONLY-NATIVE-DISCOVERY' }}
           path: ${{ runner.temp }}/infra-evidence/
           if-no-files-found: warn
           retention-days: 30
