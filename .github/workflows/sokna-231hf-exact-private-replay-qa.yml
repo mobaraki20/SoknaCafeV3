@@ -2603,10 +2603,16 @@ jobs:
            # The last run recorded the actual native tab class and friendly
            # type. Use its already wrapped control, not a second wrapper or
            # a text-filter query (which failed on this WinForms control).
-           def find_tabs():
-            matches=[w for w in dlg.descendants() if w.friendly_class_name()=='TabControl' and re.match(r'^WindowsForms10\.SysTabControl32(?:\.|$)',w.class_name(),re.I)]
-            return matches[0] if len(matches)==1 else None
-           tabs=wait_for(find_tabs,'UNIQUE_NATIVE_TAB_NOT_FOUND',20)
+           # re was imported inside run_mode only, not at module scope.
+           # The old wait_for suppressed NameError. Do not hide selector errors.
+           deadline=time.monotonic()+20
+           matches=[]
+           while time.monotonic()<deadline:
+            matches=[w for w in dlg.descendants() if w.friendly_class_name()=='TabControl' and w.class_name().lower().startswith('windowsforms10.systabcontrol32.')]
+            if len(matches)==1:break
+            time.sleep(.5)
+           assert len(matches)==1,('NATIVE_TAB_COUNT',[(w.class_name(),w.friendly_class_name()) for w in dlg.descendants() if 'tab' in w.class_name().lower()])
+           tabs=matches[0]
            assert tabs.tab_count()==3,('NATIVE_TAB_COUNT',tabs.tab_count())
            # Exact compiled source BuildDashboard adds Overview, Sources,
            # Diagnostics in this order; the visible, named support control
