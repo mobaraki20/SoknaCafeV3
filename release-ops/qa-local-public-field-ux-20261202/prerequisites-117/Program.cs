@@ -1272,6 +1272,8 @@ internal sealed partial class MainForm : Form
                 if(!actual.CanEnableLan||!PrerequisiteInspection.Same(actual.ResolvedWebRoot,observed.ResolvedWebRoot)||actual.Web.WebVersion!=observed.Web.WebVersion)
                     throw new InvalidOperationException("مقصد Web پس از راه‌اندازی تغییر کرد؛ بازگشت لازم است.");
                 VerifyLanDatabaseIsolation(actual);
+                if(!PrerequisiteDiagnostics.Security(PrerequisiteDiagnostics.ReadRuntime(actual)).CanConsiderLan)
+                    throw new InvalidOperationException("حفاظت شبکه پس از راه‌اندازی احراز نشد؛ بازگشت لازم است.");
             }
             if (persist) LanAccess.Save(InfraPath(),requested);
             _apachePort.Value=before.Port;
