@@ -14,7 +14,7 @@ internal sealed partial class MainForm
             status="observed",
             services=new[]{new{name="SoknaApache",state="Running",pid=100},new{name="SoknaMariaDB",state="Running",pid=101}},
             listeners=new[]{
-                new{address="127.0.0.1",port=18081,pid=100,parent_pid=0,apache_executable_match=true,mariadb_executable_match=false},
+                new{address="127.0.0.1",port=field?18080:18081,pid=100,parent_pid=0,apache_executable_match=true,mariadb_executable_match=false},
                 new{address=field?"0.0.0.0":"127.0.0.1",port=3306,pid=101,parent_pid=0,apache_executable_match=false,mariadb_executable_match=true}},
             firewall_status="observed",
             profiles=new[]{"Private","Public","Domain"}.Select(n=>new{name=n,enabled=field&&n!="Public"?"False":"True",default_inbound="Block",local_rules="True",inbound_rules="True"}).ToArray(),
@@ -27,7 +27,7 @@ internal sealed partial class MainForm
         const string root=@"D:\SOKNA";
         if(state=="field"){
             var v=VisualFixture("existing");
-            return v with {State="settings_review",StandardLayout=false,CanRepair=false,CanEnableLan=false,Reason="تطبیق یکی از تنظیمات نصب احراز نشده است؛ نصب جدید یا تعمیر مجاز نیست.",LayoutIssues=new[]{"layout_not_verified"},OriginStatus="unknown",OriginMatches=false,Web=v.Web with {State="unknown",BindingValid=false,BindingCurrent=false,LockValid=false,WebVersion="3.0.0-g6.2-workspace.231gw-a23-59-followup-qa-20261202",Error="identity_unreadable_or_unsupported",IdentityStage="config_parse",IdentityDetail="config_literal_unrecognized"}};
+            return v with {ActualPort=18080,SavedPort=18080,State="settings_review",StandardLayout=false,CanRepair=false,CanEnableLan=false,Reason="تطبیق یکی از تنظیمات نصب احراز نشده است؛ نصب جدید یا تعمیر مجاز نیست.",LayoutIssues=new[]{"layout_not_verified"},OriginStatus="unknown",OriginMatches=false,Web=v.Web with {State="unknown",BindingValid=false,BindingCurrent=false,LockValid=false,WebVersion="3.0.0-g6.2-workspace.231gw-a23-59-followup-qa-20261202",Error="identity_unreadable_or_unsupported",IdentityStage="config_parse",IdentityDetail="config_literal_unrecognized"}};
         }
         bool fresh=state=="new",conflict=state=="path_conflict",recover=state=="recoverable";
         string real=conflict?@"E:\SOKNA":root;
@@ -48,6 +48,7 @@ internal sealed partial class MainForm
         }
         if(state=="field"||state=="existing"){
             var runtime=VisualRuntime(state=="field");_runtime=runtime;
+            if(state=="field"){_componentHealth["mariadb"].Text="شنونده نیازمند بررسی";_componentHealth["mariadb"].ForeColor=SetupPalette.Warning;_lanStatus.Text="شبکه: پیش‌شرط امنیتی نیازمند بررسی";_lanStatus.ForeColor=SetupPalette.Warning;}
             RenderDiagnosticSummary(x,runtime,VisualAdapters(x.ActualPort));
             _status.Text=JsonSerializer.Serialize(new{observation=x,runtime,security=PrerequisiteDiagnostics.Security(runtime),network=VisualAdapters(x.ActualPort)},new JsonSerializerOptions{WriteIndented=true});
         }
@@ -117,6 +118,8 @@ internal static class PrerequisiteVisualQa
         Directory.CreateDirectory(output);var rows=new List<object>();
         try
         {
+            var fieldSecurity=PrerequisiteDiagnostics.Security(MainForm.VisualRuntime(true));
+            if(fieldSecurity.CanConsiderLan||fieldSecurity.MariaScope!="non_loopback"||fieldSecurity.FirewallState!="disabled"||fieldSecurity.DisabledProfiles.Length!=2||!PrerequisiteDiagnostics.Security(MainForm.VisualRuntime(false)).CanConsiderLan)return 74;
             foreach(var size in new[]{new Size(960,600),new Size(1100,660),new Size(1280,720)})
             {
                 using var f=new MainForm(true){ClientSize=size};f.VisualState("existing");
@@ -128,7 +131,12 @@ internal static class PrerequisiteVisualQa
                     f.VisualTechnical();rows.Add(Capture(f,output,"field-technical-ltr"));
                     using(var p=f.VisualPlan(false))rows.Add(Capture(p,output,"repair-plan"));
                     using(var p=f.VisualLan(false))rows.Add(Capture(p,output,"lan-ready"));
-                    using(var p=f.VisualLan(true))rows.Add(Capture(p,output,"field-lan-blocked"));
+                    using(var p=f.VisualLan(true)){
+                        var combo=Desc(p).OfType<ComboBox>().Single();
+                        var apply=Desc(p).OfType<Button>().Single(b=>b.Text=="اعمال تنظیم شبکه");
+                        if(combo.Items.Count!=1||apply.Enabled||combo.Items[0] is not AdapterObservation {SuggestedUrl:not null})return 75;
+                        rows.Add(Capture(p,output,"field-lan-blocked"));
+                    }
                 }
             }
             var json=JsonSerializer.SerializeToElement(rows);
