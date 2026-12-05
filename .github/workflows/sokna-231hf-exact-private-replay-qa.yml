@@ -29,7 +29,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -74,7 +74,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -2223,13 +2223,14 @@ jobs:
           retention-days: 14
 
   prerequisite-110-mariadb-native:
-    if: ${{ contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') }}
+    if: ${{ contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') || contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') }}
     strategy:
       fail-fast: false
       matrix:
-        route: [fresh, repair-existing]
+        route: ${{ fromJSON(contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && '["repair-existing"]' || '["fresh","repair-existing"]') }}
     env:
       SOKNA_DB_QA_ROUTE: ${{ matrix.route }}
+      DB_ONLY_117: ${{ contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && 'YES' || 'NO' }}
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -2247,8 +2248,8 @@ jobs:
           path: ${{ runner.temp }}/helper
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL
-          run-id: 47456182346
+          name: ${{ env.DB_ONLY_117 == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-CANDIDATE' || 'SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL' }}
+          run-id: ${{ env.DB_ONLY_117 == 'YES' && 47519044806 || 47456182346 }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/helper110
       - name: Acquire and verify all exact dependencies, install candidate on disposable volume
@@ -2261,7 +2262,8 @@ jobs:
           if($index.sha256 -cne 'e2d865fd7a4679b38710b4a658eb9ae005b6af6ba9ebfeb95a26c55b7b0f31bd'){throw '108_PIN_MISMATCH'}
           $next=Join-Path $env:RUNNER_TEMP 'helper110'
           $nextIndex=Get-Content "$next/artifact-index.json" -Raw|ConvertFrom-Json
-          if($nextIndex.sha256 -cne 'f2d27b05d26d6dd4ecd6517ebdd6e9bf89d23529cfdc3552c9cbeb6497ea71c0'){throw '110_PIN_MISMATCH'}
+          $expected=if($env:DB_ONLY_117 -eq 'YES'){'5304c397e3b2d2324dd94574e4ce569ab4a2c37e987e7fbd54fe771e51e52a2c'}else{'f2d27b05d26d6dd4ecd6517ebdd6e9bf89d23529cfdc3552c9cbeb6497ea71c0'}
+          if($nextIndex.sha256 -cne $expected){throw 'EXACT_CANDIDATE_PIN_MISMATCH'}
           if((Get-FileHash (Join-Path $next $nextIndex.file) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $nextIndex.sha256){throw '110_HASH_MISMATCH'}
           if((Get-FileHash "$next/QA-release-lock.json" -Algorithm SHA256).Hash -cne (Get-FileHash "$dir/QA-release-lock.json" -Algorithm SHA256).Hash){throw 'DEPENDENCY_LOCK_DRIFT'}
           if(@(Get-Service -ErrorAction Stop|Where-Object Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor','SoknaApache','SoknaMariaDB')).Count-ne0){throw 'EXISTING_SERVICE'}
@@ -2346,6 +2348,7 @@ jobs:
           def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
           temp=Path(os.environ['RUNNER_TEMP'])
           route=os.environ['SOKNA_DB_QA_ROUTE']
+          component_only=os.environ.get('DB_ONLY_117')=='YES'
           assert route in ('fresh','repair-existing')
           port=d['endpoints']['local_web']['port']
           assert port==18080 and d['endpoints']['local_web']['host']=='127.0.0.1'
@@ -2403,6 +2406,69 @@ jobs:
            assert index['sha256']==expected==sha(setup)
            subprocess.run([str(setup),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR='+str(exe.parent)],check=True,timeout=180)
            assert exe.is_file()
+          def independent_repair():
+           # New user-facing component action only. No full repair, Web setup,
+           # LAN Apply action, firewall modification or network reconfiguration.
+           pinned='5304c397e3b2d2324dd94574e4ce569ab4a2c37e987e7fbd54fe771e51e52a2c'
+           receipt.update(scope='EXACT_117_QA2_MARIADB_COMPONENT_REPAIR',installer_117_sha256=pinned,installer_110_sha256=None)
+           before_bind,before_addresses=db()
+           assert before_bind in ('','0.0.0.0','*','::') and any(x in ('0.0.0.0','::') for x in before_addresses)
+           saved_state=state.read_bytes()
+           # Preserve a real backup of the synthetic data before confirmation.
+           dumps=list((root/'Infrastructure'/'MariaDB').rglob('mariadb-dump.exe')) or list((root/'Infrastructure'/'MariaDB').rglob('mysqldump.exe'))
+           assert dumps
+           backup=temp/'sokna-qa-marker-backup.sql'
+           with backup.open('wb') as out:
+            subprocess.run([str(dumps[0]),'--host=127.0.0.1','--user=root','--single-transaction','--databases','sokna_qa_preserve'],env=dict(os.environ,MYSQL_PWD=password),stdout=out,check=True,timeout=60)
+           assert b'20261205' in backup.read_bytes()
+           def fw():
+            return ps("Get-NetFirewallProfile -PolicyStore ActiveStore | Sort-Object Name | ForEach-Object {$_.Name+'|'+$_.Enabled+'|'+$_.DefaultInboundAction}; Get-NetFirewallRule -PolicyStore ActiveStore | Where-Object Group -eq 'SOKNA Local LAN v1' | Sort-Object Name | ForEach-Object {$_.Name+'|'+$_.Enabled+'|'+$_.Action+'|'+$_.Profile}")
+           before_fw=fw()
+           install_helper(temp/'helper110',pinned)
+           assert sha(exe)!=original_exe and ini.read_bytes()==original_ini
+           preserved()
+           def ready(fn,label,seconds=75):
+            until=time.monotonic()+seconds
+            while time.monotonic()<until:
+             if fn():return
+             time.sleep(.5)
+            raise AssertionError(label)
+           app=Application(backend='win32').start(str(exe),wait_for_idle=False)
+           try:
+            dlg=app.window(title='آماده‌سازی زیرساخت SOKNA');dlg.wait('exists ready',timeout=50)
+            lan_button=dlg.child_window(title='مدیریت دسترسی شبکه داخلی').wrapper_object()
+            ready(lambda:lan_button.is_enabled(),'LAN_DIAGNOSTIC_DIALOG_UNAVAILABLE')
+            lan_button.post_message(0x00F5)
+            dialog=app.window(title='مدیریت دسترسی شبکه داخلی');dialog.wait('exists ready',timeout=40)
+            fix=dialog.child_window(title='اصلاح MariaDB').wrapper_object()
+            ready(lambda:fix.is_enabled(),'DB_ONLY_ACTION_NOT_ADMITTED')
+            apply=dialog.child_window(title='اعمال تنظیم شبکه').wrapper_object()
+            assert not apply.is_enabled()
+            fix.post_message(0x00F5)
+            confirm=app.window(title='اصلاح محدود MariaDB');confirm.wait('exists ready',timeout=90)
+            proceed=confirm.child_window(title='اصلاح MariaDB').wrapper_object()
+            check=confirm.child_window(title='از داده‌های سامانه نسخه پشتیبان معتبر دارم.').wrapper_object()
+            assert not proceed.is_enabled() and check.get_check_state()==0
+            check.post_message(0x00F5)
+            ready(lambda:proceed.is_enabled() and check.get_check_state()==1,'BACKUP_CONFIRMATION_NOT_EFFECTIVE',20)
+            proceed.post_message(0x00F5)
+            notice=app.window(title='نتیجه عملیات')
+            notice.wait('exists ready',timeout=180)
+            assert any(w.window_text()=='اصلاح محدود MariaDB انجام شد' for w in notice.descendants()),'DB_ONLY_RESULT_NOT_SUCCESS'
+            notice.child_window(title='بستن').wrapper_object().post_message(0x00F5)
+            assert ini.read_bytes().startswith(original_ini) and ini.read_bytes()!=original_ini
+            assert any(p.read_bytes()==original_ini for p in ini.parent.glob('my.ini.sokna-bind-backup-*'))
+            preserved();receipt['same_host_nonloopback_addresses_refused']=isolated()
+            assert state.read_bytes()==saved_state and fw()==before_fw
+            receipt['checks'].update(exact_component_action_and_confirmation=True,actual_original_config_backup=True,db_marker_and_web_and_apache_preserved=True,actual_owned_loopback=True,unchanged_infrastructure_state_and_firewall=True)
+            receipt['status']='PASS_MARIADB_NATIVE_SCOPE_ONLY'
+           finally:
+            if app.is_process_running():app.kill()
+          if component_only:
+           flush()
+           try:independent_repair()
+           finally:probe.unlink(missing_ok=True);flush()
+           sys.exit(0)
           flush()
           try:
            preserved()
@@ -2454,6 +2520,7 @@ jobs:
           ($s+[Environment]::NewLine+$extra)|Set-Content $p -Encoding utf8NoBOM
           pip install pywinauto
           if($LASTEXITCODE -ne 0){throw 'UI_AUTOMATION_UNAVAILABLE'}
+          $env:PYTHONIOENCODING="utf-8"
           python qa/sokna-prerequisites-real/windows-ui.py "$env:SOKNA_QA_INFRA_EXE" "$env:SOKNA_QA_INFRA_ROOT" "$env:RUNNER_TEMP/infra-evidence"
           if($LASTEXITCODE -ne 0){throw 'MARIADB_NATIVE_QA_FAILED'}
           $r=Get-Content "$env:RUNNER_TEMP/infra-evidence/mariadb-native-receipt.json" -Raw|ConvertFrom-Json
@@ -2461,7 +2528,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SOKNA-PREREQUISITES-110-MARIADB-${{ matrix.route }}-RECEIPT-ONLY
+          name: ${{ env.DB_ONLY_117 == 'YES' && 'SOKNA-PREREQUISITES-117-QA2-MARIADB-COMPONENT-RECEIPT' || format('SOKNA-PREREQUISITES-110-MARIADB-{0}-RECEIPT-ONLY', matrix.route) }}
           path: ${{ runner.temp }}/infra-evidence/
           if-no-files-found: warn
           retention-days: 14
