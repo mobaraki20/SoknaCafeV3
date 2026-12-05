@@ -19,7 +19,7 @@ internal static class PrerequisiteInspection
         if(string.IsNullOrWhiteSpace(value))return null;
         try { var x=Environment.ExpandEnvironmentVariables(value.Trim().Trim('"'));return Path.IsPathFullyQualified(x)?Path.TrimEndingDirectorySeparator(Path.GetFullPath(x)):null; }catch{return null;}
     }
-    internal static bool Same(string? a,string? b) => a!=null&&b!=null&&string.Equals(Full(a),Full(b),StringComparison.OrdinalIgnoreCase);
+    internal static bool Same(string? a,string? b) => Full(a) is { } left&&Full(b) is { } right&&string.Equals(left,right,StringComparison.OrdinalIgnoreCase);
     private static string? StandardRoot(string? exe,string component,string[] names)
     {
         if(exe==null||!names.Contains(Path.GetFileName(exe),StringComparer.OrdinalIgnoreCase))return null;
@@ -207,12 +207,12 @@ internal static class PrerequisiteInspection
                 var iniText=Small(ini);
                 if(!Regex.IsMatch(iniText,@"(?im)^[ \t]*!include")){
                     var matches=Regex.Matches(iniText,@"(?im)^[ \t]*datadir[ \t]*=[ \t]*([^\r\n;#]+)");
-                    if(matches.Count==1)dat=Full(matches[0].Groups[1].Value);
+                    if(matches.Count>0){var dirs=matches.Select(x=>Full(x.Groups[1].Value)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();if(dirs.Length==1)dat=dirs[0];}
                 }
             }
         }catch{}
         var expectedWeb=Path.Combine(root,"Web");var expectedData=Path.Combine(root,"Data","MariaDB");
-        var markerRoot=doc!=null&&Path.GetFileName(doc).Equals("public",StringComparison.OrdinalIgnoreCase)?Path.GetDirectoryName(doc):null;
+        var markerRoot=doc!=null&&string.Equals(Path.GetFileName(doc),"public",StringComparison.OrdinalIgnoreCase)?Path.GetDirectoryName(doc):null;
         var web=Markers(markerRoot!=null?Path.GetDirectoryName(markerRoot)??root:root,markerRoot??expectedWeb);
         var dataStatus="unknown";
         try{
