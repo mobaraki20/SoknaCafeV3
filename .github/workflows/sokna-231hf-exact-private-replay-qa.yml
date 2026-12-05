@@ -26,7 +26,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -71,7 +71,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -2447,3 +2447,221 @@ jobs:
           path: ${{ runner.temp }}/infra-evidence/
           if-no-files-found: warn
           retention-days: 14
+
+  prerequisite-114-readonly-discovery:
+    if: ${{ contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 82e8c3f6f88fdff7a8908d857cbc3f2bf256c0cc
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL
+          run-id: 47309002298
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL
+          run-id: 47456182346
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper110
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE
+          run-id: 47463002367
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/helper114
+      - name: Acquire and verify all exact dependencies, install candidate on disposable volume
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $dir=Join-Path $env:RUNNER_TEMP 'helper'
+          $index=Get-Content "$dir/artifact-index.json" -Raw|ConvertFrom-Json
+          $setup=Join-Path $dir $index.file
+          if($index.sha256 -cne 'e2d865fd7a4679b38710b4a658eb9ae005b6af6ba9ebfeb95a26c55b7b0f31bd'){throw '108_PIN_MISMATCH'}
+          $next=Join-Path $env:RUNNER_TEMP 'helper110'
+          $nextIndex=Get-Content "$next/artifact-index.json" -Raw|ConvertFrom-Json
+          if($nextIndex.sha256 -cne 'f2d27b05d26d6dd4ecd6517ebdd6e9bf89d23529cfdc3552c9cbeb6497ea71c0'){throw '110_PIN_MISMATCH'}
+          if((Get-FileHash (Join-Path $next $nextIndex.file) -Algorithm SHA256).Hash.ToLowerInvariant() -cne $nextIndex.sha256){throw '110_HASH_MISMATCH'}
+          if((Get-FileHash "$next/QA-release-lock.json" -Algorithm SHA256).Hash -cne (Get-FileHash "$dir/QA-release-lock.json" -Algorithm SHA256).Hash){throw 'DEPENDENCY_LOCK_DRIFT'}
+          if(@(Get-Service -ErrorAction Stop|Where-Object Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor','SoknaApache','SoknaMariaDB')).Count-ne0){throw 'EXISTING_SERVICE'}
+          if((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $index.sha256){throw 'HELPER_HASH_MISMATCH'}
+          $lock=Get-Content "$dir/QA-release-lock.json" -Raw|ConvertFrom-Json
+          $cache=Join-Path $env:ProgramData 'SOKNA/PrerequisiteCache'
+          New-Item -ItemType Directory -Force $cache|Out-Null
+          foreach($a in $lock.artifacts|Where-Object dependency -in @('php','apache','mariadb')){
+            $target=Join-Path $cache $a.filename
+            $urls=@($a.source_url)+@($a.fallback_urls)
+              if($a.dependency -eq 'php'){$urls+=('https://downloads.php.net/~windows/releases/archives/'+$a.filename)}
+              $ok=$false
+              foreach($url in $urls){
+                Remove-Item $target -ErrorAction SilentlyContinue
+                & curl.exe --location --fail --silent --show-error --max-time 180 --output $target $url
+                if($LASTEXITCODE -eq 0 -and (Test-Path $target) -and (Get-Item $target).Length -eq $a.size -and (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant() -eq $a.sha256){$ok=$true;break}
+              }
+              if(-not $ok){throw "DEPENDENCY_UNAVAILABLE_$($a.dependency)"}
+            if((Get-Item $target).Length -ne $a.size -or (Get-FileHash $target -Algorithm SHA256).Hash.ToLowerInvariant() -ne $a.sha256){throw "DEPENDENCY_HASH_WRONG_$($a.dependency)"}
+            Write-Host "VERIFIED $($a.dependency) $($a.version)"
+          }
+          $vol=Get-CimInstance Win32_LogicalDisk|Where-Object { $_.DriveType -eq 3 -and $_.DeviceID -ne $env:SystemDrive -and $_.FreeSpace -gt 3GB }|Select-Object -First 1
+          if(-not $vol){throw 'NO_REAL_NON_SYSTEM_VOLUME'}
+          $root=Join-Path ($vol.DeviceID+'\') ("Sokna-Infra-QA-"+$env:GITHUB_RUN_ID)
+          $app=Join-Path ($vol.DeviceID+'\') ("Sokna-Helper-QA-"+$env:GITHUB_RUN_ID)
+          if((Test-Path $root) -or (Test-Path $app)){throw 'QA_PATH_EXISTS'}
+          $initial=Join-Path $next $nextIndex.file
+          $p=Start-Process -FilePath $initial -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="'+$app+'"')) -Wait -PassThru
+          if($p.ExitCode -ne 0){throw 'INSTALL_CANDIDATE_FAILED'}
+          "SOKNA_QA_INFRA_ROOT=$root"|Out-File $env:GITHUB_ENV -Append
+          "SOKNA_QA_INFRA_EXE=$(Join-Path $app 'SoknaPrerequisitesSetup.exe')"|Out-File $env:GITHUB_ENV -Append
+      - name: Real registered services: read-only discovery and support from exact 114, no LAN activation
+        shell: pwsh
+        run: |
+          # The original failure was the missing-service query returning exit 1.
+          # Enumerate existing services with a strict error policy; zero matches
+          # are valid, but any actual existing SOKNA service still blocks the test.
+          $p='qa/sokna-prerequisites-real/windows-ui.py'
+          $old="Get-Service -Name SoknaApache,SoknaMariaDB -ErrorAction SilentlyContinue"
+          $new='Get-Service -ErrorAction Stop | Where-Object { $_.Name -in @(''SoknaApache'',''SoknaMariaDB'') }'
+          $s=Get-Content $p -Raw
+          if(([regex]::Matches($s,[regex]::Escape($old))).Count-ne1){throw 'INFRA_HARNESS_ANCHOR_DRIFT'}
+          $s=$s.Replace($old,$new).Replace("`r`n","`n")
+          # Select the root edit structurally from the pinned MainForm pathLayout.
+          $oldUi=@'
+            fields=dlg.descendants(class_name_re=r'WindowsForms10\.EDIT\..*')
+            roots=[w for w in fields if ':\\' in w.window_text()]
+            assert len(roots)==1,'cannot identify root edit'
+            roots[0].set_edit_text(str(root))
+          '@
+          $newUi=@'
+            from pywinauto.controls.win32_controls import EditWrapper
+            import re
+            is_edit=lambda w: bool(re.match(r'^(?:WindowsForms10\.)?EDIT(?:\.|$)',w.class_name(),re.I))
+            browse=dlg.child_window(title='انتخاب مسیر').wrapper_object()
+            row=browse.rectangle()
+            roots=[w for w in browse.parent().children() if is_edit(w) and not (w.style() & 0x20) and row.top <= (w.rectangle().top+w.rectangle().bottom)//2 <= row.bottom]
+            assert len(roots)==1,'ROOT_SIBLING_COUNT='+str(len(roots))
+            root_edit=EditWrapper(roots[0].handle)
+            root_edit.set_edit_text(str(root))
+            assert Path(root_edit.text_block()).resolve()==root,'ROOT_READBACK_MISMATCH'
+            fields=[EditWrapper(w.handle) for w in dlg.descendants() if is_edit(w)]
+          '@
+          $oldUi=$oldUi.Replace("`r`n","`n")
+          $newUi=$newUi.Replace("`r`n","`n")
+          if(([regex]::Matches($s,[regex]::Escape($oldUi))).Count-ne1){throw 'INFRA_ROOT_HARNESS_ANCHOR_DRIFT'}
+          $s=$s.Replace($oldUi,$newUi)
+          # Only instantiate the already accepted 108 baseline. This test never
+          # invokes LAN management, modifies firewall policy or changes a NIC.
+          $boundary="d=run_mode('install','نصب جدید')"
+          $at=$s.IndexOf($boundary)
+          if($at-lt0){throw 'FRESH_HARNESS_ANCHOR_DRIFT'}
+          $s=$s.Substring(0,$at+$boundary.Length)
+          $anchor="  deadline=time.monotonic()+600"
+          if(([regex]::Matches($s,[regex]::Escape($anchor))).Count-ne1){throw 'STATE_ANCHOR_DRIFT'}
+          $s=$s.Replace($anchor,"  deadline=time.monotonic()+600")
+          $extra=@'
+          import hashlib,zipfile
+          from pywinauto.controls.win32_controls import EditWrapper
+          def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+          temp=Path(os.environ['RUNNER_TEMP'])
+          candidate=temp/'helper114'
+          idx=json.loads((candidate/'artifact-index.json').read_text(encoding='utf-8-sig'))
+          assert idx['version']=='1.0.14-qa.1' and idx['sha256']=='97d79eb426d1f7c66b7ff047cb6cc8c955da0ebfc79f130ceb8ac81a6e7d9e61'
+          setup=candidate/idx['file'];assert sha(setup)==idx['sha256']
+          assert sha(candidate/'QA-release-lock.json')==sha(temp/'helper110'/'QA-release-lock.json')
+          port=d['endpoints']['local_web']['port']
+          assert port==18080
+          protected=[state,root/'Infrastructure'/'Apache'/'conf'/'httpd.conf',root/'Data'/'MariaDB'/'my.ini']
+          assert all(p.exists() for p in protected)
+          before={str(p):sha(p) for p in protected}
+          svc_before=ps("Get-CimInstance Win32_Service|Where-Object Name -in @('SoknaApache','SoknaMariaDB')|Sort-Object Name|ForEach-Object {$_.Name+'|'+$_.PathName+'|'+$_.State+'|'+$_.ProcessId}")
+          subprocess.run([str(setup),'/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/DIR='+str(exe.parent)],check=True,timeout=180)
+          support=Path(os.environ['ProgramData'])/'SOKNA'/'Prerequisites'/'Support'
+          receipt=dict(status='INCOMPLETE',scope='EXACT_114_READONLY_NATIVE_DISCOVERY',candidate_sha256=idx['sha256'],source_commit='08001d6928657fe61f2da052a8ebd902eb63675a',production_authorized=False,lan_activation=False,firewall_rules_changed=False,checks={})
+          def flush():
+           evidence.mkdir(parents=True,exist_ok=True)
+           (evidence/'discovery-native-receipt.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
+          def wait_for(pred,label,seconds=75):
+           deadline=time.monotonic()+seconds
+           while time.monotonic()<deadline:
+            try:
+             v=pred()
+             if v:return v
+            except Exception:pass
+            time.sleep(.5)
+           raise AssertionError(label)
+          def preserved():
+           assert all(sha(Path(p))==h for p,h in before.items()),'CONFIG_OR_STATE_CHANGED'
+           assert ps("Get-CimInstance Win32_Service|Where-Object Name -in @('SoknaApache','SoknaMariaDB')|Sort-Object Name|ForEach-Object {$_.Name+'|'+$_.PathName+'|'+$_.State+'|'+$_.ProcessId}")==svc_before,'SERVICE_CHANGED'
+           assert not (root/'Infrastructure'/'lan-access-v1.json').exists()
+          def report_for(app,dlg):
+           tabs=dlg.descendants(class_name_re=r'.*SysTabControl32.*')
+           assert len(tabs)==1
+           tabs[0].select(2)
+           button=dlg.child_window(title='ساخت بسته پشتیبانی').wrapper_object()
+           wait_for(lambda:button.is_visible() and button.is_enabled(),'SUPPORT_NOT_READY')
+           prior=set(support.glob('*.zip')) if support.exists() else set()
+           button.post_message(0x00F5)
+           new=wait_for(lambda:next(iter(set(support.glob('*.zip'))-prior),None),'NO_SUPPORT_FILE')
+           def read():
+            with zipfile.ZipFile(new) as z:
+             assert z.namelist()==['diagnostics.json'],z.namelist()
+             raw=z.read('diagnostics.json')
+             assert password.encode() not in raw
+             return json.loads(raw)
+           result=wait_for(read,'SUPPORT_UNREADABLE')
+           assert result['format']=='sokna-prerequisites-support-v2'
+           assert result['version']=='1.0.14-qa.1' and result['build'].endswith(receipt['source_commit'])
+           return result
+          flush()
+          try:
+           for wrong in (False,True):
+            app=Application(backend='win32').start(str(exe),wait_for_idle=False)
+            try:
+             dlg=app.window(title='آماده‌سازی زیرساخت SOKNA');dlg.wait('exists ready',timeout=50)
+             browse=dlg.child_window(title='انتخاب مسیر').wrapper_object()
+             wait_for(lambda:dlg.child_window(title='بررسی وضعیت').wrapper_object().is_enabled(),'STARTUP_INSPECTION_TIMEOUT')
+             if wrong:
+              row=browse.rectangle()
+              candidates=[w for w in browse.parent().children() if 'EDIT' in w.class_name().upper() and row.top <= (w.rectangle().top+w.rectangle().bottom)//2 <= row.bottom]
+              assert len(candidates)==1
+              EditWrapper(candidates[0].handle).set_edit_text(str(root.parent/('Sokna-Other-QA-'+os.environ['GITHUB_RUN_ID'])))
+              dlg.child_window(title='بررسی وضعیت').wrapper_object().post_message(0x00F5)
+              wait_for(lambda:dlg.child_window(title='بررسی وضعیت').wrapper_object().is_enabled(),'WRONG_ROOT_INSPECTION_TIMEOUT')
+             result=report_for(app,dlg)
+             o=result['observation'];runtime=result['runtime']
+             assert Path(o['DetectedRoot']).resolve()==root,'DETECTED_ROOT_MISMATCH'
+             assert o['ActualPort']==port and Path(o['DocumentRoot']).resolve()==root/'Web'/'public'
+             assert Path(o['ActualData']).resolve()==root/'Data'/'MariaDB'
+             assert o['DataStatus']=='present' and not o['CanInstall'] and not o['CanEnableLan']
+             assert runtime['status']=='observed' and runtime['effective_connectivity_verified'] is False
+             assert any(s['name']=='SoknaApache' and s['state']=='Running' for s in runtime['services'])
+             assert any(s['name']=='SoknaMariaDB' and s['state']=='Running' for s in runtime['services'])
+             assert o['State']==('path_conflict' if wrong else 'existing'),o['State']
+             assert o['CanRepair'] is (not wrong),o['Reason']
+             receipt['checks']['wrong_root_safe_block' if wrong else 'real_registered_services_and_data_detected']=True
+             receipt['checks']['support_actual_port_pid_rules_readonly']=True
+             preserved();flush()
+            finally:
+             if app.is_process_running():app.kill()
+           receipt['checks']['no_service_restart_or_config_state_change']=True
+           receipt['status']='PASS_READONLY_NATIVE_DISCOVERY'
+          finally:flush()
+          '@
+          ($s+[Environment]::NewLine+$extra)|Set-Content $p -Encoding utf8NoBOM
+          pip install pywinauto
+          if($LASTEXITCODE -ne 0){throw 'UI_AUTOMATION_UNAVAILABLE'}
+          python qa/sokna-prerequisites-real/windows-ui.py "$env:SOKNA_QA_INFRA_EXE" "$env:SOKNA_QA_INFRA_ROOT" "$env:RUNNER_TEMP/infra-evidence"
+          if($LASTEXITCODE -ne 0){throw 'NATIVE_DISCOVERY_FAILED'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-PREREQUISITES-114-READONLY-NATIVE-DISCOVERY
+          path: ${{ runner.temp }}/infra-evidence/
+          if-no-files-found: warn
+          retention-days: 30
