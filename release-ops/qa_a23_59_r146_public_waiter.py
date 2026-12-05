@@ -8,13 +8,16 @@ SOURCE='fc4ff35db3bf5660a1e009641807d5ebeac3700a9a41400a1768559a1fcb31ed'
 CLEAN='bd32b98c2bfc63c79cd46b1374e4aca3fda212e74dbbba7b8a61e85750c309c7'
 def main():
  src,clean,out=map(P,sys.argv[1:])
+ featured=os.environ.get('SOKNA_QA_FEATURED_CONTEXT')=='35jw'
+ source_sha='61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d' if featured else SOURCE
+ clean_sha='5ef2a8395aae5a1529008a1bfd8edb502dcc8e7b6138d794b140a83d75a5fc3b' if featured else CLEAN
  assert os.environ.get('GITHUB_ACTIONS')=='true'
- assert H(src.read_bytes())==SOURCE and H(clean.read_bytes())==CLEAN
+ assert H(src.read_bytes())==source_sha and H(clean.read_bytes())==clean_sha
  out.mkdir(parents=True,exist_ok=False)
  with zipfile.ZipFile(src) as z:
   assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
-  files={n.split('/',2)[2]:z.read(n) for n in z.namelist() if n.startswith('source/public/')}
- assert len(files)==259
+  files={n:z.read(n) for n in z.namelist() if not n.endswith('/')} if featured else {n.split('/',2)[2]:z.read(n) for n in z.namelist() if n.startswith('source/public/')}
+ assert len(files)==(267 if featured else 259)
  root=out.parent/'exact-public'
  for n,v in files.items():
   assert n and not P(n).is_absolute() and '..' not in P(n).parts and chr(92) not in n
@@ -27,8 +30,9 @@ def main():
  with zipfile.ZipFile(clean) as z:
   pins={n:H(files[n]) for n in [renderer]+sorted(p.lstrip('/') for p in paths)}
   for n,h in pins.items():assert H(z.read(n))==h,n
- receipt={'status':'INCOMPLETE','source_sha256':SOURCE,'clean_sha256':CLEAN,'asset_hashes':pins,'cases':[],'scope':'actual Public renderer and browser assets; synthetic waiter API, real browser origin storage; no backend or field acceptance','production_authorized':False}
+ receipt={'status':'INCOMPLETE','source_sha256':source_sha,'clean_sha256':clean_sha,'asset_hashes':pins,'cases':[],'scope':'actual Public renderer and browser assets; synthetic waiter API, real browser origin storage; no backend or field acceptance','production_authorized':False}
  def flush():(out/'receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2)+'\n')
+ if featured: receipt['scope']='35jw exact current featured and discount layout and waiter error visibility only, actual assets, synthetic transport; no real backend, physical device, or complete REG003 acceptance'
  flush()
  with sync_playwright() as pw:
   b=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
@@ -61,17 +65,41 @@ def main():
     page.goto('http://qa.invalid/fixture',wait_until='domcontentloaded')
     assert page.evaluate("()=>{localStorage.setItem('qa_origin','ok');return localStorage.getItem('qa_origin')==='ok'}")
     waiter=page.locator('[data-sg-waiter]');modal=page.locator('[data-sg-waiter-confirm-modal]');ok=modal.locator('[data-sg-waiter-confirm]');no=modal.locator('[data-sg-close-layer]');toast=page.locator('[data-sg-toast]')
-    waiter.click();modal.wait_for();no.click();modal.wait_for(state='hidden');assert not any(x['path']=='/qa/waiter' for x in calls);row['checks']['decline_no_write']=True
-    waiter.click();modal.wait_for();ok.click();toast.wait_for();assert 'فراخوان آزمایشی رد شد.' in toast.inner_text() and 'is-error' in toast.get_attribute('class');assert modal.is_visible();ok.click(trial=True);no.click(trial=True);shot('error');row['checks']['rejected_error_dialog_retained']=True
-    state['fail']=False;ok.click();modal.wait_for(state='hidden');page.wait_for_function("document.querySelector('[data-sg-toast]').textContent.includes('گارسون مطلع شد')");assert 'is-error' not in toast.get_attribute('class');shot('success');row['checks']['success_feedback_dialog_closed']=True
-    waiter.click();modal.wait_for();ok.click();modal.wait_for(state='hidden');page.wait_for_function("document.querySelector('[data-sg-toast]').textContent.includes('فراخوان لغو شد')");assert [x['body']['action'] for x in calls if x['path']=='/qa/waiter' and x['body']['action']!='status']==['create','create','cancel'];shot('cancel');row['checks']['cancel_feedback_exact_mutations']=True
-    assert not errors,errors;assert not any(x['path']=='/qa/create' for x in calls);row['status']='PASS'
+    if featured:
+     cards=page.locator('[data-sg-featured-item]')
+     assert cards.count()==4,'four_featured_cards'
+     discounted=cards.locator('[data-sg-bundle-saving-card]')
+     assert discounted.count()==1,'one_comparison_in_featured'
+     current=cards.first.locator('.sg-bundle-current')
+     expected=page.evaluate("new Intl.NumberFormat('fa-IR').format(100000)+' تومان'")
+     assert current.inner_text()==expected,'actual_sale_price'
+     assert discounted.inner_text()==page.evaluate("new Intl.NumberFormat('fa-IR').format(125000)"),'reference_price'
+     geom=cards.evaluate_all("""cs=>cs.map(c=>{const r=c.getBoundingClientRect(),m=c.querySelector('.sg-featured-media').getBoundingClientRect();return {width:r.width,height:r.height,mediaWidth:m.width,mediaHeight:m.height}})""")
+     assert all(x['width']>0 and x['height']>0 and abs(x['mediaWidth']-x['mediaHeight'])<=2 for x in geom),geom
+     assert max(x['height'] for x in geom)-min(x['height'] for x in geom)<=2,geom
+     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),'page_horizontal_overflow'
+     row['geometry']=geom;row['checks']['featured_price_and_layout']=True
+     cards.first.scroll_into_view_if_needed();shot('featured')
+     waiter.click();modal.wait_for();ok.click();toast.wait_for()
+     assert 'فراخوان آزمایشی رد شد.' in toast.inner_text() and modal.is_visible()
+     ok.click(trial=True);no.click(trial=True)
+     box=toast.bounding_box();assert box and box['x']>=-1 and box['x']+box['width']<=w+1 and box['y']>=-1 and box['y']+box['height']<=821,box
+     shot('feedback');row['checks']['current_layout_keeps_error_and_actions_visible']=True
+     assert not errors,errors;assert not any(x['path']=='/qa/create' for x in calls)
+     assert [x['body']['action'] for x in calls if x['path']=='/qa/waiter' and x['body']['action']!='status']==['create']
+     row['status']='PASS'
+    else:
+     waiter.click();modal.wait_for();no.click();modal.wait_for(state='hidden');assert not any(x['path']=='/qa/waiter' for x in calls);row['checks']['decline_no_write']=True
+     waiter.click();modal.wait_for();ok.click();toast.wait_for();assert 'فراخوان آزمایشی رد شد.' in toast.inner_text() and 'is-error' in toast.get_attribute('class');assert modal.is_visible();ok.click(trial=True);no.click(trial=True);shot('error');row['checks']['rejected_error_dialog_retained']=True
+     state['fail']=False;ok.click();modal.wait_for(state='hidden');page.wait_for_function("document.querySelector('[data-sg-toast]').textContent.includes('گارسون مطلع شد')");assert 'is-error' not in toast.get_attribute('class');shot('success');row['checks']['success_feedback_dialog_closed']=True
+     waiter.click();modal.wait_for();ok.click();modal.wait_for(state='hidden');page.wait_for_function("document.querySelector('[data-sg-toast]').textContent.includes('فراخوان لغو شد')");assert [x['body']['action'] for x in calls if x['path']=='/qa/waiter' and x['body']['action']!='status']==['create','create','cancel'];shot('cancel');row['checks']['cancel_feedback_exact_mutations']=True
+     assert not errors,errors;assert not any(x['path']=='/qa/create' for x in calls);row['status']='PASS'
    except Exception as e:
     row['status']='FAIL';row['error']=str(e)[:2000]
     try:shot('failure')
     except Exception:pass
    row['calls']=calls;row['page_errors']=errors;receipt['cases'].append(row);flush();print(w,row['status'],row.get('error',''),flush=True);ctx.close()
   b.close()
- receipt['status']='PASS_SCOPED_PUBLIC_WAITER' if len(receipt['cases'])==2 and all(r['status']=='PASS' for r in receipt['cases']) else 'BLOCKED_SCOPED_PUBLIC_WAITER'
+ receipt['status']=('PASS_CURRENT_FEATURED_SCOPE' if featured else 'PASS_SCOPED_PUBLIC_WAITER') if len(receipt['cases'])==2 and all(r['status']=='PASS' for r in receipt['cases']) else 'BLOCKED_SCOPED_PUBLIC_WAITER'
  flush();return 0 if receipt['status'].startswith('PASS') else 1
 if __name__=='__main__':sys.exit(main())
