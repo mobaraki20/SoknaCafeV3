@@ -1192,6 +1192,15 @@ internal sealed partial class MainForm : Form
         }
     }
 
+    private static void VerifyLanDatabaseIsolation(InstallObservation x)
+    {
+        // Unlike repair, LAN changes do not write the DB config or data.
+        // Confirm exact selected service ownership and the live loopback
+        // listener; a historical data/config location is not a veto.
+        if(!x.MariaLanOwner||x.Maria.Executable==null||!MariaBindPolicy.Isolated(x.Maria.Executable))
+            throw new InvalidOperationException("مالکیت یا محدودسازی واقعی شنونده MariaDB احراز نشد. در صورت نیاز اصلاح مستقل پایگاه داده را اجرا کنید.");
+    }
+
     // Only the existing Apache service and our own firewall rules are affected.
     // Always install a safe loopback configuration before changing rules.
     private void ApplyLanPolicy(LanPolicy requested, bool persist)
@@ -1203,7 +1212,7 @@ internal sealed partial class MainForm : Form
         if(requested.Enabled)
         {
             if(!observed.CanEnableLan)throw new InvalidOperationException(PrerequisiteInspection.LanReason(observed));
-            VerifyMariaLoopback();
+            VerifyLanDatabaseIsolation(observed);
             var runtime=PrerequisiteDiagnostics.ReadRuntime(observed);
             if(!PrerequisiteDiagnostics.Security(runtime).CanConsiderLan)
                 throw new InvalidOperationException("حفاظت مؤثر شبکه یا محدودسازی MariaDB احراز نشد؛ هیچ تنظیمی تغییر نکرد.");
@@ -1220,7 +1229,9 @@ internal sealed partial class MainForm : Form
         LanAccess.VerifyServiceOwner(httpd, conf);
         var original = File.ReadAllBytes(conf); var oldText = File.ReadAllText(conf, Encoding.UTF8);
         var before = LanAccess.ReadListener(oldText);
-        var previous = LanAccess.Load(InfraPath());
+        LanPolicy previous;
+        try{previous=LanAccess.Load(InfraPath());}
+        catch when(!requested.Enabled){previous=LanPolicy.Off;}
         if (before.Enabled && !previous.Enabled && requested.Enabled)
             throw new InvalidOperationException("هویت سیاست شبکه قبلی نامشخص است؛ ابتدا شبکه را غیرفعال کنید.");
         var wasRunning = string.Equals(ServiceStatus("SoknaApache"), "RUNNING", StringComparison.OrdinalIgnoreCase);
@@ -1251,10 +1262,17 @@ internal sealed partial class MainForm : Form
                 if(!ready.CanEnableLan||!PrerequisiteInspection.Same(ready.ResolvedWebRoot,observed.ResolvedWebRoot)||
                    ready.Web.WebVersion!=observed.Web.WebVersion)
                     throw new InvalidOperationException("مقصد یا هویت Web هنگام عملیات تغییر کرد؛ بازگشت لازم است.");
-                VerifyMariaLoopback();
+                VerifyLanDatabaseIsolation(ready);
             }
             LanAccess.WriteAtomic(conf, bytes.GetBytes(target));
             StartApacheAt(before.Port,requested,verifyWeb:requested.Enabled);
+            if(requested.Enabled)
+            {
+                var actual=PrerequisiteInspection.Inspect(RootPath());
+                if(!actual.CanEnableLan||!PrerequisiteInspection.Same(actual.ResolvedWebRoot,observed.ResolvedWebRoot)||actual.Web.WebVersion!=observed.Web.WebVersion)
+                    throw new InvalidOperationException("مقصد Web پس از راه‌اندازی تغییر کرد؛ بازگشت لازم است.");
+                VerifyLanDatabaseIsolation(actual);
+            }
             if (persist) LanAccess.Save(InfraPath(),requested);
             _apachePort.Value=before.Port;
             Log($"LAN policy applied. Enabled={requested.Enabled}; Port={before.Port}; Network={requested.Network}");
