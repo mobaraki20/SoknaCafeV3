@@ -99,8 +99,9 @@ internal sealed partial class MainForm
         var sourceScroll=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=SetupPalette.Canvas};
         sourceScroll.Controls.Add(BuildArtifactSourcesBox());sources.Controls.Add(sourceScroll);
         var diagnostic=Table(1,3);diagnostic.RowStyles.Add(new RowStyle(SizeType.Absolute,34));diagnostic.RowStyles.Add(new RowStyle(SizeType.Percent,100));diagnostic.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
-        var build=Caption("هویت ساخت: "+BuildIdentity,false,true);build.AutoEllipsis=true;
-        diagnostic.Controls.Add(build,0,0);
+        var identity=Table(2,1);identity.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));identity.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));
+        var build=Caption(BuildIdentity,false,true);build.AutoEllipsis=true;_detailsTip.SetToolTip(build,BuildIdentity);identity.Controls.Add(build,0,0);identity.Controls.Add(Caption("هویت ساخت"),1,0);
+        diagnostic.Controls.Add(identity,0,0);
         var diagnosticBody=new Panel{Dock=DockStyle.Fill,BackColor=SetupPalette.Surface,Padding=new Padding(8)};
         _diagnosticSummary.Font=SetupPalette.Font(10f);_diagnosticSummary.Text="برای مشاهده وضعیت واقعی، «بررسی وضعیت» را اجرا کنید.";
         _status.BorderStyle=BorderStyle.FixedSingle;_status.Font=new Font("Consolas",9.5f);_status.RightToLeft=RightToLeft.No;_status.SelectionAlignment=HorizontalAlignment.Left;
@@ -227,6 +228,9 @@ internal sealed partial class MainForm
             _diagnosticSummary.SelectionColor=SetupPalette.Text;_diagnosticSummary.SelectionFont=SetupPalette.Font(9.8f);_diagnosticSummary.AppendText(state+"\n");
             _diagnosticSummary.SelectionColor=SetupPalette.Muted;_diagnosticSummary.AppendText("اقدام: "+next+"\n\n");
         }
+        Line("پایگاه داده",sec.DatabaseText+" وضعیت داده: "+(x.DataStatus=="present"?"موجود":x.DataStatus=="missing"?"یافت نشد":"نامشخص"),
+            sec.MariaScope=="non_loopback"?"پس از احراز مالکیت سرویس و بکاپ، تعمیر استاندارد MariaDB را محلی می‌کند؛ فایل‌ها را دستی تغییر ندهید.":"پورت 3306 باید فقط محلی بماند.",sec.MariaScope!="loopback");
+        Line("حفاظت فایروال",sec.FirewallText,"سیاست عمومی فایروال خودکار تغییر نمی‌کند. تا احراز حفاظت مؤثر، شبکه داخلی را فعال نکنید.",!sec.FirewallQualified);
         Line("مسیر و نصب",x.StandardLayout?"مسیرهای زیرساخت با قرارداد استاندارد منطبق‌اند.":x.Reason,
             x.StandardLayout?(x.CanRepair?"در صورت نیاز پس از بکاپ معتبر، تعمیر نصب موجود را انتخاب کنید.":"وضعیت نصب را بررسی کنید."):"هیچ نصب جدید یا تعمیر روی مسیر نامطمئن انجام ندهید؛ بسته پشتیبانی بسازید.",!x.StandardLayout);
         Line("هویت Local Web",PrerequisiteInspection.WebLabel(x.Web.State)+"؛ "+(x.Web.State=="unknown"?"خواندن هویت در یکی از مراحل ناموفق بود.":x.Web.State=="installed"?"هویت، قفل و اتصال نسخه منطبق‌اند.":"هویت یا اتصال نسخه نیازمند بررسی است."),
@@ -234,9 +238,6 @@ internal sealed partial class MainForm
         string apache=report is { } r?PrerequisiteDiagnostics.ServiceHealth(r,"SoknaApache",x.ActualPort):"وضعیت واقعی هنوز خوانده نشده";
         string php=File.Exists(Path.Combine(x.SelectedRoot,"Infrastructure","PHP","php.exe"))?"فایل PHP موجود؛ اجرای مفسر در این بررسی آزموده نشده.":"وجود فایل PHP احراز نشده.";
         Line("Apache و PHP",apache+"؛ "+php+(x.ActualPort is int p?"\nآدرس روی کامپیوتر: "+Technical($"http://127.0.0.1:{p}/"):"\nپورت واقعی احراز نشد."),"در صورت خطا پس از بررسی مسیر، از تعمیر استاندارد استفاده کنید.");
-        Line("پایگاه داده",sec.DatabaseText+" وضعیت داده: "+(x.DataStatus=="present"?"موجود":x.DataStatus=="missing"?"یافت نشد":"نامشخص"),
-            sec.MariaScope=="non_loopback"?"پس از احراز مالکیت سرویس و بکاپ، تعمیر استاندارد MariaDB را محلی می‌کند؛ فایل‌ها را دستی تغییر ندهید.":"پورت 3306 باید فقط محلی بماند.",sec.MariaScope!="loopback");
-        Line("حفاظت فایروال",sec.FirewallText,"سیاست عمومی فایروال خودکار تغییر نمی‌کند. تا احراز حفاظت مؤثر، شبکه داخلی را فعال نکنید.",!sec.FirewallQualified);
         string net=adapters.Length==0?"رابط IPv4 فعال احراز نشده یا هنوز بررسی نشده.":string.Join("\n",adapters.Select(a=>Technical(a.Address+"/"+a.Prefix+" | "+a.Subnet)+" — "+NetworkCategoryFa(a.Category)));
         Line("شبکه داخلی",(x.Wildcard==true?"شنونده شبکه تنظیم شده؛ اتصال واقعی تأیید نشده.":x.Wildcard==false?"شنونده Apache محلی است؛ LAN خاموش.":"وضعیت شنونده نامشخص.")+"\n"+net,
             "مدیریت شبکه داخلی برای مشاهده آدرس‌ها؛ آدرس پیشنهادی به معنای تأیید اتصال نیست.",!sec.CanConsiderLan||!x.CanEnableLan);
@@ -348,7 +349,7 @@ internal sealed partial class MainForm
         };
         f.Shown+=async(_,_)=>{if(!preview){await ObserveNetwork();if(!closed)timer.Start();}};
         timer.Tick+=async(_,_)=>await ObserveNetwork();
-        f.FormClosed+=(_,_)=>{closed=true;timer.Stop();timer.Dispose();};
+        f.FormClosed+=(_,_)=>{closed=true;timer.Stop();};
         f.Disposed+=(_,_)=>{closed=true;timer.Stop();timer.Dispose();};
         t.Controls.Add(Flow(apply,close),0,8);f.Controls.Add(t);StyleTree(f);f.CancelButton=close;
         RefreshAddresses(preview?VisualAdapters(x.ActualPort):PrerequisiteDiagnostics.Network(null,x.ActualPort));return f;
