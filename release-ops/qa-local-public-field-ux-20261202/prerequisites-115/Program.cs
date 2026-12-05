@@ -637,7 +637,7 @@ internal sealed partial class MainForm : Form
 
     private void RefreshModeHelp()
     {
-        _modeHelp.Text=SelectedMode() switch
+        _modeHelp.Text=!_install.Checked&&!_repair.Checked&&!_recover.Checked?"هیچ عملیات تغییردهنده‌ای انتخاب یا مجاز نشده است؛ ابتدا وضعیت را بررسی کنید.":SelectedMode() switch
         {
             OperationMode.Install=>"نصب اجزای زیرساخت؛ Web جداگانه نصب می‌شود.",
             OperationMode.Repair=>"تعمیر زیرساخت با حفظ داده و پورت موجود.",
