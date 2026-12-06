@@ -8,10 +8,10 @@ permissions:
   actions: read
 jobs:
   browser:
-    if: github.ref != 'refs/heads/qa/local-public-field-ux-20261202' || (contains(github.event.head_commit.message, '[35jw-featured-visual]') || contains(github.event.head_commit.message, '[35jw-emergency-visual]'))
+    if: github.ref != 'refs/heads/qa/local-public-field-ux-20261202' || (contains(github.event.head_commit.message, '[35jw-featured-visual]') || contains(github.event.head_commit.message, '[35jw-emergency-visual]') || contains(github.event.head_commit.message, '[231hg-featured-visual]'))
     env:
       SOKNA_QA_EMERGENCY_VISUAL: ${{ contains(github.event.head_commit.message, '[35jw-emergency-visual]') && 'YES' || 'NO' }}
-      SOKNA_QA_FEATURED_CONTEXT: ${{ github.ref == 'refs/heads/qa/local-public-field-ux-20261202' && '35jw' || '' }}
+      SOKNA_QA_FEATURED_CONTEXT: ${{ contains(github.event.head_commit.message, '[231hg-featured-visual]') && '231hg' || github.ref == 'refs/heads/qa/local-public-field-ux-20261202' && '35jw' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -21,14 +21,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && '47440773253' || '46636059930' }}
-          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE' || 'SOKNA-A23-59-EXACT-SOURCE-QA-ONLY' }}
+          run-id: ${{ env.SOKNA_QA_FEATURED_CONTEXT != '' && '47440773253' || '46636059930' }}
+          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT != '' && 'SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE' || 'SOKNA-A23-59-EXACT-SOURCE-QA-ONLY' }}
           path: ${{ runner.temp }}/source
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && '47444206301' || '46636059930' }}
-          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' || 'SOKNA-A23-59-PUBLIC-FACTORY-QA-NOT-INSTALL' }}
+          run-id: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '231hg' && '47280534122' || env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && '47444206301' || '46636059930' }}
+          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '231hg' && 'SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL' || env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' || 'SOKNA-A23-59-PUBLIC-FACTORY-QA-NOT-INSTALL' }}
           path: ${{ runner.temp }}/factory
       - uses: actions/setup-python@v5
         with:
@@ -43,7 +43,10 @@ jobs:
           python -m playwright install --with-deps chromium
       - run: |
           set -euo pipefail
-          if test "$SOKNA_QA_FEATURED_CONTEXT" = 35jw; then
+          if test "$SOKNA_QA_FEATURED_CONTEXT" = 231hg; then
+            SOURCE="$RUNNER_TEMP/source/SOKNA-LOCAL-231HG-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip"
+            CLEAN="$RUNNER_TEMP/factory/LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip"
+          elif test "$SOKNA_QA_FEATURED_CONTEXT" = 35jw; then
             SOURCE="$RUNNER_TEMP/source/SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip"
             CLEAN="$RUNNER_TEMP/factory/PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip"
           else
@@ -60,7 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.SOKNA_QA_EMERGENCY_VISUAL == 'YES' && 'SOKNA-35JW-EMERGENCY-RENDER-VISUAL-EVIDENCE' || env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-35JW-CURRENT-FEATURED-VISUAL-EVIDENCE' || 'SOKNA-A23-59-R146-PUBLIC-WAITER-EVIDENCE' }}
+          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '231hg' && 'SOKNA-231HG-CURRENT-FEATURED-VISUAL-EVIDENCE' || env.SOKNA_QA_EMERGENCY_VISUAL == 'YES' && 'SOKNA-35JW-EMERGENCY-RENDER-VISUAL-EVIDENCE' || env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-35JW-CURRENT-FEATURED-VISUAL-EVIDENCE' || 'SOKNA-A23-59-R146-PUBLIC-WAITER-EVIDENCE' }}
           path: ${{ runner.temp }}/report
           if-no-files-found: warn
           retention-days: 30
