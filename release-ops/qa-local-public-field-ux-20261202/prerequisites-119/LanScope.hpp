@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <stdexcept>
+#include <string>
 
 namespace sokna::lan {
 // No firewall profile enable flags enter the policy. Trust is the explicitly
