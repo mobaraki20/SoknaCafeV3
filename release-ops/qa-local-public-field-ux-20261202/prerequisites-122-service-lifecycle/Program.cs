@@ -1168,7 +1168,7 @@ internal sealed partial class MainForm : Form
         });
     }
 
-    private void StartApacheAt(ApacheScm scm,int port, LanPolicy expected, bool verifyWeb = false)
+    private void StartApacheAt(ApacheScm scm,string root,int port,LanPolicy expected,bool verifyWeb=false)
     {
         scm.Start();
         if (!WaitForPort(port, TimeSpan.FromSeconds(30)) ||
@@ -1180,12 +1180,12 @@ internal sealed partial class MainForm : Form
             throw new InvalidOperationException("شنونده واقعی Apache با سیاست شبکه تطبیق ندارد.");
         if (expected.Enabled)
         {
-            var current=PrerequisiteInspection.Inspect(RootPath());
+            var current=PrerequisiteInspection.Inspect(root);
             if(!current.CanEnableLan||PrerequisiteDiagnostics.ServiceHealth(PrerequisiteDiagnostics.ReadRuntime(current),"SoknaApache",port)!="در حال اجرا")
                 throw new InvalidOperationException("مالکیت شنونده و هویت Web پس از راه‌اندازی احراز نشد.");
             var ips = LanAccess.Addresses(expected.Network);
             if (ips.Length == 0) throw new InvalidOperationException("IP شبکه انتخاب‌شده دیگر موجود نیست.");
-            var version=PrerequisiteInspection.Markers(RootPath(),WebPath()).WebVersion;
+            var version=PrerequisiteInspection.Markers(root,Path.Combine(root,"Web")).WebVersion;
             if(verifyWeb&&(string.IsNullOrWhiteSpace(version)||!VerifyLoginSurface($"http://127.0.0.1:{port}/",version)||!ips.Any(ip=>VerifyLoginSurface($"http://{ip}:{port}/",version))))
                 throw new InvalidOperationException("صفحه ورود معتبر و منابع ضروری Web از آدرس محلی و شبکه پاسخ ندادند؛ تنظیم بازگردانده می‌شود.");
         }
@@ -1204,7 +1204,7 @@ internal sealed partial class MainForm : Form
     // Always install a safe loopback configuration before changing rules.
     private sealed class LanOperationReceipt
     {
-        public DateTime StartedUtc {get;}=DateTime.UtcNow;
+        public DateTime StartedUtc {get;init;}=DateTime.UtcNow;
         public string Stage {get;set;}="preflight";
         public string? PrimaryStage {get;set;}
         public string? PrimaryCode {get;set;}
@@ -1213,26 +1213,57 @@ internal sealed partial class MainForm : Form
         public string? RollbackCode {get;set;}
         public int? RollbackNativeError {get;set;}
         public string Result {get;set;}="in_progress";
-        public List<ApacheScm.Observation> ServiceEvents {get;}=new();
+        public List<ApacheScm.Observation> ServiceEvents {get;init;}=new();
     }
     private LanOperationReceipt? _lastLanOperation;
     private static string FailureCode(Exception e)=>e is ApacheScm.Failure f?f.Code:e.GetType().Name;
-    private void ApplyLanPolicy(LanPolicy requested,bool persist,Action<string>? progress=null)
+    private static string LanReceiptPath(string root)
+    {
+        string key=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(root).ToUpperInvariant()))).ToLowerInvariant();
+        return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),"SOKNA","Prerequisites","lan-operation-"+key+".json");
+    }
+    private static LanOperationReceipt? ReadLanReceipt(string root)
+    {
+        try{
+            string path=LanReceiptPath(root);
+            if(!File.Exists(path)||PrerequisiteInspection.IsReparsePath(path)||new FileInfo(path).Length>256*1024)return null;
+            return JsonSerializer.Deserialize<LanOperationReceipt>(File.ReadAllText(path));
+        }catch{return null;}
+    }
+    private static void SaveLanReceipt(string root,LanOperationReceipt receipt)
+    {
+        try{
+            string path=LanReceiptPath(root);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if(PrerequisiteInspection.IsReparsePath(path))return;
+            LanAccess.WriteAtomic(path,JsonSerializer.SerializeToUtf8Bytes(receipt));
+        }catch{} // support retains in-session receipt if persistence fails
+    }
+    private void ApplyLanPolicy(LanPolicy requested,bool persist)
+    {
+        _apachePort.Value=ExecuteLanPolicy(RootPath(),requested,persist,null);
+    }
+    private async Task ApplyLanPolicyAsync(string root,LanPolicy requested,IProgress<string> progress)
+    {
+        _apachePort.Value=await Task.Run(()=>ExecuteLanPolicy(root,requested,true,progress.Report));
+    }
+    private int ExecuteLanPolicy(string root,LanPolicy requested,bool persist,Action<string>? progress)
     {
         var receipt=new LanOperationReceipt();_lastLanOperation=receipt;
         void Stage(string code,string message){receipt.Stage=code;progress?.Invoke(message);}
         void Record(ApacheScm.Observation o){if(receipt.ServiceEvents.Count<1000)receipt.ServiceEvents.Add(o);}
         void Primary(Exception e){receipt.PrimaryStage??=receipt.Stage;receipt.PrimaryCode??=FailureCode(e);receipt.PrimaryNativeError??=(e as ApacheScm.Failure)?.NativeError;}
         try{
-            ApplyLanPolicyCore(requested,persist,Stage,Record,Primary,receipt);
-            receipt.Result="success";
+            int port=ApplyLanPolicyCore(root,requested,persist,Stage,Record,Primary,receipt);
+            receipt.Result="success";return port;
         }catch(Exception e){Primary(e);receipt.Result="failure";throw;}
+        finally{SaveLanReceipt(root,receipt);}
     }
-    private void ApplyLanPolicyCore(LanPolicy requested,bool persist,Action<string,string> stage,Action<ApacheScm.Observation> record,Action<Exception> primary,LanOperationReceipt receipt)
+    private int ApplyLanPolicyCore(string root,LanPolicy requested,bool persist,Action<string,string> stage,Action<ApacheScm.Observation> record,Action<Exception> primary,LanOperationReceipt receipt)
     {
         stage("preflight","۱. بررسی هویت نصب و شرایط شبکه");
         requested = LanAccess.Validate(requested);
-        var observed=PrerequisiteInspection.Inspect(RootPath());
+        var observed=PrerequisiteInspection.Inspect(root);
         if(observed.ApacheLanReason!="ready"||observed.DocumentRoot==null)
             throw new InvalidOperationException(PrerequisiteInspection.LanReason(observed));
         if(requested.Enabled)
@@ -1250,13 +1281,13 @@ internal sealed partial class MainForm : Form
             if(string.IsNullOrWhiteSpace(observed.Web.WebVersion)||!VerifyLoginSurface($"http://127.0.0.1:{observed.ActualPort}/",observed.Web.WebVersion))
                 throw new InvalidOperationException("صفحه ورود محلی یا هویت ساخت و منابع آن تأیید نشد؛ شبکه تغییر نکرد.");
         }
-        var conf = ApacheConf(); var httpd = ApacheExe();
+        var conf=Path.Combine(root,"Infrastructure","Apache","conf","httpd.conf");var httpd=Path.Combine(root,"Infrastructure","Apache","bin","httpd.exe");
         var webPublic=observed.DocumentRoot;
         LanAccess.VerifyServiceOwner(httpd, conf);
         var original=ApacheLanFiles.Read(conf);
         var before=(original.Port,original.Enabled);
          LanPolicy previous;
-        try{previous=LanAccess.Load(InfraPath());}
+        try{previous=LanAccess.Load(Path.Combine(root,"Infrastructure"));}
         catch when(!requested.Enabled){previous=LanPolicy.Off;}
         if (before.Enabled && !original.MatchesPolicy(previous) && requested.Enabled)
             throw new InvalidOperationException("هویت سیاست شبکه قبلی نامشخص است؛ ابتدا شبکه را غیرفعال کنید.");
@@ -1267,7 +1298,7 @@ internal sealed partial class MainForm : Form
         var target=original.Render(webPublic,requested);
         ValidateApacheCandidate(httpd,safe);
         ValidateApacheCandidate(httpd,target);
-        var rechecked=PrerequisiteInspection.Inspect(RootPath());
+        var rechecked=PrerequisiteInspection.Inspect(root);
         if(rechecked.ApacheLanReason!="ready"||!PrerequisiteInspection.Same(observed.DocumentRoot,rechecked.DocumentRoot)||
            rechecked.ActualPort!=observed.ActualPort||!original.MatchesDisk()||
            (requested.Enabled&&(!rechecked.CanEnableLan||!PrerequisiteInspection.Same(observed.ResolvedWebRoot,rechecked.ResolvedWebRoot)||
@@ -1275,7 +1306,7 @@ internal sealed partial class MainForm : Form
             throw new InvalidOperationException("مسیر، مقصد Web یا تنظیم فعال تغییر کرده است؛ عملیات انجام نشد.");
         var suffix = ".sokna-lan-backup-" + DateTime.UtcNow.ToString("yyyyMMdd-HHmmssfff") + "-" + Guid.NewGuid().ToString("N");
         original.Backup(suffix);
-        var statePath=LanAccess.StatePath(InfraPath()); var oldState=File.Exists(statePath)?File.ReadAllBytes(statePath):null;
+        var statePath=LanAccess.StatePath(Path.Combine(root,"Infrastructure")); var oldState=File.Exists(statePath)?File.ReadAllBytes(statePath):null;
         if(oldState != null) File.WriteAllBytes(statePath+suffix,oldState);
         bool mutationStarted=false;
         try
@@ -1293,7 +1324,7 @@ internal sealed partial class MainForm : Form
             LanAccess.Firewall(httpd,before.Port,requested);
             if(requested.Enabled)
             {
-                var ready=PrerequisiteInspection.Inspect(RootPath());
+                var ready=PrerequisiteInspection.Inspect(root);
                 if(!ready.CanEnableLan||!PrerequisiteInspection.Same(ready.ResolvedWebRoot,observed.ResolvedWebRoot)||
                    ready.Web.WebVersion!=observed.Web.WebVersion)
                     throw new InvalidOperationException("مقصد یا هویت Web هنگام عملیات تغییر کرد؛ بازگشت لازم است.");
@@ -1304,20 +1335,20 @@ internal sealed partial class MainForm : Form
             target.Write();
             if(!target.MatchesDisk())throw new InvalidOperationException("بازخوانی پیکربندی نهایی Apache ناموفق بود.");
             stage("start_apache","۷. راه‌اندازی Apache و بررسی صفحه ورود");
-            StartApacheAt(scm,before.Port,requested,verifyWeb:requested.Enabled);
+            StartApacheAt(scm,root,before.Port,requested,verifyWeb:requested.Enabled);
             stage("verify","۸. بررسی نهایی هویت Web و پایگاه داده");
             if(requested.Enabled)
             {
-                var actual=PrerequisiteInspection.Inspect(RootPath());
+                var actual=PrerequisiteInspection.Inspect(root);
                 if(!actual.CanEnableLan||!PrerequisiteInspection.Same(actual.ResolvedWebRoot,observed.ResolvedWebRoot)||actual.Web.WebVersion!=observed.Web.WebVersion)
                     throw new InvalidOperationException("مقصد Web پس از راه‌اندازی تغییر کرد؛ بازگشت لازم است.");
                 VerifyLanDatabaseIsolation(actual);
                 if(!PrerequisiteDiagnostics.Security(PrerequisiteDiagnostics.ReadRuntime(actual)).CanConsiderLan)
                     throw new InvalidOperationException("حفاظت شبکه پس از راه‌اندازی احراز نشد؛ بازگشت لازم است.");
             }
-            if (persist) LanAccess.Save(InfraPath(),requested);
-            _apachePort.Value=before.Port;
+            if (persist) LanAccess.Save(Path.Combine(root,"Infrastructure"),requested);
             Log($"LAN policy applied. Enabled={requested.Enabled}; Port={before.Port}; Network={requested.Network}");
+            return before.Port;
         }
         catch(Exception failure)
         {
@@ -1331,7 +1362,7 @@ internal sealed partial class MainForm : Form
                     var state=scm.Read("FAILURE_NO_MUTATION");
                     if(wasRunning&&state.State==ApacheScm.Stopped&&original.MatchesDisk()){
                         stage("restore_original_service","بازگرداندن سرویس با تنظیم قبلی");
-                        scm.Start();receipt.Rollback="original_service_restarted_no_mutation";
+                        scm.ProveStopped(httpd,before.Port);scm.Start();receipt.Rollback="original_service_restarted_no_mutation";
                     }
                     else if(wasRunning&&state.State!=ApacheScm.Running)receipt.Rollback="service_transition_unresolved_no_mutation";
                 }catch(Exception recovery){receipt.Rollback="service_recovery_failed_no_mutation";receipt.RollbackCode=FailureCode(recovery);receipt.RollbackNativeError=(recovery as ApacheScm.Failure)?.NativeError;}
@@ -1348,10 +1379,10 @@ internal sealed partial class MainForm : Form
                 if(!safe.MatchesDisk())throw new InvalidOperationException("rollback config readback failed");
                 // Always recover loopback on a failed LAN transaction.
                 // This avoids restoring a stale exposed policy.
-                LanAccess.Save(InfraPath(),LanPolicy.Off);
+                LanAccess.Save(Path.Combine(root,"Infrastructure"),LanPolicy.Off);
                 try{LanAccess.Firewall(httpd,before.Port,LanPolicy.Off);}
                 catch(Exception rules){receipt.RollbackCode=FailureCode(rules);receipt.RollbackNativeError=(rules as ApacheScm.Failure)?.NativeError;}
-                if(wasRunning)StartApacheAt(scm,before.Port,LanPolicy.Off);
+                if(wasRunning)StartApacheAt(scm,root,before.Port,LanPolicy.Off);
                 receipt.Rollback=receipt.RollbackCode==null?"loopback_restored":"loopback_restored_rules_review";
                 Log("LAN change failed; loopback configuration restored.");
             }
@@ -2145,7 +2176,7 @@ DirectoryIndex index.php index.html
                     // config.php, install.lock, logs, state files or secrets.
                     var report=new {format="sokna-prerequisites-support-v2",created_at_utc=DateTime.UtcNow,version=ShortVersion,build=BuildIdentity,
                         executable_sha256=Environment.ProcessPath is { } exe?Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(exe))).ToLowerInvariant():null,
-                        observation,runtime,security=PrerequisiteDiagnostics.Security(runtime),network=PrerequisiteDiagnostics.Network(runtime,observation.ActualPort),last_result=_lastResult,lan_operation=_lastLanOperation,notes="No raw credentials, application data, logs or command lines. Effective LAN connectivity is not inferred."};
+                        observation,runtime,security=PrerequisiteDiagnostics.Security(runtime),network=PrerequisiteDiagnostics.Network(runtime,observation.ActualPort),last_result=_lastResult,lan_operation=ReadLanReceipt(root)??_lastLanOperation,notes="No raw credentials, application data, logs or command lines. Effective LAN connectivity is not inferred."};
                     File.WriteAllText(Path.Combine(temp,"diagnostics.json"),JsonSerializer.Serialize(report,new JsonSerializerOptions{WriteIndented=true}),new UTF8Encoding(false));
                     var zip=Path.Combine(support,$"SOKNA-Prerequisites-Support-{DateTime.Now:yyyyMMdd-HHmmssfff}.zip");
                     ZipFile.CreateFromDirectory(temp,zip,CompressionLevel.Optimal,false);
