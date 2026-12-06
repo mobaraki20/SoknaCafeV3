@@ -319,7 +319,7 @@ internal sealed partial class MainForm
             string proposed=selected is {Candidate:true}?"آدرس بالا پیشنهادی است؛ پس از اعمال تنظیم، از دستگاه دوم امتحان کنید.":"یک شبکه خصوصی معتبر انتخاب کنید؛ آدرس قابل استفاده هنوز احراز نشده.";
             hint.Text=proposed+"\n"+(selected==null?"رابط شبکه فعال احراز نشده.":"نوع شبکه: "+NetworkCategoryFa(selected.Category)+"؛ زیرشبکه: "+Technical(selected.Subnet))+"\n"+
                 (!x.CanEnableLan?PrerequisiteInspection.LanReason(x)+"\n":"")+
-                (x.ResolvedWebRoot==null&&x.WebResolutionDetail!=null?"مقصد Web هنوز احراز نشده: "+Technical(x.WebResolutionDetail)+"\n":"")+
+                (x.ResolvedWebRoot==null&&x.WebResolutionDetail!=null?"مقصد Web: "+PrerequisiteInspection.WebResolutionLabel(x.WebResolutionDetail)+"\n":"")+
                 (x.LanWarnings.Length>0?"توصیه: "+string.Join("؛ ",x.LanWarnings)+"\n":"")+
                 string.Join("\n",x.PathLinks.Select(p=>Technical(p.Path)+(p.Target!=null?" ← "+Technical(p.Target):" — مقصد احراز نشد")).Distinct())+(x.PathLinks.Length>0?"\n":"")+
                 "الزام امنیتی پایگاه داده: "+sec.DatabaseText+"\n"+(sec.MariaScope=="non_loopback"?(x.MariaRepairReason=="ready"?"اقدام: دکمه اصلاح MariaDB؛ بدون تعمیر سایر اجزا.":PrerequisiteInspection.MariaRepairLabel(x.MariaRepairReason))+"\n":"")+
