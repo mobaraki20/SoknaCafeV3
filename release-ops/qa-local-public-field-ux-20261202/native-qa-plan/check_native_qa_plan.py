@@ -3,11 +3,11 @@
 Uses the existing source catalogs and build receipt; does not replace factory admission.
 """
 import argparse, hashlib, io, json, pathlib, zipfile
-from jsonschema import Draft202012Validator
 
 H=lambda raw:hashlib.sha256(raw).hexdigest()
 
 def check(plan, schema, local_catalog_raw, public_catalog_raw, local_receipt_raw, bridge_raw, successor_raw, public_receipt_raw=None):
+    from jsonschema import Draft202012Validator
     Draft202012Validator.check_schema(schema)
     Draft202012Validator(schema).validate(plan)
     def need(ok,reason):
@@ -56,7 +56,75 @@ def check(plan, schema, local_catalog_raw, public_catalog_raw, local_receipt_raw
         public_status='QA_CANDIDATE_PINNED_NOT_NATIVE_QUALIFIED'
     return {'status':'PASS_PLAN_DATA_CONSISTENCY_ONLY','local_candidate_identity_checked':True,'public_candidate':public_status,'local_case_count':6,'public_route_count':2,'native_tests_executed':False,'factory_workflow_executed':False,'production_authorized':False}
 
+
+def review_update_input(package, expected_sha, kind, receipt_raw=None, receipt_sha=None):
+    """Review one independently pinned Update; no plan generation or runner output.
+
+    The current auditor is the single source of manifest projection. An optional
+    pinned candidate receipt must agree with the recomputed projection; agreement
+    does not establish independent factory provenance or native qualification.
+    """
+    import re
+    import sys
+    def need(ok,reason):
+        if not ok: raise ValueError(reason)
+    need(kind in ('local-update','public-update'),'UPDATE_INPUT_KIND')
+    need(isinstance(expected_sha,str) and re.fullmatch(r'[0-9a-f]{64}',expected_sha) is not None,'UPDATE_INPUT_SHA_REQUIRED')
+    need((receipt_raw is None)==(receipt_sha is None),'UPDATE_INPUT_RECEIPT_PIN_REQUIRED')
+    release_ops=pathlib.Path(__file__).resolve().parents[2]
+    sys.path.insert(0,str(release_ops))
+    from audit import audit
+    a=audit(package,expected_kind=kind,expected_sha=expected_sha,registry=release_ops/'version-registry.json')
+    need(a['static']=='PASS' and a['sha256']==expected_sha and a['kind']==kind and a['release_authorized'] is False,
+         'UPDATE_INPUT_STATIC_AUDIT_FAILED:'+','.join(a['errors']))
+    declared=a['declared_update_contract']
+    need(isinstance(declared,dict) and declared['scope']=='DECLARED_MANIFEST_STATIC_ONLY'
+         and declared['baseline_qualification']=='NOT_PROVEN_BY_STATIC_AUDIT'
+         and declared['production_authorized'] is False,'UPDATE_INPUT_CONTRACT_SCOPE')
+    need(bool(declared['declared_baseline_identities']),'UPDATE_INPUT_EXACT_BASELINES_REQUIRED')
+    entry={'file':package.name,'sha256':a['sha256'],'kind':a['kind'],'version':a['version'],
+           'declared_update_contract':declared}
+    match='NOT_SUPPLIED'
+    if receipt_raw is not None:
+        need(isinstance(receipt_sha,str) and H(receipt_raw)==receipt_sha,'UPDATE_INPUT_RECEIPT_SHA')
+        r=json.loads(receipt_raw)
+        need(r['schema']=='sokna-unified-factory-candidate-receipt-v1'
+             and r['profile']=='generic-static-v1' and r['component']==kind.split('-')[0]
+             and r['status']=='QA_EXACT_BYTES_PASS_FIELD_AND_SOURCE_APPROVAL_BLOCKED'
+             and r['factory_validated_exact_bytes'] is True and not r['errors']
+             and r['source_approved'] is False and r['operator_release_authorized'] is False
+             and r['production_authorized'] is False,'UPDATE_INPUT_RECEIPT_SCOPE')
+        candidates=r['package_inputs']
+        need(isinstance(candidates,list) and isinstance(r['candidate_zip_sha256'],list)
+             and [x['sha256'] for x in candidates]==r['candidate_zip_sha256']
+             and len(set(r['candidate_zip_sha256']))==len(candidates),'UPDATE_INPUT_RECEIPT_PACKAGE_SET')
+        rows=[x for x in candidates if x['sha256']==expected_sha]
+        need(len(rows)==1 and rows[0]==entry,'UPDATE_INPUT_RECEIPT_CONTRACT_MISMATCH')
+        entry=rows[0]
+        match='PINNED_RECEIPT_MATCHES_CURRENT_STATIC_AUDIT'
+    return {'status':'READ_ONLY_UPDATE_INPUT_REVIEW','package_input':entry,
+            'receipt_match':match,'receipt_sha256':receipt_sha,
+            'factory_provenance_independently_verified':False,
+            'source_authority_verified':False,'baseline_qualification':'NOT_PROVEN_BY_STATIC_AUDIT',
+            'exact_maintenance_pair_qualification':'NOT_RUN_BY_THIS_REVIEW',
+            'native_case_selection':'NOT_PERFORMED','native_tests_executed':False,
+            'production_authorized':False,'static_not_proven':a['not_proven']}
+
+def review_update_input_main(argv):
+    a=argparse.ArgumentParser(description='Read-only exact Update input review; no CI output')
+    a.add_argument('package',type=pathlib.Path)
+    a.add_argument('sha256')
+    a.add_argument('kind',choices=['local-update','public-update'])
+    a.add_argument('--candidate-receipt',type=pathlib.Path)
+    a.add_argument('--receipt-sha256')
+    x=a.parse_args(argv)
+    result=review_update_input(x.package,x.sha256,x.kind,
+        x.candidate_receipt.read_bytes() if x.candidate_receipt else None,x.receipt_sha256)
+    print(json.dumps(result,indent=2,sort_keys=True))
+
 def main():
+    import sys
+    if sys.argv[1:2]==['review-update-input']:return review_update_input_main(sys.argv[2:])
     a=argparse.ArgumentParser(description=__doc__)
     for n in ('plan','schema','local_catalog','public_catalog','local_receipt','bridge','successor'): a.add_argument(n,type=pathlib.Path)
     a.add_argument('--public-receipt',type=pathlib.Path)

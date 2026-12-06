@@ -11,6 +11,8 @@ import zipfile
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from candidate_admission import inspect
 from audit import sha, tree, PUBLIC_RUNTIME_POLICY
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'qa-local-public-field-ux-20261202'/'native-qa-plan'))
+from check_native_qa_plan import review_update_input
 
 
 def enc(x):
@@ -87,6 +89,75 @@ class CandidateIntakeTest(unittest.TestCase):
         self.assertEqual(entry["version"],self.version)
         self.assertEqual(entry["declared_update_contract"]["baseline_qualification"],"NOT_PROVEN_BY_STATIC_AUDIT")
         self.assertFalse(entry["declared_update_contract"]["production_authorized"])
+
+    def test_native_input_review_uses_exact_manifest_and_pinned_candidate_receipt(self):
+        digest=sha(self.package.read_bytes())
+        report=self.check()
+        raw=enc(report)
+        standalone=review_update_input(self.package,digest,"public-update")
+        matched=review_update_input(self.package,digest,"public-update",raw,sha(raw))
+        self.assertEqual(standalone["package_input"],report["package_inputs"][0])
+        self.assertEqual(matched["package_input"],standalone["package_input"])
+        self.assertEqual(matched["receipt_match"],"PINNED_RECEIPT_MATCHES_CURRENT_STATIC_AUDIT")
+        self.assertFalse(matched["factory_provenance_independently_verified"])
+        self.assertFalse(matched["source_authority_verified"])
+        self.assertFalse(matched["native_tests_executed"])
+        self.assertFalse(matched["production_authorized"])
+        self.assertEqual(matched["native_case_selection"],"NOT_PERFORMED")
+        self.assertEqual(matched["package_input"]["declared_update_contract"]["baseline_qualification"],"NOT_PROVEN_BY_STATIC_AUDIT")
+
+    def test_native_input_review_rejects_mismatched_hash_kind_and_receipt(self):
+        digest=sha(self.package.read_bytes())
+        report=self.check()
+        raw=enc(report)
+        for args in [
+            (self.package,"0"*64,"public-update"),
+            (self.package,digest,"local-update"),
+            (self.package,digest,"public-update",raw),
+            (self.package,digest,"public-update",raw,"0"*64),
+        ]:
+            with self.subTest(args=args[1:3]),self.assertRaises(ValueError):
+                review_update_input(*args)
+        report["package_inputs"][0]["declared_update_contract"]["target_identity"]["managed_tree_sha256"]="0"*64
+        changed=enc(report)
+        with self.assertRaisesRegex(ValueError,"UPDATE_INPUT_RECEIPT_CONTRACT_MISMATCH"):
+            review_update_input(self.package,digest,"public-update",changed,sha(changed))
+        report=self.check()
+        report["production_authorized"]=True
+        forged=enc(report)
+        with self.assertRaisesRegex(ValueError,"UPDATE_INPUT_RECEIPT_SCOPE"):
+            review_update_input(self.package,digest,"public-update",forged,sha(forged))
+
+    def test_native_input_review_local_needs_no_public_or_historical_plan(self):
+        from test_audit import ReleaseAudit
+        fixture=ReleaseAudit()
+        fixture.setUp()
+        try:
+            def edit(m):
+                m["requirements"]={"maintenance_supervisor_min":"0.8.1","update_engine_min":"0.9.2"}
+                base=m["supported_baselines"][0]["local"].copy()
+                base.update(version="future-origin-3",release_id="new-origin",managed_tree_sha256="b"*64)
+                m["supported_baselines"].append({"local":base})
+            package=fixture.local(edit=edit)
+            result=review_update_input(package,sha(package.read_bytes()),"local-update")
+            d=result["package_input"]["declared_update_contract"]
+            self.assertEqual(len(d["declared_baseline_identities"]),2)
+            self.assertEqual(d["declared_component_minimums"],{"maintenance_supervisor_min":"0.8.1","update_engine_min":"0.9.2"})
+            self.assertEqual(result["exact_maintenance_pair_qualification"],"NOT_RUN_BY_THIS_REVIEW")
+            self.assertEqual(result["receipt_match"],"NOT_SUPPLIED")
+            self.assertFalse(result["production_authorized"])
+        finally:
+            fixture.tearDown()
+
+    def test_native_input_review_cannot_write_runner_output(self):
+        import subprocess
+        target=self.root/"runner-output.txt"
+        script=pathlib.Path(sys.modules["check_native_qa_plan"].__file__)
+        child=subprocess.run([sys.executable,str(script),"review-update-input",str(self.package),
+                              sha(self.package.read_bytes()),"public-update","--github-output",str(target)],
+                             capture_output=True)
+        self.assertNotEqual(child.returncode,0)
+        self.assertFalse(target.exists())
 
     def test_external_producer_can_pass_shared_gate_but_not_be_called_built_inside(self):
         r=self.check(gate="77777")
