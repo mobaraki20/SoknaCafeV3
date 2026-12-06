@@ -16,8 +16,8 @@ internal sealed class ApacheLanFiles
     private static readonly Regex Vhost=new(@"(?im)^[ \t]*<VirtualHost[ \t]+(\*|127\.0\.0\.1|localhost):([0-9]+)>[ \t]*\r?$");
     private static readonly Regex VhostEnd=new(@"(?im)^[ \t]*</VirtualHost>[ \t]*\r?$");
     private static readonly Regex LanBlock=new(@"(?ms)^# BEGIN SOKNA LAN ACCESS\r?\n.*?^# END SOKNA LAN ACCESS[ \t]*\r?\n?");
-    private static readonly Regex Access=new(@"(?im)^([ \t]*)Require[ \t]+(?:all[ \t]+granted|local|ip[ \t]+127\.0\.0\.1[ \t]+::1(?:[ \t]+[0-9./]+)?)[ \t]*\r?$");
-    private static readonly Regex Dir=new(@"(?ims)^[ \t]*<Directory[ \t]+""([^""]+)"">[ \t]*\r?\n.*?^[ \t]*</Directory>[ \t]*\r?$");
+    private static readonly Regex Access=new(@"(?im)^([ \t]*)Require[ \t]+(?:all[ \t]+granted|local|ip[ \t]+127\.0\.0\.1(?:[ \t]+::1(?:[ \t]+[0-9./]+)?)?)[ \t]*\r?$");
+    private static readonly Regex Dir=new(@"(?ims)^[ \t]*<Directory[ \t]+(?:""([^""]+)""|([^ \t\r\n>]+))>[ \t]*\r?\n.*?^[ \t]*</Directory>[ \t]*\r?$");
     private static readonly Regex Doc=new(@"(?im)^[ \t]*DocumentRoot[ \t]+(?:""([^""\r\n]+)""|([^ \t\r\n]+))[ \t]*\r?$");
     private static readonly UTF8Encoding Utf8=new(false,true);
     private readonly byte[] mainBytes;
@@ -32,6 +32,7 @@ internal sealed class ApacheLanFiles
     internal bool HasLanBlock=>LanBlock.IsMatch(mainText)||childText!=null&&LanBlock.IsMatch(childText);
     internal string Text=>mainText+"\n"+childText;
     internal bool IsManagedInclude=>ChildPath!=null;
+    private readonly string? activeNetwork;
     private static InvalidDataException Bad(string code)=>new(code);
     private static byte[] ReadBytes(string path)
     {
@@ -90,7 +91,8 @@ internal sealed class ApacheLanFiles
         apacheRoot=Directory.GetParent(Path.GetDirectoryName(path)!)!.FullName;
         if(childText==null)
         {
-            (Port,Enabled)=LanAccess.ReadListener(mainText);
+            var state=LanAccess.ReadListener(mainText);
+            Port=state.Port;Enabled=state.Enabled;
             var docs=Doc.Matches(mainText);DocumentRoot=docs.Count==1?PrerequisiteInspection.Full(Arg(docs[0])):null;
             return;
         }
@@ -104,6 +106,8 @@ internal sealed class ApacheLanFiles
         if(Regex.IsMatch(mainText+"\n"+clean,@"(?im)^[ \t]*(?:LoadModule[ \t]+remoteip_module\b|RemoteIP\w+\b|ProxyPass\w*\b|<Proxy\b|<Location(?:Match)?\b|<DirectoryMatch\b|AuthMerging\b)"))
             throw Bad("apache_managed_include_acl_override");
         if(Regex.IsMatch(mainText,@"(?im)^[ \t]*</?VirtualHost\b"))throw Bad("apache_unverified_vhost");
+        VerifyTopLevel(mainText);
+        VerifyTopLevel(clean);
         var all=mainText+"\n"+clean;var listen=Listener.Matches(all);
         if(listen.Count!=1||AllListen.Matches(all).Count!=1||!int.TryParse(listen[0].Groups[2].Value,out int port)||port<1024||port>65535||port==3306)
             throw Bad("apache_listener_ambiguous");
@@ -117,6 +121,21 @@ internal sealed class ApacheLanFiles
         if(docsChild.Count!=1)throw Bad("apache_document_root_ambiguous");
         DocumentRoot=Resolve(Arg(docsChild[0]),apacheRoot,mainText);
         var directory=FindDirectory(clean);
+        var managedBlock=LanBlock.Match(childText);
+        if(managedBlock.Success)
+        {
+            var acl=Access.Match(directory.Value).Value.Trim();
+            const string local="Require ip 127.0.0.1 ::1";
+            string? net=acl.StartsWith(local+" ",StringComparison.Ordinal)?acl[(local.Length+1)..]:null;
+            if(acl!=local&&net==null)throw Bad("apache_lan_policy_mismatch");
+            var owned=net==null?LanPolicy.Off:LanAccess.Validate(new(true,net));
+            if(Enabled&&!owned.Enabled)throw Bad("apache_lan_policy_mismatch");
+            if(Normalized(managedBlock.Value)!=Normalized(BuildLanBlock(DocumentRoot,owned)))
+                throw Bad("apache_lan_policy_mismatch");
+            // If interrupted between writes, a loopback listener may still
+            // have the former subnet ACL. Closing it is still safe.
+            activeNetwork=owned.Enabled?owned.Network:null;
+        }
         if(vh.Count==1&&(docsChild[0].Index<vh[0].Index||docsChild[0].Index>ve[0].Index||
             directory.Index<vh[0].Index||directory.Index+directory.Length>ve[0].Index))
             throw Bad("apache_unverified_vhost");
@@ -129,19 +148,63 @@ internal sealed class ApacheLanFiles
         foreach(var source in new[]{mainText,clean})
             foreach(Match m in Dir.Matches(source))
             {
-                string raw=m.Groups[1].Value;if(raw=="/")continue;
+                string raw=Arg(m);if(raw=="/")continue;
                 string d=Resolve(raw,apacheRoot,mainText);
                 if(d.StartsWith(DocumentRoot+"\\",StringComparison.OrdinalIgnoreCase)||
                    (source==mainText&&PrerequisiteInspection.Same(d,DocumentRoot)))
                     throw Bad("apache_managed_include_acl_override");
             }
-        if(Regex.IsMatch(clean,@"(?im)^[ \t]*(?:Alias(?:Match)?|ScriptAlias(?:Match)?|Redirect\w*|<Files(?:Match)?\b)[ \t]+"))
+        if(Regex.IsMatch(clean,@"(?im)^[ \t]*(?:Alias(?:Match)?|ScriptAlias(?:Match)?|Redirect\w*|Define|UnDefine|ServerRoot|Use|<Macro\b|<If\w*\b)[ \t]+"))
             throw Bad("apache_managed_include_acl_override");
+        // A PHP handler or deny-only Files section is compatible with the
+        // existing application. Other file-scoped grants are not admitted.
+        foreach(Match files in Regex.Matches(clean,@"(?ims)^[ \t]*<Files(?:Match)?\b[^\r\n]*\r?\n(.*?)^[ \t]*</Files(?:Match)?>[ \t]*\r?$"))
+            foreach(string l in files.Groups[1].Value.Split('\n'))
+            {
+                string v=l.Trim();
+                if(v.Length==0||v.StartsWith("#",StringComparison.Ordinal)||
+                   Regex.IsMatch(v,@"(?i)^(?:SetHandler[ \t]+application/x-httpd-php|Require[ \t]+all[ \t]+denied)$"))continue;
+                throw Bad("apache_managed_include_acl_override");
+            }
+    }
+    private static void VerifyTopLevel(string text)
+    {
+        var stack=new Stack<string>();
+        foreach(string raw in text.Split('\n'))
+        {
+            string l=raw.Trim();if(l.Length==0||l.StartsWith("#",StringComparison.Ordinal))continue;
+            // Apache accepts line continuation. Refuse ambiguous active
+            // syntax instead of overlooking directives across lines.
+            if(l.EndsWith("\\",StringComparison.Ordinal))throw Bad("apache_managed_include_acl_override");
+            if(Regex.IsMatch(l,@"(?i)^(?:Listen|Include(?:Optional)?|Define|UnDefine|ServerRoot)\b")&&stack.Count!=0)
+                throw Bad("apache_managed_include_acl_override");
+            if(!l.StartsWith("<",StringComparison.Ordinal))continue;
+            var m=Regex.Match(l,@"^<(/?)([A-Za-z][A-Za-z0-9]*)\b.*>[ \t]*$");
+            if(!m.Success)throw Bad("apache_managed_include_acl_override");
+            string tag=m.Groups[2].Value;
+            if(m.Groups[1].Value=="/")
+            {
+                if(stack.Count==0||!stack.Pop().Equals(tag,StringComparison.OrdinalIgnoreCase))throw Bad("apache_managed_include_acl_override");
+            }
+            else{
+                if(tag.Equals("VirtualHost",StringComparison.OrdinalIgnoreCase)&&stack.Count!=0)throw Bad("apache_unverified_vhost");
+                stack.Push(tag);
+            }
+        }
+        if(stack.Count!=0)throw Bad("apache_managed_include_acl_override");
+    }
+    private static string Normalized(string value)=>value.Replace("\r\n","\n").Trim();
+    internal bool MatchesPolicy(LanPolicy policy)
+    {
+        if(Enabled!=policy.Enabled)return false;
+        if(!Enabled)return true;
+        return IsManagedInclude?activeNetwork==policy.Network:
+            Regex.IsMatch(mainText,@"(?m)^\s*Require ip 127\.0\.0\.1 ::1 "+Regex.Escape(policy.Network)+@"[ \t]*\r?$");
     }
     private Match FindDirectory(string text)
     {
         var dirs=Dir.Matches(text).Cast<Match>().Where(m=>
-            PrerequisiteInspection.Same(Resolve(m.Groups[1].Value,apacheRoot,mainText),DocumentRoot)).ToArray();
+            Arg(m)!="/"&&PrerequisiteInspection.Same(Resolve(Arg(m),apacheRoot,mainText),DocumentRoot)).ToArray();
         if(dirs.Length!=1||Access.Matches(dirs[0].Value).Count!=1)throw Bad("apache_web_directory_acl_ambiguous");
         foreach(var line in dirs[0].Value.Split('\n').Skip(1).SkipLast(1))
         {
@@ -166,18 +229,22 @@ internal sealed class ApacheLanFiles
         if(Listener.IsMatch(main))main=Listener.Replace(main,listener,1);
         else child=Listener.Replace(child,listener,1);
         if(Vhost.IsMatch(child))child=Vhost.Replace(child,"<VirtualHost "+(policy.Enabled?"*":"127.0.0.1")+":"+Port+">",1);
+        string block=BuildLanBlock(webPublic,policy);
+        var end=VhostEnd.Match(child);
+        child=end.Success?child.Insert(end.Index,block):child.TrimEnd('\r','\n')+"\r\n"+block;
+        return new(MainPath,main==mainText?mainBytes:Utf8.GetBytes(main),ChildPath,Utf8.GetBytes(child));
+    }
+    private static string BuildLanBlock(string webPublic,LanPolicy policy)
+    {
         string w=webPublic.Replace('\\','/');
-        var block=new StringBuilder("\r\n# BEGIN SOKNA LAN ACCESS\r\n");
+        string allow="Require ip 127.0.0.1 ::1"+(policy.Enabled?" "+policy.Network:"");
+        var block=new StringBuilder("# BEGIN SOKNA LAN ACCESS\r\n");
         foreach(string sub in new[]{"setup","internal","lan-staff"})
             block.Append("<Directory \"").Append(w).Append('/').Append(sub).Append("\">\r\n    Require ip 127.0.0.1 ::1\r\n</Directory>\r\n");
-        // Apply the same subnet guard to all URL mappings in this vhost;
         // And preserves preceding authorization, rather than granting access.
         block.Append("<Location \"/\">\r\n    AuthMerging And\r\n    ").Append(allow).Append("\r\n</Location>\r\n");
-        block.Append("<LocationMatch \"^/(?:setup|internal|lan-staff)(?:/|$)\">\r\n    AuthMerging And\r\n    Require ip 127.0.0.1 ::1\r\n</LocationMatch>\r\n");
-        block.Append("# END SOKNA LAN ACCESS\r\n");
-        var end=VhostEnd.Match(child);
-        child=end.Success?child.Insert(end.Index,block.ToString()):child+block;
-        return new(MainPath,main==mainText?mainBytes:Utf8.GetBytes(main),ChildPath,Utf8.GetBytes(child));
+        block.Append("<LocationMatch \"(?i)^/(?:setup|internal|lan-staff)(?:/|$)\">\r\n    AuthMerging And\r\n    Require ip 127.0.0.1 ::1\r\n</LocationMatch>\r\n");
+        return block.Append("# END SOKNA LAN ACCESS\r\n").ToString();
     }
     internal bool MatchesDisk()
     {
