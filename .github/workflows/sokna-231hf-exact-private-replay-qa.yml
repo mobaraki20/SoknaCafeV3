@@ -1440,6 +1440,16 @@ jobs:
             python tests/g7-infrastructure-prerequisites-gate.py
             if($LASTEXITCODE-ne0){throw 'G7_GATE_FAILED'}
           }
+          if($env:STABLE_PREREQUISITE -eq 'YES'){
+            # AppVersion does not set both Win32 version resource strings.
+            # Set the stable installer version explicitly, without changing
+            # any setup action, AppId, payload or accepted product source.
+            $iss='packaging/prerequisites/installer/SOKNA-Prerequisites.iss'
+            $text=Get-Content $iss -Raw
+            $anchor='AppVersion={#ProductVersion}'
+            if(([regex]::Matches($text,[regex]::Escape($anchor))).Count-ne1 -or $text -match '(?im)^VersionInfo(?:Version|ProductVersion|TextVersion|ProductTextVersion)='){throw 'INSTALLER_IDENTITY_ANCHOR_DRIFT'}
+            $text.Replace($anchor,($anchor+"`r`nVersionInfoVersion=1.0.22.0`r`nVersionInfoTextVersion=1.0.22`r`nVersionInfoProductVersion=1.0.22.0`r`nVersionInfoProductTextVersion=1.0.22"))|Set-Content $iss -Encoding utf8NoBOM
+          }
           choco install innosetup --yes --no-progress
           if($LASTEXITCODE-ne0){throw 'INNO_UNAVAILABLE'}
           & packaging/prerequisites/scripts/build-installer.ps1 -RepoRoot (Resolve-Path .).Path -OutputRoot "$env:RUNNER_TEMP/build"
@@ -1626,6 +1636,7 @@ jobs:
           $inner=Get-Item "$env:RUNNER_TEMP/build/publish/SoknaPrerequisitesSetup.exe"
           if($index.version-cne'1.0.22' -or $index.file-cne$exe.Name -or $index.sha256-cne(Get-FileHash $exe).Hash.ToLowerInvariant()){throw 'STABLE_INDEX_MISMATCH'}
           if($inner.VersionInfo.ProductVersion-cne'1.0.22' -or $inner.VersionInfo.FileVersion-cne'1.0.22.0'){throw 'STABLE_INTERNAL_VERSION_MISMATCH'}
+          Write-Host "Installer ProductVersion=$($exe.VersionInfo.ProductVersion) FileVersion=$($exe.VersionInfo.FileVersion)"
           if($exe.VersionInfo.ProductVersion-notin@('1.0.22','1.0.22.0') -or $exe.VersionInfo.FileVersion-notin@('1.0.22','1.0.22.0')){throw 'STABLE_INSTALLER_VERSION_MISMATCH'}
           [ordered]@{status='PASS_IDENTITY_ONLY';version='1.0.22';accepted_source='e408c9277e605099690ba5077b84ca3eba869b58';accepted_qa_run=47649407704;accepted_qa_artifact=15987732024;accepted_qa_exe_sha256='2e24523ebcf589a8f62c40b90a1f53165e8678f8f0cd00f009cbdefadc3e9cda';stable_exe_sha256=$index.sha256;internal_version=$inner.VersionInfo.ProductVersion;internal_file_version=$inner.VersionInfo.FileVersion;installer_product_version=$exe.VersionInfo.ProductVersion;installer_file_version=$exe.VersionInfo.FileVersion;inner_sha256=(Get-FileHash $inner).Hash.ToLowerInvariant();dependency_lock_sha256=(Get-FileHash "$out/QA-release-lock.json").Hash.ToLowerInvariant();lan='CLOSED_BY_OWNER_FIELD_ACCEPTANCE';stable_native_retest='NOT_RUN';github_release_published=$false}|ConvertTo-Json|Set-Content "$out/stable-identity-receipt.json" -Encoding utf8NoBOM
       - uses: actions/upload-artifact@v4
