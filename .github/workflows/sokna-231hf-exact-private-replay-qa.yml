@@ -29,7 +29,7 @@ permissions:
   actions: read
 jobs:
   static-audit:
-    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
+    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-wfp-readonly-plan]') && !contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && (inputs.profile == 'static-audit' || inputs.profile == 'all') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -74,7 +74,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
+    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-wfp-readonly-plan]') && !contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -3054,5 +3054,50 @@ jobs:
         with:
           name: ${{ env.FIELD_DISCOVERY == 'YES' && format('SOKNA-PREREQUISITES-115-QA2-{0}-FULLWEB-READONLY', matrix.web) || env.FULLWEB_REPAIR == 'YES' && 'SOKNA-PREREQUISITES-114-FULLWEB-REPAIR-EVIDENCE' || env.FULLWEB_DISCOVERY == 'YES' && 'SOKNA-PREREQUISITES-114-FULLWEB-READONLY-EVIDENCE' || 'SOKNA-PREREQUISITES-114-READONLY-NATIVE-DISCOVERY' }}
           path: ${{ runner.temp }}/infra-evidence/
+          if-no-files-found: warn
+          retention-days: 30
+
+  prerequisite-wfp-readonly-plan:
+    if: ${{ contains(github.event.head_commit.message, '[prerequisite-wfp-readonly-plan]') }}
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile native scope plan and read only supported WFP layer fields
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $src=Join-Path $PWD 'release-ops/qa-local-public-field-ux-20261202/prerequisites-119'
+          $out=Join-Path $env:RUNNER_TEMP 'wfp-plan'
+          New-Item -ItemType Directory -Force $out|Out-Null
+          $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $vs=& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if(!$vs){throw 'WINDOWS_SDK_TOOLCHAIN_UNAVAILABLE'}
+          $dev=Join-Path $vs 'Common7/Tools/VsDevCmd.bat'
+          $batch=Join-Path $out 'compile.cmd'
+          @"
+          @echo off
+          call "$dev" -arch=x64 -host_arch=x64
+          if errorlevel 1 exit /b 1
+          cl /nologo /std:c++17 /EHsc /W4 /WX /MT "$src/test.cpp" /Fe:"$out/scope-test.exe" /Fo:"$out/scope-test.obj"
+          if errorlevel 1 exit /b 1
+          cl /nologo /std:c++17 /EHsc /W4 /WX /MT "$src/WfpLanPlan.cpp" /Fe:"$out/wfp-plan.exe" /Fo:"$out/wfp-plan.obj"
+          if errorlevel 1 exit /b 1
+          "@ | Set-Content $batch -Encoding ascii
+          & cmd.exe /d /c $batch
+          if($LASTEXITCODE-ne0){throw 'WFP_PLAN_COMPILE_FAILED'}
+          & "$out/scope-test.exe" | Set-Content "$out/pure-policy.json"
+          if($LASTEXITCODE-ne0){throw 'PURE_POLICY_FAILED'}
+          & "$out/wfp-plan.exe" | Set-Content "$out/native-plan.json"
+          if($LASTEXITCODE-ne0){throw 'NATIVE_READONLY_PLAN_FAILED'}
+          $r=Get-Content "$out/native-plan.json" -Raw|ConvertFrom-Json
+          if($r.status-ne'PASS_NATIVE_READONLY_PLAN' -or $r.native_filter_applied -or $r.production_authorized){throw 'INVALID_PLAN_RECEIPT'}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-LAN-WFP-READONLY-PLAN-EVIDENCE
+          path: ${{ runner.temp }}/wfp-plan/*.json
           if-no-files-found: warn
           retention-days: 30
