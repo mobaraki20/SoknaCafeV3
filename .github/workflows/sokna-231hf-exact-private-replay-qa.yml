@@ -1458,6 +1458,7 @@ jobs:
   local-clean-integration:
     if: ${{ contains(github.event.head_commit.message, '[local-clean-integration-retry]') }}
     env:
+      SOKNA_CLEAN_117: ${{ contains(github.event.head_commit.message, '[local-clean-prerequisite-117]') && 'YES' || 'NO' }}
       SOKNA_CLEAN_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[local-clean-shell-diagnostic]') && 'YES' || 'NO' }}
       SOKNA_FIRST_PROVISION_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[local-clean-first-provision-diagnostic]') && 'YES' || 'NO' }}
     runs-on: windows-latest
@@ -1472,8 +1473,8 @@ jobs:
       - uses: actions/download-artifact@v4
         if: env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
-          name: SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL
-          run-id: 47309002298
+          name: ${{ env.SOKNA_CLEAN_117 == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-CANDIDATE' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
+          run-id: ${{ env.SOKNA_CLEAN_117 == 'YES' && 47519044806 || 47309002298 }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/helper
       - uses: actions/download-artifact@v4
@@ -1614,7 +1615,8 @@ jobs:
           $dir=Join-Path $env:RUNNER_TEMP 'helper'
           $index=Get-Content "$dir/artifact-index.json" -Raw|ConvertFrom-Json
           $setup=Join-Path $dir $index.file
-          if($index.sha256 -cne 'e2d865fd7a4679b38710b4a658eb9ae005b6af6ba9ebfeb95a26c55b7b0f31bd'){throw 'HELPER_PIN_MISMATCH'}
+          $helperPin=if($env:SOKNA_CLEAN_117 -eq 'YES'){'5304c397e3b2d2324dd94574e4ce569ab4a2c37e987e7fbd54fe771e51e52a2c'}else{'e2d865fd7a4679b38710b4a658eb9ae005b6af6ba9ebfeb95a26c55b7b0f31bd'}
+          if($index.sha256 -cne $helperPin){throw 'HELPER_PIN_MISMATCH'}
           if((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $index.sha256){throw 'HELPER_HASH_MISMATCH'}
           $lock=Get-Content "$dir/QA-release-lock.json" -Raw|ConvertFrom-Json
           $cache=Join-Path $env:ProgramData 'SOKNA/PrerequisiteCache'
@@ -1679,6 +1681,41 @@ jobs:
           $newUi=$newUi.Replace("`r`n","`n")
           if(([regex]::Matches($s,[regex]::Escape($oldUi))).Count-ne1){throw 'INFRA_ROOT_HARNESS_ANCHOR_DRIFT'}
           $s=$s.Replace($oldUi,$newUi)
+          if($env:SOKNA_CLEAN_117 -eq 'YES'){
+            $oldStart=@'
+            if mode=='install':
+             pw=[w for w in fields if w.style() & 0x20]
+             assert len(pw)==2,'password controls unavailable'
+             for w in pw:w.set_edit_text(password)
+            dlg.child_window(title=title).wrapper_object().post_message(0x00F5)
+            dlg.child_window(title='شروع').wrapper_object().post_message(0x00F5)
+          '@
+            $newStart=@'
+            assert mode=='install'
+            choice=dlg.child_window(title=title).wrapper_object()
+            start=dlg.child_window(title='شروع').wrapper_object()
+            until=time.monotonic()+80
+            while time.monotonic()<until and not choice.is_enabled():time.sleep(.5)
+            assert choice.is_enabled(),'FRESH_MODE_NOT_ADMITTED'
+            choice.post_message(0x00F5)
+            until=time.monotonic()+20
+            while time.monotonic()<until and not start.is_enabled():time.sleep(.5)
+            assert start.is_enabled(),'FRESH_START_NOT_ADMITTED'
+            pw=[w for w in fields if w.style() & 0x20]
+            assert len(pw)==2 and all(w.is_visible() for w in pw),'PASSWORD_CONTROLS_UNAVAILABLE'
+            for w in pw:w.set_edit_text(password)
+            start.post_message(0x00F5)
+            plan=app.window(title='برنامه عملیات زیرساخت');plan.wait('exists ready',timeout=40)
+            assert any(w.window_text()=='نصب زیرساخت جدید' for w in plan.descendants()),'PLAN_NOT_FRESH'
+            proceed=plan.child_window(title='اجرای عملیات').wrapper_object()
+            assert proceed.is_enabled() and proceed.is_visible()
+            proceed.post_message(0x00F5)
+          '@
+            $oldStart=$oldStart.Replace("`r`n","`n")
+            $newStart=$newStart.Replace("`r`n","`n")
+            if(([regex]::Matches($s,[regex]::Escape($oldStart))).Count-ne1){throw 'FRESH_START_ANCHOR_DRIFT'}
+            $s=$s.Replace($oldStart,$newStart)
+          }
           # Only fresh install is a setup prerequisite of this integration.
           # Reuse the previously qualified Repair/Recovery receipt.
           $boundary="d=run_mode('install','نصب جدید')"
@@ -1702,6 +1739,13 @@ jobs:
            z.extractall(web)
           port=int(d['endpoints']['local_web']['port'])
           origin=f'http://127.0.0.1:{port}'
+          replacement117=os.environ.get('SOKNA_CLEAN_117')=='YES'
+          def verify_loopback():
+           assert query("SHOW GLOBAL VARIABLES LIKE 'bind_address'").split('\t')[-1]=='127.0.0.1'
+           for p in (3306,port):
+            assert set(ps(f'Get-NetTCPConnection -State Listen -LocalPort {p}|Select-Object -ExpandProperty LocalAddress').splitlines())=={'127.0.0.1'}
+           assert not (root/'Infrastructure'/'lan-access-v1.json').exists()
+          if replacement117:verify_loopback()
           session=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
           def api(action,body=None):
            data=None if body is None else json.dumps(body).encode()
@@ -1837,8 +1881,9 @@ jobs:
            assert resp.status==200 and resp.headers['X-Sokna-Build']=='3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204'
           assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.schema_migrations')=='94'
           assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.users')=='1'
+          if replacement117:verify_loopback()
           evidence.mkdir(parents=True,exist_ok=True)
-          (evidence/'clean-integration.json').write_text(json.dumps(dict(status='PASS',prerequisite_sha256=json.loads((temp/'helper'/'artifact-index.json').read_text(encoding='utf-8-sig'))['sha256'],rewrite_module_loaded=True,php_zip_loaded=True,shell_sha256=sha(shell),web_sha256=sha(web_zip),actual_bootstrap_dashboard_setuphost=True,initial_recovery_provision_verified=True,all_five_initial_actions_verified=True,service_file_hashes_verified=True,maintenance_running=True,print_running=True,runtime_state=by['SoknaRuntime']['State'],pairing_tested=False,web_http_setup=True,migrations=94,admin_only=True,operator_authorized=False,production_approved=False),indent=2))
+          (evidence/'clean-integration.json').write_text(json.dumps(dict(status='PASS',prerequisite_sha256=json.loads((temp/'helper'/'artifact-index.json').read_text(encoding='utf-8-sig'))['sha256'],rewrite_module_loaded=True,php_zip_loaded=True,shell_sha256=sha(shell),web_sha256=sha(web_zip),actual_bootstrap_dashboard_setuphost=True,initial_recovery_provision_verified=True,all_five_initial_actions_verified=True,service_file_hashes_verified=True,maintenance_running=True,print_running=True,runtime_state=by['SoknaRuntime']['State'],pairing_tested=False,web_http_setup=True,migrations=94,admin_only=True,operator_authorized=False,production_approved=False,replacement_prerequisite_scope='EXACT_117_FRESH_INTEGRATION' if replacement117 else 'ORIGINAL_108',db_and_apache_loopback_before_after=True if replacement117 else None,lan_activation=False),indent=2))
           print('PASS INTEGRATED CLEAN INSTALLED EXACT COMPONENTS',flush=True)
           '@
           $s+=[Environment]::NewLine+$extra
@@ -1852,7 +1897,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() && env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
-          name: SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY
+          name: ${{ env.SOKNA_CLEAN_117 == 'YES' && 'SOKNA-231HG-117-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' || 'SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' }}
           path: ${{ runner.temp }}/clean-integration/*.json
           if-no-files-found: error
           retention-days: 30
