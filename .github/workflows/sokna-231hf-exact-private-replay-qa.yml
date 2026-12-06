@@ -1331,6 +1331,7 @@ jobs:
   prerequisite-web-compatibility-build:
     if: ${{ contains(github.event.head_commit.message, '[local-clean-web-compatibility]') || contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') || contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') || contains(github.event.head_commit.message, '[prerequisites-ux-114]') || contains(github.event.head_commit.message, '[prerequisites-field-115]') || contains(github.event.head_commit.message, '[prerequisites-scope-116]') || contains(github.event.head_commit.message, '[prerequisites-admission-117]') }}
     env:
+      STABLE_PREREQUISITE: ${{ contains(github.event.head_commit.message, '[prerequisites-stable-122]') && 'YES' || 'NO' }}
       SERVICE_LIFECYCLE_BUILD: ${{ contains(github.event.head_commit.message, '[prerequisites-service-lifecycle-122]') && 'YES' || 'NO' }}
       MANAGED_APACHE_BUILD: ${{ contains(github.event.head_commit.message, '[prerequisites-managed-apache-121]') && 'YES' || 'NO' }}
       FIELD_LAYOUT_BUILD: ${{ contains(github.event.head_commit.message, '[prerequisites-field-layout-120]') && 'YES' || 'NO' }}
@@ -1351,6 +1352,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
+          ref: ${{ env.STABLE_PREREQUISITE == 'YES' && 'e408c9277e605099690ba5077b84ca3eba869b58' || github.sha }}
           path: scoped-fix
           persist-credentials: false
       - uses: actions/setup-dotnet@v4
@@ -1368,7 +1370,7 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if((& git rev-parse "HEAD:packaging/prerequisites/setup-ui/Program.cs").Trim()-cne'fe7256bcc3824a016f30d9a360ea34fc77330a08'){throw 'RECOVERY_SOURCE_DRIFT'}
-          $version=if($env:SERVICE_LIFECYCLE_BUILD -eq 'YES'){'1.0.22-qa.1'}elseif($env:MANAGED_APACHE_BUILD -eq 'YES'){'1.0.21-qa.2'}elseif($env:FIELD_LAYOUT_BUILD -eq 'YES'){'1.0.20-qa.1'}elseif($env:TRUSTED_LAN_BUILD -eq 'YES'){'1.0.19-qa.1'}elseif($env:GUIDANCE_BUILD -eq 'YES'){'1.0.18-qa.1'}elseif($env:ADMISSION_BUILD -eq 'YES'){'1.0.17-qa.2'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16-qa.1'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.2'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14-qa.1'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10-qa.1'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9-qa.1'}else{'1.0.8-qa.1'}
+          $version=if($env:STABLE_PREREQUISITE -eq 'YES'){'1.0.22'}elseif($env:SERVICE_LIFECYCLE_BUILD -eq 'YES'){'1.0.22-qa.1'}elseif($env:MANAGED_APACHE_BUILD -eq 'YES'){'1.0.21-qa.2'}elseif($env:FIELD_LAYOUT_BUILD -eq 'YES'){'1.0.20-qa.1'}elseif($env:TRUSTED_LAN_BUILD -eq 'YES'){'1.0.19-qa.1'}elseif($env:GUIDANCE_BUILD -eq 'YES'){'1.0.18-qa.1'}elseif($env:ADMISSION_BUILD -eq 'YES'){'1.0.17-qa.2'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16-qa.1'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.2'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14-qa.1'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10-qa.1'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9-qa.1'}else{'1.0.8-qa.1'}
           $peVersion=if($env:SERVICE_LIFECYCLE_BUILD -eq 'YES'){'1.0.22.0'}elseif($env:MANAGED_APACHE_BUILD -eq 'YES'){'1.0.21.0'}elseif($env:FIELD_LAYOUT_BUILD -eq 'YES'){'1.0.20.0'}elseif($env:TRUSTED_LAN_BUILD -eq 'YES'){'1.0.19.0'}elseif($env:GUIDANCE_BUILD -eq 'YES'){'1.0.18.0'}elseif($env:ADMISSION_BUILD -eq 'YES'){'1.0.17.0'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16.0'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15.0'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14.0'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10.0'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9.0'}else{'1.0.8.0'}
           $overlay=if($env:UX_BUILD -eq 'YES'){'prerequisites-114'}elseif($env:DB_BIND_BUILD -eq 'YES'){'prerequisites-110'}elseif($env:LAN_BUILD -eq 'YES'){'prerequisites-109'}else{'prerequisites-108'}
           $source="scoped-fix/release-ops/qa-local-public-field-ux-20261202/$overlay"
@@ -1429,8 +1431,15 @@ jobs:
             $project=$project.Replace('</Project>',('<PropertyGroup><IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion></PropertyGroup><ItemGroup><AssemblyMetadata Include="SoknaSourceCommit" Value="'+$env:GITHUB_SHA+'" /></ItemGroup></Project>'))
             Set-Content $cs $project -Encoding utf8NoBOM
           }
-          python tests/g7-infrastructure-prerequisites-gate.py
-          if($LASTEXITCODE-ne0){throw 'G7_GATE_FAILED'}
+          if($env:STABLE_PREREQUISITE -eq 'YES'){
+            if($env:SERVICE_LIFECYCLE_BUILD -ne 'YES'){throw 'STABLE_REQUIRES_ACCEPTED_122'}
+            if((git -C scoped-fix rev-parse HEAD).Trim()-cne'e408c9277e605099690ba5077b84ca3eba869b58'){throw 'ACCEPTED_SOURCE_DRIFT'}
+            if((Get-FileHash platform/windows/release-lock.json).Hash.ToLowerInvariant()-cne'd911181a462629459fe9941ae38ff652ac8d4be520185c257b4a68c984738d3b'){throw 'DEPENDENCY_LOCK_DRIFT'}
+            (Get-Content $cs -Raw).Replace($env:GITHUB_SHA,'e408c9277e605099690ba5077b84ca3eba869b58')|Set-Content $cs -Encoding utf8NoBOM
+          }else{
+            python tests/g7-infrastructure-prerequisites-gate.py
+            if($LASTEXITCODE-ne0){throw 'G7_GATE_FAILED'}
+          }
           choco install innosetup --yes --no-progress
           if($LASTEXITCODE-ne0){throw 'INNO_UNAVAILABLE'}
           & packaging/prerequisites/scripts/build-installer.ps1 -RepoRoot (Resolve-Path .).Path -OutputRoot "$env:RUNNER_TEMP/build"
@@ -1500,7 +1509,7 @@ jobs:
           if($p.ExitCode-ne0){throw "MARIADB_BIND_SELFTEST_FAILED_$($p.ExitCode)"}
           [ordered]@{scope='COMPILED_PURE_MARIADB_CONFIG_ONLY';status='PASS';native_mariadb='NOT_RUN';native_firewall='NOT_RUN';native_lan='NOT_RUN';production_authorized=$false}|ConvertTo-Json|Set-Content "$env:RUNNER_TEMP/build/installer/mariadb-bind-compile-receipt.json"
       - name: Compiled installation discovery and actual WinForms visual acceptance
-        if: env.UX_BUILD == 'YES'
+        if: env.UX_BUILD == 'YES' && env.STABLE_PREREQUISITE != 'YES'
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -1543,7 +1552,7 @@ jobs:
           if($r.status-ne'PASS' -or @($r.checks).Count-ne5 -or $r.native_listener_started -or $r.production_authorized){throw 'INVALID_MANAGED_APACHE_RECEIPT'}
           Copy-Item $receipt "$env:RUNNER_TEMP/build/installer/"
       - name: Native loopback Apache SCM stop restart and HTTP using exact pinned dependency
-        if: env.SERVICE_LIFECYCLE_BUILD == 'YES'
+        if: env.SERVICE_LIFECYCLE_BUILD == 'YES' && env.STABLE_PREREQUISITE != 'YES'
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
@@ -1600,15 +1609,28 @@ jobs:
           }
           Copy-Item $receipt "$env:RUNNER_TEMP/build/installer/"
       - uses: actions/upload-artifact@v4
-        if: always() && env.UX_BUILD == 'YES'
+        if: always() && env.UX_BUILD == 'YES' && env.STABLE_PREREQUISITE != 'YES'
         with:
           name: ${{ env.SERVICE_LIFECYCLE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-122-SERVICE-LIFECYCLE-QA1-EVIDENCE' || env.MANAGED_APACHE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-121-MANAGED-APACHE-QA2-EVIDENCE' || env.FIELD_LAYOUT_BUILD == 'YES' && 'SOKNA-PREREQUISITES-120-FIELD-LAYOUT-QA1-VISUAL-EVIDENCE' || env.TRUSTED_LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-119-TRUSTED-LAN-QA1-VISUAL-EVIDENCE' || env.GUIDANCE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-118-GUIDANCE-QA1-VISUAL-EVIDENCE' || env.ADMISSION_BUILD == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-VISUAL-EVIDENCE' || env.SCOPE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-116-SCOPE-VISUAL-EVIDENCE' || env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-QA2-NATIVE-FIELD-VISUAL-EVIDENCE' || 'SOKNA-PREREQUISITES-114-NATIVE-VISUAL-EVIDENCE' }}
           path: ${{ runner.temp }}/prerequisite-visual/
           if-no-files-found: warn
           retention-days: 30
+      - name: Stable release identity and exact artifact verification only
+        if: env.STABLE_PREREQUISITE == 'YES'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $out="$env:RUNNER_TEMP/build/installer"
+          $index=Get-Content "$out/artifact-index.json" -Raw|ConvertFrom-Json
+          $exe=Get-Item "$out/SOKNA-Prerequisites-Setup-1.0.22.exe"
+          $inner=Get-Item "$env:RUNNER_TEMP/build/publish/SoknaPrerequisitesSetup.exe"
+          if($index.version-cne'1.0.22' -or $index.file-cne$exe.Name -or $index.sha256-cne(Get-FileHash $exe).Hash.ToLowerInvariant()){throw 'STABLE_INDEX_MISMATCH'}
+          if($inner.VersionInfo.ProductVersion-cne'1.0.22' -or $inner.VersionInfo.FileVersion-cne'1.0.22.0'){throw 'STABLE_INTERNAL_VERSION_MISMATCH'}
+          if($exe.VersionInfo.ProductVersion-notin@('1.0.22','1.0.22.0') -or $exe.VersionInfo.FileVersion-notin@('1.0.22','1.0.22.0')){throw 'STABLE_INSTALLER_VERSION_MISMATCH'}
+          [ordered]@{status='PASS_IDENTITY_ONLY';version='1.0.22';accepted_source='e408c9277e605099690ba5077b84ca3eba869b58';accepted_qa_run=47649407704;accepted_qa_artifact=15987732024;accepted_qa_exe_sha256='2e24523ebcf589a8f62c40b90a1f53165e8678f8f0cd00f009cbdefadc3e9cda';stable_exe_sha256=$index.sha256;internal_version=$inner.VersionInfo.ProductVersion;internal_file_version=$inner.VersionInfo.FileVersion;installer_product_version=$exe.VersionInfo.ProductVersion;installer_file_version=$exe.VersionInfo.FileVersion;inner_sha256=(Get-FileHash $inner).Hash.ToLowerInvariant();dependency_lock_sha256=(Get-FileHash "$out/QA-release-lock.json").Hash.ToLowerInvariant();lan='CLOSED_BY_OWNER_FIELD_ACCEPTANCE';stable_native_retest='NOT_RUN';github_release_published=$false}|ConvertTo-Json|Set-Content "$out/stable-identity-receipt.json" -Encoding utf8NoBOM
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.SERVICE_LIFECYCLE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-122-SERVICE-LIFECYCLE-QA1-CANDIDATE' || env.MANAGED_APACHE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-121-MANAGED-APACHE-QA2-CANDIDATE' || env.FIELD_LAYOUT_BUILD == 'YES' && 'SOKNA-PREREQUISITES-120-FIELD-LAYOUT-QA1-CANDIDATE' || env.TRUSTED_LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-119-TRUSTED-LAN-QA1-CANDIDATE' || env.GUIDANCE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-118-GUIDANCE-QA1-CANDIDATE' || env.ADMISSION_BUILD == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-CANDIDATE' || env.SCOPE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-116-SCOPE-QA-CANDIDATE' || env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-FIELD-QA2-CANDIDATE' || env.UX_BUILD == 'YES' && 'SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE' || env.DB_BIND_BUILD == 'YES' && 'SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL' || env.LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-109-LAN-QA-CANDIDATE-NOT-INSTALL' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
+          name: ${{ env.STABLE_PREREQUISITE == 'YES' && 'SOKNA-PREREQUISITES-1.0.22-STABLE' || env.SERVICE_LIFECYCLE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-122-SERVICE-LIFECYCLE-QA1-CANDIDATE' || env.MANAGED_APACHE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-121-MANAGED-APACHE-QA2-CANDIDATE' || env.FIELD_LAYOUT_BUILD == 'YES' && 'SOKNA-PREREQUISITES-120-FIELD-LAYOUT-QA1-CANDIDATE' || env.TRUSTED_LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-119-TRUSTED-LAN-QA1-CANDIDATE' || env.GUIDANCE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-118-GUIDANCE-QA1-CANDIDATE' || env.ADMISSION_BUILD == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-CANDIDATE' || env.SCOPE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-116-SCOPE-QA-CANDIDATE' || env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-FIELD-QA2-CANDIDATE' || env.UX_BUILD == 'YES' && 'SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE' || env.DB_BIND_BUILD == 'YES' && 'SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL' || env.LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-109-LAN-QA-CANDIDATE-NOT-INSTALL' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
           path: ${{ runner.temp }}/build/installer/*
           if-no-files-found: error
           retention-days: 30
