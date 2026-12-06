@@ -8,8 +8,9 @@ permissions:
   actions: read
 jobs:
   browser:
-    if: github.ref != 'refs/heads/qa/local-public-field-ux-20261202' || contains(github.event.head_commit.message, '[35jw-featured-visual]')
+    if: github.ref != 'refs/heads/qa/local-public-field-ux-20261202' || (contains(github.event.head_commit.message, '[35jw-featured-visual]') || contains(github.event.head_commit.message, '[35jw-emergency-visual]'))
     env:
+      SOKNA_QA_EMERGENCY_VISUAL: ${{ contains(github.event.head_commit.message, '[35jw-emergency-visual]') && 'YES' || 'NO' }}
       SOKNA_QA_FEATURED_CONTEXT: ${{ github.ref == 'refs/heads/qa/local-public-field-ux-20261202' && '35jw' || '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -50,11 +51,16 @@ jobs:
             CLEAN=$(find "$RUNNER_TEMP/factory" -type f -name 'PUBLIC-35JK-CLEAN-QA-NOT-INSTALL.zip')
           fi
           test -f "$SOURCE" && test -f "$CLEAN"
-          python release-ops/qa_a23_59_r146_public_waiter.py "$SOURCE" "$CLEAN" "$RUNNER_TEMP/report"
+          if test "$SOKNA_QA_EMERGENCY_VISUAL" = YES; then
+            test "$SOKNA_QA_FEATURED_CONTEXT" = 35jw
+            python release-ops/qa-local-public-field-ux-20261202/verify_35jw_emergency_visual.py "$SOURCE" "$CLEAN" "$RUNNER_TEMP/report"
+          else
+            python release-ops/qa_a23_59_r146_public_waiter.py "$SOURCE" "$CLEAN" "$RUNNER_TEMP/report"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-35JW-CURRENT-FEATURED-VISUAL-EVIDENCE' || 'SOKNA-A23-59-R146-PUBLIC-WAITER-EVIDENCE' }}
+          name: ${{ env.SOKNA_QA_EMERGENCY_VISUAL == 'YES' && 'SOKNA-35JW-EMERGENCY-RENDER-VISUAL-EVIDENCE' || env.SOKNA_QA_FEATURED_CONTEXT == '35jw' && 'SOKNA-35JW-CURRENT-FEATURED-VISUAL-EVIDENCE' || 'SOKNA-A23-59-R146-PUBLIC-WAITER-EVIDENCE' }}
           path: ${{ runner.temp }}/report
           if-no-files-found: warn
           retention-days: 30
