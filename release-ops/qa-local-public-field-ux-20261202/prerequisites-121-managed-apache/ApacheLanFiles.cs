@@ -12,6 +12,11 @@ internal sealed class ApacheLanFiles
     private const string Begin="# BEGIN SOKNA LOCAL MANAGED INCLUDE v1", End="# END SOKNA LOCAL MANAGED INCLUDE v1", Header="# SOKNA-MANAGED-APACHE-VHOST v1";
     private const string Srvroot="$"+"{SRVROOT}";
     private static readonly Regex Includes=new(@"(?im)^[ \t]*Include(?:Optional)?\b");
+    // Exact conditional supplied by the pinned Apache Lounge template.
+    // The block is masked ONLY for the existing flat topology parser;
+    // all actual Apache candidate/config bytes retain the original include.
+    private const string VendorMask="# SOKNA INTERNAL VERIFIED VENDOR INCLUDE MASK";
+    private static readonly Regex VendorBlock=new(@"(?im)^[ \t]*<IfModule[ \t]+proxy_html_module>[ \t]*\r?\n[ \t]*Include[ \t]+(?:""([^""\r\n]+)""|([^ \t\r\n]+))[ \t]*\r?\n[ \t]*</IfModule>[ \t]*\r?$");
     private static readonly Regex IncludeLine=new(@"(?im)^[ \t]*Include[ \t]+(?:""([^""\r\n]+)""|([^ \t\r\n]+))[ \t]*\r?$");
     private static readonly Regex AllListen=new(@"(?im)^[ \t]*Listen\b");
     private static readonly Regex Listener=new(@"(?im)^[ \t]*Listen[ \t]+(127\.0\.0\.1|localhost|0\.0\.0\.0):([0-9]+)[ \t]*\r?$");
@@ -24,6 +29,9 @@ internal sealed class ApacheLanFiles
     private static readonly UTF8Encoding Utf8=new(false,true);
     private readonly byte[] mainBytes;
     private readonly byte[]? childBytes;
+    private readonly string? vendorPath;
+    private readonly byte[]? vendorBytes;
+    private readonly string parserMain;
     private readonly string mainText, apacheRoot;
     private readonly string? childText;
     internal string MainPath {get;}
@@ -44,16 +52,61 @@ internal sealed class ApacheLanFiles
     }
     private static string Decode(byte[] b)=>Utf8.GetString(b).TrimStart('\uFEFF');
     internal static bool HasManagedInclude(string text)=>text.Contains(Begin,StringComparison.Ordinal)||text.Contains(End,StringComparison.Ordinal);
+    private static Match VendorMatch(string text)
+    {
+        if(text.Contains(VendorMask,StringComparison.Ordinal)||VendorBlock.Matches(text).Count>1)
+            throw Bad("apache_vendor_include_unverified");
+        return VendorBlock.Match(text);
+    }
+    private static string MaskVendor(string text)
+    {
+        var m=VendorMatch(text);
+        return m.Success?text[..m.Index]+VendorMask+text[(m.Index+m.Length)..]:text;
+    }
+    private string RestoreVendor(string text)
+    {
+        var m=VendorMatch(mainText);
+        if(!m.Success)return text;
+        if(Regex.Matches(text,Regex.Escape(VendorMask)).Count!=1)throw Bad("apache_vendor_include_unverified");
+        return text.Replace(VendorMask,m.Value,StringComparison.Ordinal);
+    }
+    private static void VerifyProxyHtml(byte[] bytes)
+    {
+        // Vendor file may differ in comments/line endings/HTML attribute
+        // definitions on historical Apache versions. Only the two benign
+        // directive families are allowed, never another Include, listener,
+        // access rule, mapping, module load or proxy route.
+        string pending="";
+        foreach(string raw in Decode(bytes).Split('\n'))
+        {
+            string l=raw.Trim();
+            if(l.Length==0||l.StartsWith("#",StringComparison.Ordinal))
+            {
+                if(pending.Length!=0)throw Bad("apache_vendor_include_unverified");
+                continue;
+            }
+            bool more=l.EndsWith("\\",StringComparison.Ordinal);
+            if(more)l=l[..^1].TrimEnd();
+            pending+=(pending.Length==0?"":" ")+l;
+            if(more)continue;
+            if(!Regex.IsMatch(pending,@"(?i)^(?:ProxyHTMLLinks[ \t]+[A-Za-z][A-Za-z0-9_:-]*(?:[ \t]+[A-Za-z][A-Za-z0-9_:-]*)+|ProxyHTMLEvents(?:[ \t]+[A-Za-z][A-Za-z0-9_:-]*)+)$"))
+                throw Bad("apache_vendor_include_unverified");
+            pending="";
+        }
+        if(pending.Length!=0)throw Bad("apache_vendor_include_unverified");
+    }
     private static Match FindInclude(string text)
     {
         if(Regex.Matches(text,Regex.Escape(Begin)).Count!=1||Regex.Matches(text,Regex.Escape(End)).Count!=1)
             throw Bad("apache_include_marker_ambiguous");
         var block=Regex.Match(text,@"(?ms)^"+Regex.Escape(Begin)+@"[ \t]*\r?\n(.*?)^"+Regex.Escape(End)+@"[ \t]*\r?$");
-        if(!block.Success||Includes.Matches(text).Count!=1)throw Bad("apache_unverified_include");
+        if(!block.Success||Includes.Matches(MaskVendor(text)).Count!=1)throw Bad("apache_unverified_include");
         var m=IncludeLine.Matches(block.Groups[1].Value);
         var lines=block.Groups[1].Value.Split('\n').Select(l=>l.Trim()).Where(l=>l.Length>0&&!l.StartsWith("#",StringComparison.Ordinal)).ToArray();
         if(m.Count!=1||lines.Length!=1||lines[0]!=m[0].Value.Trim())throw Bad("apache_include_marker_ambiguous");
-        return IncludeLine.Match(text);
+        // The known vendor block may appear earlier. Return the actual
+        // Include directive within the SOKNA marker, not the first Include.
+        return IncludeLine.Matches(text).Cast<Match>().Single(line=>line.Index>=block.Index&&line.Index+line.Length<=block.Index+block.Length);
     }
     private static string Arg(Match m)=>m.Groups[1].Success?m.Groups[1].Value:m.Groups[2].Value;
     private static string Resolve(string raw,string root,string main)
@@ -93,9 +146,19 @@ internal sealed class ApacheLanFiles
         MainPath=path;ChildPath=include;mainBytes=main;childBytes=child;
         mainText=Decode(main);childText=child==null?null:Decode(child);
         apacheRoot=Directory.GetParent(Path.GetDirectoryName(path)!)!.FullName;
+        var vendor=VendorMatch(mainText);
+        parserMain=MaskVendor(mainText);
+        if(vendor.Success)
+        {
+            vendorPath=Resolve(Arg(vendor),apacheRoot,mainText);
+            if(!PrerequisiteInspection.Same(vendorPath,Path.Combine(apacheRoot,"conf","extra","proxy-html.conf")))
+                throw Bad("apache_vendor_include_unverified");
+            vendorBytes=ReadBytes(vendorPath);
+            VerifyProxyHtml(vendorBytes);
+        }
         if(childText==null)
         {
-            var state=LanAccess.ReadListener(mainText);
+            var state=LanAccess.ReadListener(parserMain);
             Port=state.Port;Enabled=state.Enabled;
             var docs=Doc.Matches(mainText);DocumentRoot=docs.Count==1?PrerequisiteInspection.Full(Arg(docs[0])):null;
             return;
@@ -110,7 +173,7 @@ internal sealed class ApacheLanFiles
         if(Regex.IsMatch(mainText+"\n"+clean,@"(?im)^[ \t]*(?:LoadModule[ \t]+(?:remoteip|macro)_module\b|RemoteIP\w+\b|ProxyPass\w*\b|<Proxy\b|<Location(?:Match)?\b|<DirectoryMatch\b|AuthMerging\b)"))
             throw Bad("apache_managed_include_acl_override");
         if(Regex.IsMatch(mainText,@"(?im)^[ \t]*</?VirtualHost\b"))throw Bad("apache_unverified_vhost");
-        VerifyTopLevel(mainText);
+        VerifyTopLevel(parserMain);
         VerifyTopLevel(clean);
         var all=mainText+"\n"+clean;var listen=Listener.Matches(all);
         if(listen.Count!=1||AllListen.Matches(all).Count!=1||!int.TryParse(listen[0].Groups[2].Value,out int port)||port<1024||port>65535||port==3306)
@@ -222,7 +285,7 @@ internal sealed class ApacheLanFiles
     internal ApacheLanFiles Render(string webPublic,LanPolicy policy)
     {
         policy=LanAccess.Validate(policy);
-        if(childText==null)return new(MainPath,Utf8.GetBytes(LanAccess.Render(mainText,webPublic,policy)),null,null);
+        if(childText==null)return new(MainPath,Utf8.GetBytes(RestoreVendor(LanAccess.Render(parserMain,webPublic,policy))),null,null);
         if(!PrerequisiteInspection.Same(DocumentRoot,webPublic))throw Bad("apache_document_root_mismatch");
         string child=LanBlock.Replace(childText,""),main=mainText;
         var directory=FindDirectory(child);
@@ -255,7 +318,8 @@ internal sealed class ApacheLanFiles
         try{
             var now=Read(MainPath);
             return (ChildPath==null?now.ChildPath==null:PrerequisiteInspection.Same(ChildPath,now.ChildPath))&&
-                mainBytes.SequenceEqual(now.mainBytes)&&(childBytes==null?now.childBytes==null:now.childBytes!=null&&childBytes.SequenceEqual(now.childBytes));
+                mainBytes.SequenceEqual(now.mainBytes)&&(childBytes==null?now.childBytes==null:now.childBytes!=null&&childBytes.SequenceEqual(now.childBytes))&&
+                (vendorBytes==null?now.vendorBytes==null:now.vendorBytes!=null&&PrerequisiteInspection.Same(vendorPath,now.vendorPath)&&vendorBytes.SequenceEqual(now.vendorBytes));
         }catch{return false;}
     }
     internal void Backup(string suffix)
@@ -268,6 +332,7 @@ internal sealed class ApacheLanFiles
         // Caller holds the existing operation lock and Apache is stopped.
         // On enable restrict the include before opening a main listener.
         // On disable close the main listener first.
+        if(vendorPath!=null&&!vendorBytes!.SequenceEqual(ReadBytes(vendorPath)))throw Bad("apache_vendor_include_changed");
         if(ChildPath==null){Put(MainPath,mainBytes);return;}
         if(Enabled){Put(ChildPath,childBytes!);Put(MainPath,mainBytes);}
         else{Put(MainPath,mainBytes);Put(ChildPath,childBytes!);}
