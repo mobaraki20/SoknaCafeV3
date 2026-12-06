@@ -233,6 +233,7 @@ internal static class Program
             return MariaBindPolicy.SelfTest();
 
         if (args.Length==1 && args[0]=="--self-test-inspection")return PrerequisiteInspection.SelfTest();
+        if (args.Length==3 && args[0]=="--self-test-managed-apache-native")return ApacheLanFiles.NativeSyntaxTest(args[1],args[2]);
         ApplicationConfiguration.Initialize();
         if(args.Length==2&&args[0]=="--layout-self-test")return PrerequisiteVisualQa.Run(args[1]);
         Application.Run(new MainForm());
@@ -1228,11 +1229,10 @@ internal sealed partial class MainForm : Form
         LanAccess.VerifyServiceOwner(httpd, conf);
         var original=ApacheLanFiles.Read(conf);
         var before=(original.Port,original.Enabled);
-        var oldText=original.Text;
-        LanPolicy previous;
+         LanPolicy previous;
         try{previous=LanAccess.Load(InfraPath());}
         catch when(!requested.Enabled){previous=LanPolicy.Off;}
-        if (before.Enabled && !previous.Enabled && requested.Enabled)
+        if (before.Enabled && !original.MatchesPolicy(previous) && requested.Enabled)
             throw new InvalidOperationException("هویت سیاست شبکه قبلی نامشخص است؛ ابتدا شبکه را غیرفعال کنید.");
         var wasRunning = string.Equals(ServiceStatus("SoknaApache"), "RUNNING", StringComparison.OrdinalIgnoreCase);
         var safe=original.Render(webPublic,LanPolicy.Off);
@@ -1290,7 +1290,7 @@ internal sealed partial class MainForm : Form
                 safe.Write();
                 // Restore an earlier LAN policy only after the same effective
                 // firewall checks; if that is impossible, stay loopback-only.
-                bool oldPolicyMatches = before.Enabled && previous.Enabled && Regex.IsMatch(oldText, @"(?m)^\s*Require ip 127\.0\.0\.1 ::1 " + Regex.Escape(previous.Network) + @"[ \t]*\r?$");
+                bool oldPolicyMatches=before.Enabled&&previous.Enabled&&original.MatchesPolicy(previous);
                 var restore = oldPolicyMatches ? previous : LanPolicy.Off;
                 LanAccess.Firewall(httpd,before.Port,restore);
                 if (before.Enabled && !restore.Enabled)
