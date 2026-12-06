@@ -452,6 +452,38 @@ def check_route_evidence(path: pathlib.Path | None, digest: str, baselines: list
         issue(result, "PUBLIC_TWO_ROUTE_BASELINE_COVERAGE_INCOMPLETE")
     gap(result, "PUBLIC_ROUTE_DECLARATION_NOT_INDEPENDENT_HOST_PROOF")
 
+def declared_update_contract(m, payload, keys, result):
+    """Project existing audited manifest data; never qualify a baseline or authorize execution."""
+    kind = result["kind"]
+    if kind not in ("local-update", "public-update"):
+        return None
+    if kind == "local-update":
+        target = m["targets"]["local"]
+        fields = IDENTITY
+        identity = {k: target[k] for k in fields}
+        identity["managed_files"] = len(payload)
+        requirements = m.get("requirements")
+        minimums = {k: requirements[k] for k in ("maintenance_supervisor_min", "update_engine_min")
+                    if isinstance(requirements, dict) and isinstance(requirements.get(k), str)}
+        inner_sha = m["artifacts"]["local-web"]["sha256"]
+    else:
+        fields = ("version", "managed_tree_sha256")
+        identity = {"version": m["version"], "managed_tree_sha256": m["target_managed_tree_sha256"],
+                    "managed_files": len(payload)}
+        minimums = {}
+        inner_sha = None
+    return {
+        "scope": "DECLARED_MANIFEST_STATIC_ONLY",
+        "target_identity": identity,
+        "declared_baseline_identities": [dict(zip(fields, key)) for key in keys],
+        "declared_component_minimums": minimums,
+        "local_web_sha256": inner_sha,
+        "payload_sql_file_count": sum(n.startswith("database/migrations/") and n.endswith(".sql") for n in payload),
+        "baseline_qualification": "NOT_PROVEN_BY_STATIC_AUDIT",
+        "production_authorized": False,
+    }
+
+
 def audit(path: pathlib.Path, expected_kind="auto", expected_sha=None, baseline_catalog=None,
           paired=None, source_dir=None, accepted=None,
           registry=None, routes=None) -> dict:
@@ -566,6 +598,8 @@ def audit(path: pathlib.Path, expected_kind="auto", expected_sha=None, baseline_
     result["errors"].sort()
     result["not_proven"].sort()
     result["static"] = "PASS" if not result["errors"] else "FAIL"
+    result["declared_update_contract"] = (declared_update_contract(m, payload, keys, result)
+                                          if result["static"] == "PASS" else None)
     return result
 
 

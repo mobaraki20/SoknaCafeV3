@@ -39,6 +39,7 @@ def inspect(contract: pathlib.Path, artifacts: pathlib.Path, run_id: str,
         "built_inside_factory": bool(run_id and run_id == factory_run_id),
         "factory_validated_exact_bytes": False,
         "candidate_zip_sha256": [],
+        "package_inputs": [],
         "supporting_file_sha256": [],
         "database_migration_path": "NOT_PROVEN",
         "source_approved": False,
@@ -157,6 +158,11 @@ def inspect(contract: pathlib.Path, artifacts: pathlib.Path, run_id: str,
                     raise ValueError("GENERIC_COMPONENT_STATIC_AUDIT_FAILED:" +
                                      ",".join(inspection["errors"])[:100])
                 result["candidate_zip_sha256"].append(actual)
+                result["package_inputs"].append({
+                    "file": row["file"], "sha256": actual, "kind": inspection["kind"],
+                    "version": inspection["version"],
+                    "declared_update_contract": inspection["declared_update_contract"],
+                })
             result["not_proven"].extend([
                 "SOURCE_ZIP_BYTES_AND_ACCEPTED_FIX_MATRIX_NEED_SEPARATE_INTAKE",
                 "ACTUAL_BASELINE_COMPATIBILITY_AND_DB_FORWARD_NEED_OWNER_QA",

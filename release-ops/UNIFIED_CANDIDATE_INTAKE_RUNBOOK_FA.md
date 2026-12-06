@@ -129,3 +129,12 @@ candidate-qa:
 - `factory-tools/`: کد کنترل انتشار از **Commit دقیق بررسی‌شده و ثابت** `d01ed17f0fe12ddcdb49e990086d6afaf2c3f445`، مستقل از ref سازنده.
 
 بستهٔ اصلی صرفاً از Artifact همان Run دریافت می‌شود؛ ابزار کارخانه نه از فایل‌های قدیمی سازنده و نه از URL هاست. شناسه Commit ابزار در گزارش GitHub ثبت می‌شود. در ارتقای بعدی خود کارخانه باید این SHA با یک PR و آزمون جدید به‌روزرسانی شود؛ تغییر تصادفی `main` اجازه تغییر پنهان موتور کنترل همان بسته را نمی‌دهد.
+
+
+## C-REL-SIMPLIFY-01 — ورودی واحد برای ادامه انتشار (۶ دسامبر ۲۰۲۶)
+
+برای انتشار جدید، ابتدا active-source + source-register و سپس صریحاً track=registered-candidate را انتخاب کنید. historical-r233 فقط replay تاریخی است؛ default تاریخی Workflow دلیل اجرای آن در انتشار جاری نیست. pinned factory-tools commit و producer run/artifact/hash برای اعتبار منشأ محفوظ‌اند. وجود بایت‌های durable در Library به تنهایی Factory PASS نیست و بازیابی بدون تغییر SHA باید به منشأ اصلی متصل بماند.
+
+در revision جدید ابزارهای release-ops، audit.py پس از static PASS، فیلد افزایشی declared_update_contract را از همان Manifest و بایت payload استخراج می‌کند (هویت هدف، هویت‌های مبدأ اعلام‌شده، حداقل‌های اعلام‌شده Maintenance/Engine، SHA Web داخلی و شمار فایل SQL). candidate_admission.py همین داده را در package_inputs کنار SHA و kind/version حمل می‌کند؛ دیگر برای آماده‌سازی read-only این اطلاعات نباید از شماره نسخه در نام فایل، HF یا R233 حدس زده یا دوباره تایپ شوند. فیلدهای جدید فقط projection داده هستند: declared baseline != qualified baseline، تعداد فایل SQL != ledger نصب‌شده، minimum != exact tested executable. هیچ PASS Native یا مجوز نصب از آن‌ها حاصل نمی‌شود. در Clean و legacy هیچ قرارداد Update استنباط نمی‌شود. گزارش قدیمی بدون این فیلدها به همان شکل معتبر است؛ برای استخراج فیلد تازه از بایت دقیق موجود، آزمون Native قبلی تکرار نشود.
+
+این تغییر ابزار جاری Workspace است؛ تا ارتقای مجاز و آزموده‌شده pin مستقل factory-tools، رسید Workflow با pin قبلی الزاماً این فیلدها را ندارد. تغییر ورودی، trigger، انتخاب ماتریس و اجرای native Local در این مأموریت انجام نشده و محدودیت اجرایی قبلی پابرجاست. برای نسل بعدی، schema و reader موجود native-qa-plan باید در یک اصلاح جداگانه و مجاز از قرارداد دقیق و evidence catalog استفاده کنند، نه از نسخه‌های hardcode یا عبارت commit؛ نسخه‌های آزمون‌شده و fault/backup/auth/qualification هیچ‌گاه با حداقل‌های Manifest جایگزین نشوند.

@@ -81,6 +81,12 @@ class CandidateIntakeTest(unittest.TestCase):
         self.assertFalse(r["production_authorized"])
         self.assertFalse(r["source_approved"])
         self.assertEqual(r["database_migration_path"],"NOT_PROVEN_BY_STATIC_AUDIT")
+        self.assertEqual(len(r["package_inputs"]),1)
+        entry=r["package_inputs"][0]
+        self.assertEqual(entry["sha256"],sha(self.package.read_bytes()))
+        self.assertEqual(entry["version"],self.version)
+        self.assertEqual(entry["declared_update_contract"]["baseline_qualification"],"NOT_PROVEN_BY_STATIC_AUDIT")
+        self.assertFalse(entry["declared_update_contract"]["production_authorized"])
 
     def test_external_producer_can_pass_shared_gate_but_not_be_called_built_inside(self):
         r=self.check(gate="77777")

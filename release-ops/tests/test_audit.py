@@ -109,6 +109,40 @@ class ReleaseAudit(unittest.TestCase):
         self.assertFalse(r["release_authorized"])
         self.assertIn("LOCAL_NOT_MARKED_INSTALL_QUALIFIED", r["not_proven"])
 
+    def test_manifest_projection_is_version_independent_and_not_qualification(self):
+        def edit(m):
+            base = dict(m["supported_baselines"][0]["local"])
+            base.update(version="future-origin-2", release_id="different-origin", managed_tree_sha256="b" * 64)
+            m["supported_baselines"].append({"local": base})
+            m["requirements"] = {"maintenance_supervisor_min": "0.8.1", "update_engine_min": "0.9.2"}
+        p = self.local(edit=edit)
+        r = a.audit(p)
+        with zipfile.ZipFile(p) as z:
+            m = json.loads(z.read("release-set.json"))
+        d = r["declared_update_contract"]
+        self.assertEqual(r["static"], "PASS", r)
+        self.assertEqual(d["target_identity"], m["targets"]["local"])
+        self.assertEqual(d["declared_baseline_identities"], [x["local"] for x in m["supported_baselines"]])
+        self.assertEqual(d["declared_component_minimums"], m["requirements"])
+        self.assertEqual(d["local_web_sha256"], m["artifacts"]["local-web"]["sha256"])
+        self.assertEqual(d["payload_sql_file_count"], 0)
+        self.assertEqual(d["baseline_qualification"], "NOT_PROVEN_BY_STATIC_AUDIT")
+        self.assertFalse(d["production_authorized"])
+        self.assertFalse(r["release_authorized"])
+
+    def test_public_manifest_projection_and_failed_input(self):
+        p = self.public(version="3.0.0-g3.6-workspace.35hz-future-qa")
+        with zipfile.ZipFile(p) as z:
+            m = json.loads(z.read("manifest.json"))
+        r = a.audit(p)
+        d = r["declared_update_contract"]
+        self.assertEqual(r["static"], "PASS", r)
+        self.assertEqual(d["declared_baseline_identities"], m["compatibility"]["supported_baselines"])
+        self.assertEqual(d["target_identity"]["managed_tree_sha256"], m["target_managed_tree_sha256"])
+        self.assertIsNone(d["local_web_sha256"])
+        self.assertFalse(d["production_authorized"])
+        self.assertIsNone(a.audit(p, expected_sha="0" * 64)["declared_update_contract"])
+
     def test_wrong_emergency_version(self):
         def edit(m, files):
             d = json.loads(files["src/Update/emergency-owner-v1.json"])
@@ -212,6 +246,7 @@ class ReleaseAudit(unittest.TestCase):
         r = a.audit(self.save(zip_bytes({"manifest.json": j(m), **files})))
         self.assertEqual(r["static"], "PASS", r)
         self.assertEqual(r["kind"], "public-clean")
+        self.assertIsNone(r["declared_update_contract"])
 
     def test_clean_local_valid_static(self):
         version = "3.0.0-g6.2-workspace.231zz-r258"
