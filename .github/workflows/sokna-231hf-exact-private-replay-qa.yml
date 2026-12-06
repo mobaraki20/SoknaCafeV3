@@ -1330,6 +1330,7 @@ jobs:
   prerequisite-web-compatibility-build:
     if: ${{ contains(github.event.head_commit.message, '[local-clean-web-compatibility]') || contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') || contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') || contains(github.event.head_commit.message, '[prerequisites-ux-114]') || contains(github.event.head_commit.message, '[prerequisites-field-115]') || contains(github.event.head_commit.message, '[prerequisites-scope-116]') || contains(github.event.head_commit.message, '[prerequisites-admission-117]') }}
     env:
+      GUIDANCE_BUILD: ${{ contains(github.event.head_commit.message, '[prerequisites-guidance-118]') && 'YES' || 'NO' }}
       ADMISSION_BUILD: ${{ contains(github.event.head_commit.message, '[prerequisites-admission-117]') && 'YES' || 'NO' }}
       SCOPE_BUILD: ${{ (contains(github.event.head_commit.message, '[prerequisites-scope-116]') || contains(github.event.head_commit.message, '[prerequisites-admission-117]')) && 'YES' || 'NO' }}
       FIELD_BUILD: ${{ (contains(github.event.head_commit.message, '[prerequisites-field-115]') || contains(github.event.head_commit.message, '[prerequisites-scope-116]') || contains(github.event.head_commit.message, '[prerequisites-admission-117]')) && 'YES' || 'NO' }}
@@ -1362,8 +1363,8 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if((& git rev-parse "HEAD:packaging/prerequisites/setup-ui/Program.cs").Trim()-cne'fe7256bcc3824a016f30d9a360ea34fc77330a08'){throw 'RECOVERY_SOURCE_DRIFT'}
-          $version=if($env:ADMISSION_BUILD -eq 'YES'){'1.0.17-qa.2'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16-qa.1'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.2'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14-qa.1'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10-qa.1'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9-qa.1'}else{'1.0.8-qa.1'}
-          $peVersion=if($env:ADMISSION_BUILD -eq 'YES'){'1.0.17.0'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16.0'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15.0'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14.0'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10.0'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9.0'}else{'1.0.8.0'}
+          $version=if($env:GUIDANCE_BUILD -eq 'YES'){'1.0.18-qa.1'}elseif($env:ADMISSION_BUILD -eq 'YES'){'1.0.17-qa.2'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16-qa.1'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.2'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14-qa.1'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10-qa.1'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9-qa.1'}else{'1.0.8-qa.1'}
+          $peVersion=if($env:GUIDANCE_BUILD -eq 'YES'){'1.0.18.0'}elseif($env:ADMISSION_BUILD -eq 'YES'){'1.0.17.0'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16.0'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15.0'}elseif($env:UX_BUILD -eq 'YES'){'1.0.14.0'}elseif($env:DB_BIND_BUILD -eq 'YES'){'1.0.10.0'}elseif($env:LAN_BUILD -eq 'YES'){'1.0.9.0'}else{'1.0.8.0'}
           $overlay=if($env:UX_BUILD -eq 'YES'){'prerequisites-114'}elseif($env:DB_BIND_BUILD -eq 'YES'){'prerequisites-110'}elseif($env:LAN_BUILD -eq 'YES'){'prerequisites-109'}else{'prerequisites-108'}
           $source="scoped-fix/release-ops/qa-local-public-field-ux-20261202/$overlay"
           Copy-Item "$source/Program.cs" 'packaging/prerequisites/setup-ui/Program.cs' -Force
@@ -1387,6 +1388,11 @@ jobs:
           if($env:ADMISSION_BUILD -eq 'YES'){
             $admission='scoped-fix/release-ops/qa-local-public-field-ux-20261202/prerequisites-117'
             foreach($f in @('Program.cs','PrerequisiteInspection.cs','PrerequisiteDiagnostics.cs','PrerequisiteDashboard.cs','PrerequisiteVisualQa.cs','LanAccess.cs')){Copy-Item "$admission/$f" 'packaging/prerequisites/setup-ui/' -Force}
+          }
+          if($env:GUIDANCE_BUILD -eq 'YES'){
+            if($env:ADMISSION_BUILD -ne 'YES'){throw 'GUIDANCE_REQUIRES_117_BASE'}
+            $guidance='scoped-fix/release-ops/qa-local-public-field-ux-20261202/prerequisites-118'
+            foreach($f in @('PrerequisiteDashboard.cs','PrerequisiteVisualQa.cs')){Copy-Item "$guidance/$f" 'packaging/prerequisites/setup-ui/' -Force}
           }
           Copy-Item 'original/QA-release-lock.json' 'platform/windows/release-lock.json' -Force
           Set-Content packaging/prerequisites/VERSION.txt $version -Encoding utf8NoBOM
@@ -1430,7 +1436,7 @@ jobs:
           $out=Join-Path $env:RUNNER_TEMP 'prerequisite-visual'
           New-Item -ItemType Directory -Force $out|Out-Null
           $p=Start-Process -FilePath $app -ArgumentList '--self-test-inspection' -Wait -PassThru
-          [ordered]@{source_commit=$env:GITHUB_SHA;exe_sha256=(Get-FileHash $app).Hash.ToLowerInvariant();version=$(if($env:ADMISSION_BUILD -eq 'YES'){'1.0.17-qa.2'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16-qa.1'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.2'}else{'1.0.14-qa.1'});inspection_exit=$p.ExitCode;production_authorized=$false;native_lan='NOT_RUN';native_firewall='NOT_RUN'}|ConvertTo-Json|Set-Content "$out/inspection-receipt.json"
+          [ordered]@{source_commit=$env:GITHUB_SHA;exe_sha256=(Get-FileHash $app).Hash.ToLowerInvariant();version=$(if($env:GUIDANCE_BUILD -eq 'YES'){'1.0.18-qa.1'}elseif($env:ADMISSION_BUILD -eq 'YES'){'1.0.17-qa.2'}elseif($env:SCOPE_BUILD -eq 'YES'){'1.0.16-qa.1'}elseif($env:FIELD_BUILD -eq 'YES'){'1.0.15-qa.2'}else{'1.0.14-qa.1'});inspection_exit=$p.ExitCode;production_authorized=$false;native_lan='NOT_RUN';native_firewall='NOT_RUN'}|ConvertTo-Json|Set-Content "$out/inspection-receipt.json"
           if($p.ExitCode-ne0){throw "INSPECTION_SELFTEST_FAILED_$($p.ExitCode)"}
           $p=Start-Process -FilePath $app -ArgumentList @('--layout-self-test',('"'+$out+'"')) -Wait -PassThru
           if($p.ExitCode-ne0){throw "VISUAL_SELFTEST_FAILED_$($p.ExitCode)"}
@@ -1438,13 +1444,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && env.UX_BUILD == 'YES'
         with:
-          name: ${{ env.ADMISSION_BUILD == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-VISUAL-EVIDENCE' || env.SCOPE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-116-SCOPE-VISUAL-EVIDENCE' || env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-QA2-NATIVE-FIELD-VISUAL-EVIDENCE' || 'SOKNA-PREREQUISITES-114-NATIVE-VISUAL-EVIDENCE' }}
+          name: ${{ env.GUIDANCE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-118-GUIDANCE-QA1-VISUAL-EVIDENCE' || env.ADMISSION_BUILD == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-VISUAL-EVIDENCE' || env.SCOPE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-116-SCOPE-VISUAL-EVIDENCE' || env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-QA2-NATIVE-FIELD-VISUAL-EVIDENCE' || 'SOKNA-PREREQUISITES-114-NATIVE-VISUAL-EVIDENCE' }}
           path: ${{ runner.temp }}/prerequisite-visual/
           if-no-files-found: warn
           retention-days: 30
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.ADMISSION_BUILD == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-CANDIDATE' || env.SCOPE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-116-SCOPE-QA-CANDIDATE' || env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-FIELD-QA2-CANDIDATE' || env.UX_BUILD == 'YES' && 'SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE' || env.DB_BIND_BUILD == 'YES' && 'SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL' || env.LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-109-LAN-QA-CANDIDATE-NOT-INSTALL' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
+          name: ${{ env.GUIDANCE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-118-GUIDANCE-QA1-CANDIDATE' || env.ADMISSION_BUILD == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-CANDIDATE' || env.SCOPE_BUILD == 'YES' && 'SOKNA-PREREQUISITES-116-SCOPE-QA-CANDIDATE' || env.FIELD_BUILD == 'YES' && 'SOKNA-PREREQUISITES-115-FIELD-QA2-CANDIDATE' || env.UX_BUILD == 'YES' && 'SOKNA-PREREQUISITES-114-UX-QA-CANDIDATE' || env.DB_BIND_BUILD == 'YES' && 'SOKNA-PREREQUISITES-110-MARIADB-BIND-QA-CANDIDATE-NOT-INSTALL' || env.LAN_BUILD == 'YES' && 'SOKNA-PREREQUISITES-109-LAN-QA-CANDIDATE-NOT-INSTALL' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
           path: ${{ runner.temp }}/build/installer/*
           if-no-files-found: error
           retention-days: 30
