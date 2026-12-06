@@ -2,8 +2,8 @@
   "format": "sokna-release-active-source-v1",
   "checked_on": "2026-12-05",
   "active_checkpoint": "231hg-35jv-recovered-joint-qa-20261205",
-  "authority": "Owner-approved exact joint source reference for official read-only Source Intake only; see release-ops/source-register.json and cumulative Library libfile_a7b5ca95b7948191a41d47ce9df31e8b. No approval for release or installation.",
-  "location_policy": "Verified owner-approved read-only intake reference at recorded time; re-read authoritative Workspace before each new release.",
+  "authority": "Owner-approved exact joint source for read-only Source Intake (2026-12-05) and release review of Public Clean, Local Clean and Public Update (2026-12-06). Controlled delivery receipt preparation authorized subject to necessary conditions; NOT unconditional operator release, public publication or destination installation. See cumulative Library libfile_a7b5ca95b7948191a41d47ce9df31e8b.",
+  "location_policy": "Verified owner-approved exact intake and three-route release-review reference; re-read authoritative Workspace before each new release.",
   "source_only": true,
   "production_installable": false,
   "artifact": {
@@ -35,5 +35,24 @@
     "Never assume this checkpoint remains latest after 2026-12-05; verify authoritative Workspace before each new release.",
     "Never treat migration-only R250-R259 GitHub QA branches as the complete cumulative Local/Public product source.",
     "Never publish installable ZIP or change flags based on this pointer alone."
-  ]
+  ],
+  "release_review_authority": {
+    "decision_date": "2026-12-06",
+    "owner_confirmed": true,
+    "scope": [
+      "public-clean",
+      "local-clean",
+      "public-update"
+    ],
+    "checkpoint": "231hg-35jv-recovered-joint-qa-20261205",
+    "local_source_sha256": "13d089067eff12902f0c880f3af0a4fed29493cb97edb764597d3adc3394ce61",
+    "public_source_sha256": "61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d",
+    "controlled_delivery_receipt_preparation_authorized": true,
+    "conditional_on_necessary_release_requirements": true,
+    "reg003_full_pass_claimed": false,
+    "operator_release_unconditional": false,
+    "destination_install_authorized": false,
+    "public_release_authorized": false,
+    "local_update_included": false
+  }
 }
