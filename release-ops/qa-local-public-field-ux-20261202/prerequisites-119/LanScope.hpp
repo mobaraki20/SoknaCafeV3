@@ -13,7 +13,7 @@ struct Flow {
     uint16_t port;
     uint32_t local, remote;
     uint64_t localAdapter, arrivalAdapter;
-    Profile profile;
+    Profile profile, originalProfile;
 };
 constexpr uint32_t mask(unsigned prefix) noexcept {
     return prefix == 0 ? 0u : prefix >= 32 ? 0xffffffffu : 0xffffffffu << (32-prefix);
@@ -37,7 +37,7 @@ constexpr bool contains(Scope s, uint32_t ip) noexcept {
 constexpr Decision evaluate(Scope s, Flow f) noexcept {
     if (!f.ownedApache || !f.tcp || f.port != s.port) return Decision::Unrelated;
     if (f.loopback) return Decision::LeaveToOtherPolicy;
-    if (!valid(s) || !f.ipv4 || f.profile != Profile::Private ||
+    if (!valid(s) || !f.ipv4 || f.profile != Profile::Private || f.originalProfile != Profile::Private ||
         f.localAdapter != s.adapter || f.arrivalAdapter != s.adapter ||
         !contains(s,f.local) || !contains(s,f.remote)) return Decision::Deny;
     return Decision::LeaveToOtherPolicy;
