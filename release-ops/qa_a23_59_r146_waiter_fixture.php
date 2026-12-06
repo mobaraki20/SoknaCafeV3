@@ -9,7 +9,7 @@ public static function bundle(): array {
         $items[]=['id'=>$k+1,'category_id'=>1,'name'=>$name,'price'=>100000,'available'=>true,'takeaway_allowed'=>true,'description'=>'نمونه آزمایشی'];
     }
     // Separate current-featured fixture: only the changed price/card context.
-    if (getenv('SOKNA_QA_FEATURED_CONTEXT')==='35jw') {
+    if (in_array(getenv('SOKNA_QA_FEATURED_CONTEXT'),['35jw','231hg'],true)) {
         foreach ($items as $k=>&$item) {
             $item['featured']=$k<4;
             $item['featured_position']=$k+1;
