@@ -8,6 +8,7 @@ permissions:
   actions: read
 jobs:
   native:
+    if: ${{ !contains(github.event.head_commit.message, '[recover-exact-35jt-foundation]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     strategy:
@@ -140,4 +141,78 @@ jobs:
           name: SOKNA-231HE-FOUNDATION-BROWSER-QA-${{ matrix.variant }}
           path: ${{ runner.temp }}/proof/
           if-no-files-found: warn
+          retention-days: 30
+
+  recover-exact-foundation:
+    if: ${{ contains(github.event.head_commit.message, '[recover-exact-35jt-foundation]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 9405935db26b87553c8d78a91c521fa4a4c7ac6e
+          path: candidate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13.5'}
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231GZ-MOVE-ENVELOPE-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46903710748
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/parent
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hb
+      - name: Recover existing Foundation bytes from original immutable inputs; no new qualification
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/proof"
+          python release-ops/qa-public-disaster-20261202/build_exact_remote.py "$RUNNER_TEMP/parent/LOCAL-231GZ-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/public/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/exact"
+          C=candidate/release-ops/qa-local-public-field-ux-20261202
+          python "$C/ui-native/prepare_native.py" "$RUNNER_TEMP/hb/LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip" "$RUNNER_TEMP/exact/PUBLIC-35JO-CLEAN-QA-NOT-INSTALL.zip" "$C/ui-only-exact-source-archive.b64" "$C/ui-native/build_fixture.py" "$RUNNER_TEMP/ui-qa" | tee "$RUNNER_TEMP/proof/source.log"
+          cp "$RUNNER_TEMP/ui-qa/fixture/receipt.json" "$RUNNER_TEMP/proof/"
+      - name: Preserve only exact historical bridge; never promote QA to install
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/recovered"
+          p="$RUNNER_TEMP/ui-qa/fixture/bridge-QA-NOT-INSTALL.zip"
+          echo "686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b  $p" | sha256sum -c
+          python - "$p" "$RUNNER_TEMP/recovered" <<'PY'
+          import hashlib,json,pathlib,shutil,sys,zipfile
+          p,out=map(pathlib.Path,sys.argv[1:])
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              m=json.loads(z.read('manifest.json'))
+              assert m['component']=='public-edge'
+              assert m['version']=='3.0.0-g3.6-workspace.35jt-ui-only-qa'
+              assert m['qualification']=='QA_ONLY_NOT_INSTALL'
+              assert m['contracts']['legacy_bridge_v1'] is True
+              assert m['target_managed_tree_sha256']=='e330ad10fbcfc5642b44d12c43c6db5ec4080132ccbba854d8886020d567fadc'
+              assert m['compatibility']['supported_baselines']==[{'version':'3.0.0-g3.6-workspace.35jo-disaster-recovery-qa-20261202','managed_tree_sha256':'3accb530e773450296e4c8bfbb668774bb9fe0974919015ef894cb54f054c253'}]
+              assert not any(n.lower() in ('payload/config.php','payload/install.lock','payload/.user.ini','payload/php.ini') or n.startswith('payload/storage/') for n in z.namelist())
+              # Do not publish recovered Local, database, logs, source,
+              # credentials or synthetic test data; only the exact Public ZIP.
+          shutil.copyfile(p,out/'PUBLIC-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL.zip')
+          (out/'recovery.json').write_text(json.dumps({'status':'RECOVERED_EXACT_HISTORICAL_BYTES','sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'original_native_run':47109376129,'original_native_artifact':15718984687,'target_tree':m['target_managed_tree_sha256'],'native_retest':False,'operator_install_authorized':False,'production_authorized':False},indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/recovered/
+          if-no-files-found: error
           retention-days: 30
