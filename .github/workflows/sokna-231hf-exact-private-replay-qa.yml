@@ -1595,7 +1595,7 @@ jobs:
           '@
           $p=Join-Path $env:RUNNER_TEMP 'shell-diagnostic.py'
           $py|Set-Content -LiteralPath $p -Encoding utf8NoBOM
-          pip install pywinauto
+          pip install pywinauto pillow
           if($LASTEXITCODE-ne0){throw 'UI_AUTOMATION_UNAVAILABLE'}
           python $p
           if($LASTEXITCODE-ne0){throw 'DIAGNOSTIC_FAILED'}
@@ -1698,13 +1698,39 @@ jobs:
             assert mode=='install'
             choice=dlg.child_window(title=title).wrapper_object()
             start=dlg.child_window(title='شروع').wrapper_object()
-            until=time.monotonic()+80
-            while time.monotonic()<until and not choice.is_enabled():time.sleep(.5)
-            assert choice.is_enabled(),'FRESH_MODE_NOT_ADMITTED'
-            choice.post_message(0x00F5)
-            until=time.monotonic()+20
-            while time.monotonic()<until and not start.is_enabled():time.sleep(.5)
-            assert start.is_enabled(),'FRESH_START_NOT_ADMITTED'
+            # Changing root invalidates _observed in the actual product.
+            # Use its normal Analyze action; no bypass of admission.
+            analyze=dlg.child_window(title='بررسی وضعیت').wrapper_object()
+            repair=dlg.child_window(title='تعمیر نصب موجود').wrapper_object()
+            recover=dlg.child_window(title='بازیابی بعد از نصب مجدد ویندوز').wrapper_object()
+            def admission():
+             return dict(root=root_edit.text_block(),root_enabled=root_edit.is_enabled(),analyze=analyze.is_enabled(),install=choice.is_enabled(),repair=repair.is_enabled(),recover=recover.is_enabled(),start=start.is_enabled())
+            def save_admission(status):
+             evidence.mkdir(parents=True,exist_ok=True)
+             report=admission()
+             report['status']=status
+             report['labels']=[w.window_text() for w in dlg.descendants() if 'static' in w.class_name().lower() and w.is_visible()]
+             (evidence/'fresh-admission.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+             if status!='PASS':
+              try:dlg.wrapper_object().capture_as_image().save(str(evidence/'fresh-admission.png'))
+              except Exception:pass
+            try:
+             assert root_edit.text_block()==str(root),'ROOT_READBACK_MISMATCH'
+             assert analyze.is_enabled(),'ANALYZE_NOT_READY'
+             analyze.post_message(0x00F5)
+             until=time.monotonic()+100
+             stable=0
+             while time.monotonic()<until:
+              v=admission()
+              ready=v['root']==str(root) and v['root_enabled'] and v['analyze'] and v['install'] and not v['repair'] and not v['recover'] and v['start']
+              stable=stable+1 if ready else 0
+              if stable>=3:break
+              time.sleep(.5)
+             assert stable>=3,'FRESH_ANALYZED_ADMISSION_NOT_READY'
+             save_admission('PASS')
+            except Exception:
+             save_admission('INCOMPLETE')
+             raise
             pw=[w for w in fields if w.style() & 0x20]
             assert len(pw)==2 and all(w.is_visible() for w in pw),'PASSWORD_CONTROLS_UNAVAILABLE'
             for w in pw:w.set_edit_text(password)
@@ -1904,6 +1930,13 @@ jobs:
           name: ${{ env.SOKNA_CLEAN_117 == 'YES' && 'SOKNA-231HG-117-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' || 'SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' }}
           path: ${{ runner.temp }}/clean-integration/*.json
           if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: failure() && env.SOKNA_CLEAN_117 == 'YES'
+        with:
+          name: SOKNA-231HG-117-FRESH-ADMISSION-INCOMPLETE-EVIDENCE
+          path: ${{ runner.temp }}/clean-integration/
+          if-no-files-found: warn
           retention-days: 30
 
   prerequisite-109-loopback-upgrade:
