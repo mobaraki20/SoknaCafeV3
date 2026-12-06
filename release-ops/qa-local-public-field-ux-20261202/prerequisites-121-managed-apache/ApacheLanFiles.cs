@@ -1,4 +1,6 @@
 using System.Text;
+using System.Diagnostics;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace Sokna.Prerequisites.Setup;
@@ -12,7 +14,7 @@ internal sealed class ApacheLanFiles
     private static readonly Regex Includes=new(@"(?im)^[ \t]*Include(?:Optional)?\b");
     private static readonly Regex IncludeLine=new(@"(?im)^[ \t]*Include[ \t]+(?:""([^""\r\n]+)""|([^ \t\r\n]+))[ \t]*\r?$");
     private static readonly Regex AllListen=new(@"(?im)^[ \t]*Listen\b");
-    private static readonly Regex Listener=new(@"(?im)^[ \t]*Listen[ \t]+(127\.0\.0\.1|0\.0\.0\.0):([0-9]+)[ \t]*\r?$");
+    private static readonly Regex Listener=new(@"(?im)^[ \t]*Listen[ \t]+(127\.0\.0\.1|localhost|0\.0\.0\.0):([0-9]+)[ \t]*\r?$");
     private static readonly Regex Vhost=new(@"(?im)^[ \t]*<VirtualHost[ \t]+(\*|127\.0\.0\.1|localhost):([0-9]+)>[ \t]*\r?$");
     private static readonly Regex VhostEnd=new(@"(?im)^[ \t]*</VirtualHost>[ \t]*\r?$");
     private static readonly Regex LanBlock=new(@"(?ms)^# BEGIN SOKNA LAN ACCESS\r?\n.*?^# END SOKNA LAN ACCESS[ \t]*\r?\n?");
@@ -49,7 +51,8 @@ internal sealed class ApacheLanFiles
         var block=Regex.Match(text,@"(?ms)^"+Regex.Escape(Begin)+@"[ \t]*\r?\n(.*?)^"+Regex.Escape(End)+@"[ \t]*\r?$");
         if(!block.Success||Includes.Matches(text).Count!=1)throw Bad("apache_unverified_include");
         var m=IncludeLine.Matches(block.Groups[1].Value);
-        if(m.Count!=1||block.Groups[1].Value.Trim()!=m[0].Value.Trim())throw Bad("apache_include_marker_ambiguous");
+        var lines=block.Groups[1].Value.Split('\n').Select(l=>l.Trim()).Where(l=>l.Length>0&&!l.StartsWith("#",StringComparison.Ordinal)).ToArray();
+        if(m.Count!=1||lines.Length!=1||lines[0]!=m[0].Value.Trim())throw Bad("apache_include_marker_ambiguous");
         return IncludeLine.Match(text);
     }
     private static string Arg(Match m)=>m.Groups[1].Success?m.Groups[1].Value:m.Groups[2].Value;
@@ -64,7 +67,8 @@ internal sealed class ApacheLanFiles
                 throw Bad("apache_server_root_unverified");
             raw=raw.Replace(Srvroot,root,StringComparison.Ordinal);
         }
-        if(raw.Contains('$')||raw.Contains('*')||raw.Contains('?')||raw.Contains('"')||
+        if(raw.Contains('$')||raw.Contains('%')||raw.Contains('*')||raw.Contains('?')||raw.Contains('"')||
+           (raw.Length>2&&raw[2..].Contains(':'))||
            raw.Any(char.IsControl)||raw.StartsWith(@"\\",StringComparison.Ordinal))
             throw Bad("apache_include_path_unverified");
         return PrerequisiteInspection.Full(Path.IsPathFullyQualified(raw)?raw:Path.Combine(root,raw))
@@ -103,7 +107,7 @@ internal sealed class ApacheLanFiles
            Regex.Matches(childText,@"(?m)^# BEGIN SOKNA LAN ACCESS[ \t]*\r?$").Count!=LanBlock.Matches(childText).Count||
            Regex.Matches(childText,@"(?m)^# END SOKNA LAN ACCESS[ \t]*\r?$").Count!=LanBlock.Matches(childText).Count)
             throw Bad("apache_lan_marker_ambiguous");
-        if(Regex.IsMatch(mainText+"\n"+clean,@"(?im)^[ \t]*(?:LoadModule[ \t]+remoteip_module\b|RemoteIP\w+\b|ProxyPass\w*\b|<Proxy\b|<Location(?:Match)?\b|<DirectoryMatch\b|AuthMerging\b)"))
+        if(Regex.IsMatch(mainText+"\n"+clean,@"(?im)^[ \t]*(?:LoadModule[ \t]+(?:remoteip|macro)_module\b|RemoteIP\w+\b|ProxyPass\w*\b|<Proxy\b|<Location(?:Match)?\b|<DirectoryMatch\b|AuthMerging\b)"))
             throw Bad("apache_managed_include_acl_override");
         if(Regex.IsMatch(mainText,@"(?im)^[ \t]*</?VirtualHost\b"))throw Bad("apache_unverified_vhost");
         VerifyTopLevel(mainText);
@@ -290,6 +294,77 @@ internal sealed class ApacheLanFiles
         }finally{
             File.Delete(tmp);
             if(ctmp!=null)File.Delete(ctmp);
+        }
+    }
+
+    // Actual pinned Apache syntax only. No listener, service, network or
+    // firewall operation. Only uniquely named temporary fixture files.
+    internal static int NativeSyntaxTest(string apacheRoot,string receipt)
+    {
+        apacheRoot=Path.GetFullPath(apacheRoot);
+        string id=Guid.NewGuid().ToString("N");
+        string main=Path.Combine(apacheRoot,"conf","httpd.sokna-qa-"+id+".conf");
+        string child=Path.Combine(apacheRoot,"conf","extra","sokna-qa-"+id+".conf");
+        string web=Path.Combine(Path.GetTempPath(),"sokna-apache-layout-"+id,"Web.release.231gw-d71dbad69b35","public");
+        string httpd=Path.Combine(apacheRoot,"bin","httpd.exe");
+        var checks=new List<string>();
+        var diagnostics=new List<string>();
+        try
+        {
+            Directory.CreateDirectory(web);
+            foreach(string sub in new[]{"setup","internal","lan-staff"})Directory.CreateDirectory(Path.Combine(web,sub));
+            string vendor=File.ReadAllText(Path.Combine(apacheRoot,"conf","httpd.conf"),Utf8);
+            string ap=apacheRoot.Replace('\\','/'),w=web.Replace('\\','/');
+            var def=new Regex(@"(?im)^[ \t]*Define[ \t]+SRVROOT[ \t]+""[^""]+""[ \t]*\r?$");
+            var listen=new Regex(@"(?im)^[ \t]*Listen[ \t]+[^\r\n]+");
+            if(def.Matches(vendor).Count!=1||listen.Matches(vendor).Count!=1||Doc.Matches(vendor).Count!=1)
+                throw Bad("apache_vendor_template_unexpected");
+            vendor=def.Replace(vendor,_=>"Define SRVROOT \""+ap+"\"",1);
+            // The flat source-writer shape over the pinned vendor template.
+            // Admission only, no PHP module load or PHP execution.
+            string flat=listen.Replace(vendor,"Listen 127.0.0.1:18081",1);
+            flat=Doc.Replace(flat,_=>"DocumentRoot \""+w+"\"",1);
+            flat+="\r\n# BEGIN SOKNA MANAGED\r\nServerName 127.0.0.1:18081\r\nLoadModule php_module \""+ap+"/../PHP/php8apache2_4.dll\"\r\nPHPIniDir \""+ap+"/../PHP\"\r\n<FilesMatch \\.php$>\r\nSetHandler application/x-httpd-php\r\n</FilesMatch>\r\n<Directory \""+w+"\">\r\nOptions Indexes FollowSymLinks\r\nAllowOverride All\r\nRequire all granted\r\n</Directory>\r\nDirectoryIndex index.php index.html\r\n# END SOKNA MANAGED\r\n";
+            File.WriteAllText(main,flat,Utf8);
+            var direct=Read(main);if(direct.Port!=18081||direct.Enabled||!PrerequisiteInspection.Same(direct.DocumentRoot,web)||!direct.Render(web,new(true,"192.168.1.0/24")).Enabled)
+                throw Bad("apache_vendor_flat_admission_failed");
+            checks.Add("PINNED_VENDOR_FLAT_WRITER_SHAPE_ADMITTED");
+            foreach(bool listenerInMain in new[]{true,false})
+            {
+                string mainTemplate=listen.Replace(vendor,listenerInMain?"Listen 127.0.0.1:18081":"# SOKNA test listener in owned include",1);
+                mainTemplate+="\r\nServerName 127.0.0.1:18081\r\n"+Begin+"\r\nInclude \""+Srvroot+"/conf/extra/"+Path.GetFileName(child)+"\"\r\n"+End+"\r\n";
+                string include=Header+"\r\n"+(listenerInMain?"":"Listen 127.0.0.1:18081\r\n")+
+                    "<VirtualHost 127.0.0.1:18081>\r\nServerName localhost\r\nDocumentRoot \""+w+"\"\r\n<Directory \""+w+"\">\r\nOptions Indexes FollowSymLinks\r\nAllowOverride All\r\nRequire local\r\n</Directory>\r\n<FilesMatch \\.php$>\r\nSetHandler application/x-httpd-php\r\n</FilesMatch>\r\nDirectoryIndex index.php index.html\r\n</VirtualHost>\r\n";
+                File.WriteAllText(main,mainTemplate,Utf8);File.WriteAllText(child,include,Utf8);
+                var original=Read(main);
+                foreach(var candidate in new[]{original.Render(web,LanPolicy.Off),original.Render(web,new(true,"192.168.1.0/24"))})
+                {
+                    candidate.Validate(path=>{
+                        var psi=new ProcessStartInfo(httpd){UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,RedirectStandardError=true,WorkingDirectory=apacheRoot};
+                        psi.ArgumentList.Add("-t");psi.ArgumentList.Add("-f");psi.ArgumentList.Add(path);
+                        using var process=Process.Start(psi)??throw new InvalidOperationException("Apache syntax test could not start");
+                        var so=process.StandardOutput.ReadToEndAsync();var se=process.StandardError.ReadToEndAsync();
+                        if(!process.WaitForExit(30000)){process.Kill(true);throw new TimeoutException("Apache syntax test timed out");}
+                        Task.WaitAll(so,se);diagnostics.Add((so.Result+se.Result).Trim());
+                        if(process.ExitCode!=0)throw Bad("apache_native_syntax_failed");
+                    });
+                    checks.Add((listenerInMain?"MAIN_LISTEN":"INCLUDE_LISTEN")+(candidate.Enabled?"_LAN_ON":"_LAN_OFF"));
+                }
+                if(!original.MatchesDisk())throw Bad("apache_candidate_validation_mutated_original");
+            }
+            File.WriteAllText(receipt,JsonSerializer.Serialize(new{status="PASS",checks,diagnostics,native_listener_started=false,native_firewall_mutation=false,peer_connection=false,production_authorized=false}),Utf8);
+            return 0;
+        }
+        catch(Exception ex)
+        {
+            File.WriteAllText(receipt,JsonSerializer.Serialize(new{status="INCOMPLETE",checks,diagnostics,error=ex.Message,native_listener_started=false,native_firewall_mutation=false,production_authorized=false}),Utf8);
+            return 95;
+        }
+        finally
+        {
+            File.Delete(main);File.Delete(child);
+            var temp=Path.GetDirectoryName(Path.GetDirectoryName(web)!)!;
+            if(Directory.Exists(temp))Directory.Delete(temp,true);
         }
     }
 }
