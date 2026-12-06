@@ -86,10 +86,19 @@ internal sealed class ApacheLanFiles
                 continue;
             }
             bool more=l.EndsWith("\\",StringComparison.Ordinal);
+            if(more&&!raw.TrimEnd('\r').EndsWith("\\",StringComparison.Ordinal))
+                throw Bad("apache_vendor_include_unverified");
+            if(pending.Length!=0&&(raw.Length==0||!char.IsWhiteSpace(raw[0])))
+                throw Bad("apache_vendor_include_unverified");
             if(more)l=l[..^1].TrimEnd();
             pending+=(pending.Length==0?"":" ")+l;
-            if(more)continue;
-            if(!Regex.IsMatch(pending,@"(?i)^(?:ProxyHTMLLinks[ \t]+[A-Za-z][A-Za-z0-9_:-]*(?:[ \t]+[A-Za-z][A-Za-z0-9_:-]*)+|ProxyHTMLEvents(?:[ \t]+[A-Za-z][A-Za-z0-9_:-]*)+)$"))
+            if(more)
+            {
+                if(!pending.StartsWith("ProxyHTMLEvents",StringComparison.OrdinalIgnoreCase))
+                    throw Bad("apache_vendor_include_unverified");
+                continue;
+            }
+            if(!Regex.IsMatch(pending,@"(?i)^(?:ProxyHTMLLinks[ \t]+[A-Za-z][A-Za-z0-9_:-]*(?:[ \t]+[A-Za-z][A-Za-z0-9_:-]*)+|ProxyHTMLEvents(?:[ \t]+on[A-Za-z0-9_:-]+)+)$"))
                 throw Bad("apache_vendor_include_unverified");
             pending="";
         }
@@ -115,8 +124,10 @@ internal sealed class ApacheLanFiles
         {
             var def=Regex.Matches(main,@"(?im)^[ \t]*Define[ \t]+SRVROOT[ \t]+""([^""]+)""[ \t]*\r?$");
             var srv=Regex.Matches(main,@"(?im)^[ \t]*ServerRoot[ \t]+""([^""]+)""[ \t]*\r?$");
-            if(def.Count!=1||srv.Count!=1||!PrerequisiteInspection.Same(def[0].Groups[1].Value,root)||
-               (srv[0].Groups[1].Value!=Srvroot&&!PrerequisiteInspection.Same(srv[0].Groups[1].Value,root)))
+            bool defined=def.Count==1&&PrerequisiteInspection.Same(def[0].Groups[1].Value,root);
+            if(srv.Count!=1||def.Count>1||
+               (!PrerequisiteInspection.Same(srv[0].Groups[1].Value,root)&&!(defined&&srv[0].Groups[1].Value==Srvroot))||
+               (raw.Contains(Srvroot,StringComparison.Ordinal)&&!defined))
                 throw Bad("apache_server_root_unverified");
             raw=raw.Replace(Srvroot,root,StringComparison.Ordinal);
         }
@@ -391,7 +402,10 @@ internal sealed class ApacheLanFiles
             flat=Doc.Replace(flat,_=>"DocumentRoot \""+w+"\"",1);
             flat+="\r\n# BEGIN SOKNA MANAGED\r\nServerName 127.0.0.1:18081\r\nLoadModule php_module \""+ap+"/../PHP/php8apache2_4.dll\"\r\nPHPIniDir \""+ap+"/../PHP\"\r\n<FilesMatch \\.php$>\r\nSetHandler application/x-httpd-php\r\n</FilesMatch>\r\n<Directory \""+w+"\">\r\nOptions Indexes FollowSymLinks\r\nAllowOverride All\r\nRequire all granted\r\n</Directory>\r\nDirectoryIndex index.php index.html\r\n# END SOKNA MANAGED\r\n";
             File.WriteAllText(main,flat,Utf8);
-            var direct=Read(main);if(direct.Port!=18081||direct.Enabled||!PrerequisiteInspection.Same(direct.DocumentRoot,web)||!direct.Render(web,new(true,"192.168.1.0/24")).Enabled)
+            var direct=Read(main);var directOn=direct.Render(web,new(true,"192.168.1.0/24"));
+            var vendorConditional=VendorMatch(vendor);
+            if(direct.Port!=18081||direct.Enabled||!PrerequisiteInspection.Same(direct.DocumentRoot,web)||!directOn.Enabled||
+               !vendorConditional.Success||!directOn.Text.Contains(vendorConditional.Value,StringComparison.Ordinal)||!direct.MatchesDisk())
                 throw Bad("apache_vendor_flat_admission_failed");
             checks.Add("PINNED_VENDOR_FLAT_WRITER_SHAPE_ADMITTED");
             foreach(bool listenerInMain in new[]{true,false})
