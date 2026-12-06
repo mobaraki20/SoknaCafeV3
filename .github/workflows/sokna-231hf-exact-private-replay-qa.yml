@@ -1673,6 +1673,10 @@ jobs:
             roots=[w for w in browse.parent().children() if is_edit(w) and not (w.style() & 0x20) and row.top <= (w.rectangle().top+w.rectangle().bottom)//2 <= row.bottom]
             assert len(roots)==1,'ROOT_SIBLING_COUNT='+str(len(roots))
             root_edit=EditWrapper(roots[0].handle)
+            if os.environ.get('SOKNA_CLEAN_117')=='YES':
+             until=time.monotonic()+80
+             while time.monotonic()<until and not root_edit.is_enabled():time.sleep(.5)
+             assert root_edit.is_enabled(),'INITIAL_DISCOVERY_NOT_READY'
             root_edit.set_edit_text(str(root))
             assert Path(root_edit.text_block()).resolve()==root,'ROOT_READBACK_MISMATCH'
             fields=[EditWrapper(w.handle) for w in dlg.descendants() if is_edit(w)]
