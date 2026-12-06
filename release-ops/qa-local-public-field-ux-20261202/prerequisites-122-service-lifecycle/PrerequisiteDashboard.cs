@@ -310,7 +310,7 @@ internal sealed partial class MainForm
             bool needsRepair=sec.MariaScope=="non_loopback"&&x.MariaRepairReason=="ready";
             repairDb.Visible=needsRepair;repairDb.Enabled=!applying&&needsRepair;
             status.ForeColor=allowed?SetupPalette.Good:SetupPalette.Warning;
-            enabled.Enabled=!applying&&(allowed||canDisable);network.Enabled=!applying&&allowed&&enabled.Checked;
+            enabled.Enabled=!applying&&(allowed||canDisable);network.Enabled=!applying&&allowed&&enabled.Checked;addresses.Enabled=!applying;
             var selectedPrivate=addresses.SelectedItem is AdapterObservation {Candidate:true} adapter&&adapter.Subnet==network.Text.Trim();
             apply.Enabled=!applying&&(enabled.Checked?allowed&&selectedPrivate:canDisable);
             var selected=addresses.SelectedItem as AdapterObservation;
@@ -384,14 +384,14 @@ internal sealed partial class MainForm
         void ShowOperationStage(string message)
         {
             status.Text=message;status.ForeColor=SetupPalette.Warning;
-            // Force paint without pumping clicks or allowing reentrancy
-            // during the synchronous maintenance transaction.
-            status.Refresh();f.Update();
+            // Progress<T> posts only stage messages on the UI thread;
+            // the actual transaction runs with frozen paths off-thread.
+            if(!closed&&!f.IsDisposed)status.Refresh();
         }
         if(preview)f.Tag=(Action<JsonElement?,AdapterObservation[]>)AcceptNetworkObservation;
-        apply.Click+=(_,_)=>
+        apply.Click+=async(_,_)=>
         {
-            if(preview)return;
+            if(preview||applying)return;
             try{
                 timer.Stop();applying=true;observationGeneration++;close.Enabled=false;f.UseWaitCursor=true;RefreshControls();
                 var requested=LanAccess.Validate(new LanPolicy(enabled.Checked,network.Text.Trim()));
@@ -399,14 +399,16 @@ internal sealed partial class MainForm
                 if(now.ApacheLanReason!="ready"||now.ActualPort!=x.ActualPort||!PrerequisiteInspection.Same(now.DocumentRoot,x.DocumentRoot))throw new InvalidOperationException("مالکیت Apache یا مسیر و پورت پس از بررسی تغییر کرده است؛ دوباره بررسی کنید.");
                 if(requested.Enabled&&(!now.CanEnableLan||!CanEnable()||!PrerequisiteInspection.Same(now.ResolvedWebRoot,x.ResolvedWebRoot)||addresses.SelectedItem is not AdapterObservation {Candidate:true} selected||selected.Subnet!=requested.Network))throw new InvalidOperationException("شبکه انتخابی، مقصد Web یا شرایط حفاظت احراز نشده است. "+PrerequisiteInspection.LanReason(now));
                 if(!requested.Enabled&&!now.CanDisableLan)throw new InvalidOperationException("شنونده شبکه تحت مدیریت احراز نشد؛ تغییری اعمال نشد.");
-                using var guard=LanAccess.Lock(InfraPath());
-                ApplyLanPolicy(requested,true,ShowOperationStage);
-                f.DialogResult=DialogResult.OK;f.Close();
+                var selectedRoot=RootPath();
+                using var guard=LanAccess.Lock(Path.Combine(selectedRoot,"Infrastructure"));
+                await ApplyLanPolicyAsync(selectedRoot,requested,new Progress<string>(message=>{if(applying&&!closed&&!f.IsDisposed)ShowOperationStage(message);}));
+                applying=false;f.DialogResult=DialogResult.OK;f.Close();
             }catch(Exception ex){_lastResult="تغییر شبکه ناموفق؛ "+ex.GetType().Name;Log("LAN apply failed: "+ex);using var error=BuildNotice("تغییر شبکه انجام نشد",ex.Message,true);error.ShowDialog(f);}
-            finally{applying=false;close.Enabled=true;f.UseWaitCursor=false;if(!closed&&!f.IsDisposed){RefreshControls();timer.Start();}}
+            finally{applying=false;if(!closed&&!f.IsDisposed){close.Enabled=true;f.UseWaitCursor=false;await ObserveNetwork();if(!closed)timer.Start();RefreshControls();}}
         };
         f.Shown+=async(_,_)=>{if(!preview){await ObserveNetwork();if(!closed)timer.Start();}};
         timer.Tick+=async(_,_)=>await ObserveNetwork();
+        f.FormClosing+=(_,e)=>{if(applying)e.Cancel=true;};
         f.FormClosed+=(_,_)=>{closed=true;timer.Stop();};
         f.Disposed+=(_,_)=>{closed=true;timer.Stop();timer.Dispose();};
         t.Controls.Add(Flow(apply,repairDb,firewallSettings,close),0,10);f.Controls.Add(t);StyleTree(f);f.CancelButton=close;
