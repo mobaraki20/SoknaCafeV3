@@ -546,13 +546,31 @@ internal static class PrerequisiteInspection
         if(web.Legacy)lanWarnings.Add("هویت معتبر از نشانگرهای تاریخی خوانده شد؛ هیچ انتقال یا adoption انجام نمی‌شود.");
         if(resolvedWeb!=null&&!Same(resolvedWeb,expectedWeb))lanWarnings.Add("مسیر Web به مقصد محلی معتبر متصل است: "+resolvedWeb);
         var reason=!layout?string.Join("؛ ",issues.Select(LayoutLabel).Distinct())+"؛ تعمیر کامل یا بازیابی نیازمند بررسی است.":state=="new"?"زیرساخت موجود در این مسیر شناسایی نشد.":state=="recoverable"?"داده موجود است؛ مسیر بازیابی زیرساخت را انتخاب کنید.":state=="existing"?"زیرساخت موجود شناسایی شد؛ نصب جدید مجاز نیست.":"وضعیت نصب ناقص یا نامشخص است؛ ابتدا جزئیات را بررسی کنید.";
-        var result=new InstallObservation(root,detected,a,m,doc,port,wildcard,dat??(servicesAbsent?expectedData:null),dataStatus,web,state,reason,layout,fresh,repair,recover,canLan,network,lanEnabled,stateStatus){SavedPort=savedPort,OriginMatches=originMatches,LastOperation=lastOperation,LayoutIssues=issues.ToArray(),PathLinks=links.Distinct().ToArray(),ApacheLanReason=apacheLan,MariaLanOwner=mariaLanOwner,CanDisableLan=apacheLan=="ready"&&wildcard==true,ResolvedWebRoot=docOwned?resolvedWeb:null,WebResolutionDetail=webResolutionDetail,ApacheTopologyDetail=apacheTopologyDetail,LanWarnings=lanWarnings.ToArray(),OriginStatus=originMatches?"matches":port==null||webPort==null||web.DbEndpointStatus=="unknown"?"unknown":"mismatch"};
+        var result=new InstallObservation(root,detected,a,m,doc,port,wildcard,dat??(servicesAbsent?expectedData:null),dataStatus,web,state,reason,layout,fresh,repair,recover,canLan,network,lanEnabled,stateStatus){SavedPort=savedPort,OriginMatches=originMatches,LastOperation=lastOperation,LayoutIssues=issues.ToArray(),PathLinks=links.Distinct().ToArray(),ApacheLanReason=apacheLan,MariaLanOwner=mariaLanOwner,CanDisableLan=apacheLan=="ready"&&wildcard==true,ResolvedWebRoot=docOwned?resolvedWeb:null,WebResolutionDetail=resolvedWeb!=null&&!docOwned?"web_document_root_mismatch":webResolutionDetail,ApacheTopologyDetail=apacheTopologyDetail,LanWarnings=lanWarnings.ToArray(),OriginStatus=originMatches?"matches":port==null||webPort==null||web.DbEndpointStatus=="unknown"?"unknown":"mismatch"};
         return result with {MariaRepairReason=MariaRepairAdmission(result)};
     }
 
+    internal static string WebResolutionLabel(string? code)=>code switch{
+        "web_root_not_physical_fixed"=>"ریشه نصب باید در مسیر محلی ثابت و بدون پیوند ناشناخته باشد.",
+        "web_directory_missing"=>"پوشه Web احراز نشد.",
+        "web_link_unresolved"=>"مقصد واقعی پیوند Web احراز نشد.",
+        "web_slot_version_unverified"=>"نسخه پوشه انتشار با نام مقصد پیوند تطبیق ندارد.",
+        "web_link_owner_or_acl"=>"مالکیت یا مجوزهای اختصاصی مقصد پیوند Web احراز نشد.",
+        "web_document_root_mismatch"=>"ریشه فعال Apache با مقصد Web متفاوت است.",
+        _=>"مقصد معتبر Web هنوز احراز نشده است."};
+    private static string ApacheTopologyLabel(string? code)=>code switch{
+        "apache_listener_ambiguous"=>"شنونده یا پورت فعال یکتا و پشتیبانی‌شده نیست.",
+        "apache_unverified_include"=>"Apache فایل تنظیمات تکمیلی دارد که ساختار و اثر آن هنوز احراز نشده است.",
+        "apache_unverified_vhost"=>"VirtualHost فعال خارج از قرارداد فعلی تغییر شبکه است.",
+        "apache_remoteip_unsupported"=>"تنظیم RemoteIP می‌تواند اعتبار آدرس مبدأ را تغییر دهد.",
+        "apache_managed_marker_ambiguous" or "apache_lan_marker_ambiguous"=>"بخش مدیریت‌شده تنظیم Apache تکراری یا ناقص است.",
+        "apache_unmanaged_wildcard"=>"شنونده فراگیر تحت مدیریت احراز نشد.",
+        "apache_document_root_ambiguous" or "apache_document_root_mismatch"=>"ریشه Web در تنظیم Apache یکتا یا منطبق نیست.",
+        "apache_legacy_acl_override" or "apache_web_directory_acl_ambiguous" or "apache_web_directory_acl_unsupported" or "apache_web_directory_acl_mismatch"=>"کنترل دسترسی پوشه Web یا قواعد مؤثر آن قابل احراز نیست.",
+        _=>"پیکربندی Apache قابل تطبیق نیست."};
     internal static string LanReason(InstallObservation x)
     {
-        if(x.ApacheLanReason!="ready")return ApacheLanLabel(x.ApacheLanReason)+(x.ApacheTopologyDetail is { } code?" ("+code+")":"");
+        if(x.ApacheLanReason!="ready")return x.ApacheLanReason=="apache_topology"?ApacheTopologyLabel(x.ApacheTopologyDetail):ApacheLanLabel(x.ApacheLanReason);
         if(x.ResolvedWebRoot==null)return "مقصد واقعی Web با نصب انتخابی تطبیق ندارد یا مالکیت پیوند احراز نشد.";
         if(!x.MariaLanOwner)return "مالکیت سرویس MariaDB برای احراز شنونده محلی قابل تأیید نیست.";
         if(x.LanEnabled==null)return "سیاست ذخیره‌شده شبکه قابل خواندن نیست؛ فعال‌سازی مجاز نیست، ولی خاموش‌کردن شنونده مدیریت‌شده مستقل است.";
@@ -702,8 +720,16 @@ internal static class PrerequisiteInspection
                 if(!proc.WaitForExit(15000)){proc.Kill(true);return 66;}Task.WaitAll(so,se);if(proc.ExitCode!=0)return 66;
             }
             try{
+                bool inheritedModify=new DirectoryInfo(target).GetAccessControl(AccessControlSections.Access)
+                    .GetAccessRules(true,true,typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>()
+                    .Any(r=>r.IsInherited&&((SecurityIdentifier)r.IdentityReference).Value=="S-1-5-11"&&r.AccessControlType==AccessControlType.Allow&&(r.FileSystemRights&FileSystemRights.WriteData)!=0);
+                if(!inheritedModify)return 73;
                 var linked=Inspect(root,a,m);
                 if(!Same(linked.ResolvedWebRoot,target)||linked.WebResolutionDetail!="production_sibling_slot"||!linked.CanEnableLan||linked.StandardLayout||linked.CanRepair)return 67;
+                var targetVersion=Path.Combine(target,"VERSION.txt");
+                File.WriteAllText(targetVersion,fieldVersion.Replace(".231gw-",".231zz-"));
+                if(Inspect(root,a,m).CanEnableLan)return 74;
+                File.WriteAllText(targetVersion,fieldVersion);
                 var legacyConf=File.ReadAllText(conf);
                 File.WriteAllText(conf,legacyConf.Replace("# BEGIN SOKNA MANAGED\n","").Replace("# END SOKNA MANAGED\n",""));
                 var historical=Inspect(root,a,m);
