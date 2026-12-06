@@ -56,7 +56,7 @@ internal sealed class ApacheScm : IDisposable
         {
             if(last.State!=pending)throw new Failure("UNEXPECTED_SERVICE_STATE",(int)last.Win32Exit);
             if(last.Checkpoint!=checkpoint){checkpoint=last.Checkpoint;progress=clock.Elapsed;}
-            var hint=TimeSpan.FromMilliseconds(Math.Clamp(last.WaitHint,2000u,30000u));
+            var hint=TimeSpan.FromMilliseconds(last.WaitHint==0?30000u:Math.Clamp(last.WaitHint,2000u,30000u));
             if(clock.Elapsed>=TimeSpan.FromSeconds(30)||clock.Elapsed-progress>hint)throw new Failure("SERVICE_TRANSITION_STALLED",(int)last.Win32Exit);
             Thread.Sleep(250);
             last=Read("WAIT");
@@ -135,23 +135,47 @@ internal sealed class ApacheScm : IDisposable
     // Called only for a separately registered disposable QA service.
     internal static int NativeTest(string name,string executable,int port,string receipt)
     {
-        var events=new List<Observation>();string result="INCOMPLETE";string? error=null;
-        if(!name.StartsWith("SoknaApacheQa122-",StringComparison.Ordinal)||name=="SoknaApache")return 96;
+        var events=new List<Observation>();var checks=new List<string>();string result="INCOMPLETE";string? error=null;int? nativeError=null;
+        string? temp=Environment.GetEnvironmentVariable("RUNNER_TEMP");
+        if(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")!="true"||temp==null||
+           !name.StartsWith("SoknaApacheQa122-",StringComparison.Ordinal)||name=="SoknaApache"||
+           !Path.GetFullPath(executable).StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(temp))+"\\",StringComparison.OrdinalIgnoreCase))return 96;
         try
         {
             using var scm=new ApacheScm(name,events.Add);
+            void HttpReady()
+            {
+                using var client=new HttpClient(new SocketsHttpHandler{UseProxy=false,AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(2)};
+                var clock=Stopwatch.StartNew();
+                while(clock.Elapsed<TimeSpan.FromSeconds(15))
+                {
+                    try{if(client.GetStringAsync("http://127.0.0.1:"+port+"/").GetAwaiter().GetResult().Contains("SOKNA-APACHE-SCM-122"))return;}
+                    catch(HttpRequestException){}catch(TaskCanceledException){}
+                    Thread.Sleep(250);
+                }
+                throw new Failure("QA_HTTP_NOT_READY");
+            }
             scm.Start();
             if(scm.Read().State!=Running)throw new Failure("QA_START_FAILED");
-            scm.Stop();scm.ProveStopped(executable,port);
-            scm.Stop(); // idempotent; no repeated ControlService call
+            HttpReady();checks.Add("native_initial_http");
+            scm.Stop();scm.ProveStopped(executable,port);checks.Add("native_stop_process_and_port_exit");
+            int commands=events.Count(e=>e.Action=="STOP_ACCEPTED");
+            scm.Stop();
+            if(events.Count(e=>e.Action=="STOP_ACCEPTED")!=commands)throw new Failure("QA_REDUNDANT_STOP");
+            checks.Add("stopped_idempotent");
             scm.Start();
             if(scm.Read().State!=Running)throw new Failure("QA_RESTART_FAILED");
-            scm.Stop();scm.ProveStopped(executable,port);
+            HttpReady();checks.Add("native_restart_http");
+            try{scm.ProveStopped(executable,port);throw new Failure("QA_RESTART_NOT_DETECTED");}
+            catch(Failure e)when(e.Code=="SERVICE_RESTARTED_OR_NOT_STOPPED"){checks.Add("running_state_detected_without_second_stop");}
+            scm.Stop();scm.ProveStopped(executable,port);checks.Add("native_final_stop");
+            try{using var missing=new ApacheScm(name+"-missing",events.Add);throw new Failure("QA_MISSING_SERVICE_NOT_REJECTED");}
+            catch(Failure e)when(e.Code=="SERVICE_OPEN"&&e.NativeError==1060){checks.Add("numeric_scm_error_preserved");}
             result="PASS";
         }
-        catch(Failure ex){error=ex.Code;}
+        catch(Failure ex){error=ex.Code;nativeError=ex.NativeError;}
         catch(Exception ex){error=ex.GetType().Name;}
-        System.IO.File.WriteAllText(receipt,System.Text.Json.JsonSerializer.Serialize(new{result,error,events,scope="DISPOSABLE_NATIVE_APACHE_SCM",production_authorized=false}));
+        System.IO.File.WriteAllText(receipt,System.Text.Json.JsonSerializer.Serialize(new{result,error,nativeError,checks,events,scope="DISPOSABLE_NATIVE_APACHE_SCM_LOOPBACK_ONLY",production_authorized=false,native_lan=false,native_firewall_mutation=false}));
         return result=="PASS"?0:97;
     }
 }
