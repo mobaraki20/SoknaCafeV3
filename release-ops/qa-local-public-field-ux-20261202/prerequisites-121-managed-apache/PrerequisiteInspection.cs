@@ -579,6 +579,8 @@ internal static class PrerequisiteInspection
         "apache_listener_ambiguous"=>"شنونده یا پورت فعال یکتا و پشتیبانی‌شده نیست.",
         "apache_unverified_include"=>"Apache فایل تنظیمات تکمیلی دارد که ساختار و اثر آن هنوز احراز نشده است.",
         "apache_include_marker_ambiguous" or "apache_include_header_unverified"=>"نشانگر یا سرآیند فایل تنظیم مدیریت‌شده Apache معتبر نیست.",
+        "apache_vendor_include_unverified" or "apache_vendor_include_changed"=>"فایل استاندارد تکمیلی Apache تغییر غیرقابل احراز دارد.",
+        "apache_lan_policy_mismatch"=>"قواعد ثبت‌شده شبکه با شنونده فعلی Apache تطبیق ندارد." ,
         "apache_include_path_unverified" or "apache_server_root_unverified"=>"مسیر محلی و مالکیت فایل تنظیم تکمیلی Apache قابل احراز نیست.",
         "apache_managed_include_acl_override"=>"قواعد دسترسی دیگری در پیکربندی تکمیلی Apache وجود دارد که هنوز قابل تطبیق نیست.",
         "apache_unverified_vhost"=>"VirtualHost فعال خارج از قرارداد فعلی تغییر شبکه است.",
@@ -622,6 +624,11 @@ internal static class PrerequisiteInspection
         string inc=Path.Combine(Path.GetDirectoryName(conf)!,"extra","sokna-local-vhost.conf");
         Directory.CreateDirectory(Path.GetDirectoryName(inc)!);
         string mainPrefix="Define SRVROOT \""+ap+"\"\r\nServerRoot \"$"+"{SRVROOT}\"\r\nDocumentRoot \""+ap+"/htdocs\"\r\n<Directory \"/\">\r\nRequire all denied\r\n</Directory>\r\n";
+        string vendorFile=Path.Combine(Path.GetDirectoryName(inc)!,"proxy-html.conf");
+        string vendorText="ProxyHTMLLinks a href\r\nProxyHTMLEvents onclick onload\r\n";
+        File.WriteAllText(vendorFile,vendorText);
+        string vendorBlock="<IfModule proxy_html_module>\r\nInclude conf/extra/proxy-html.conf\r\n</IfModule>\r\n";
+        mainPrefix+=vendorBlock;
         string mainInclude="# BEGIN SOKNA LOCAL MANAGED INCLUDE v1\r\nInclude \"$"+"{SRVROOT}/conf/extra/sokna-local-vhost.conf\"\r\n# END SOKNA LOCAL MANAGED INCLUDE v1\r\n";
         string childBody="<VirtualHost 127.0.0.1:18081>\r\nServerName localhost\r\nDocumentRoot \""+w+"\"\r\n<Directory \""+w+"\">\r\nOptions Indexes FollowSymLinks\r\nAllowOverride All\r\nRequire local\r\n</Directory>\r\nDirectoryIndex index.php index.html\r\n</VirtualHost>\r\n";
         string head="# SOKNA-MANAGED-APACHE-VHOST v1\r\n";
@@ -633,6 +640,13 @@ internal static class PrerequisiteInspection
             var observed=Inspect(root,a,m);
             if(!observed.CanEnableLan||observed.ActualPort!=18081||!Same(observed.DocumentRoot,doc)||observed.ApacheLanReason!="ready")return 75;
             var old=ApacheLanFiles.Read(conf);var safe=old.Render(doc,LanPolicy.Off);var on=old.Render(doc,new(true,"192.168.1.0/24"));
+            if(!on.Text.Contains(vendorBlock.TrimEnd(),StringComparison.Ordinal))return 96;
+            File.WriteAllText(vendorFile,vendorText+"Require all granted\r\n");
+            if(old.MatchesDisk()||Inspect(root,a,m).CanEnableLan)return 97;
+            File.WriteAllText(vendorFile,vendorText+"# harmless vendor comment\r\n");
+            if(old.MatchesDisk()||!Inspect(root,a,m).CanEnableLan)return 98;
+            File.WriteAllText(vendorFile,vendorText);
+            if(!old.MatchesDisk())return 99;
             if(!old.MatchesDisk()||!on.Enabled||on.Port!=18081||!on.Text.Contains("<VirtualHost *:18081>")||
                !on.Text.Contains("Require ip 127.0.0.1 ::1 192.168.1.0/24")||!on.Text.Contains("/internal")||
                !on.Text.Contains("AuthMerging And")||safe.Enabled)return 76;
@@ -649,7 +663,8 @@ internal static class PrerequisiteInspection
             if(!off.MatchesDisk()||off.Enabled||off.Text.Contains("192.168.1.0/24")||!off.Text.Contains("<VirtualHost 127.0.0.1:18081>"))return 78;
             old.Write();
             if(!old.MatchesDisk()||File.ReadAllText(conf)!=originalMain||File.ReadAllText(inc)!=originalChild||
-               File.ReadAllText(conf+".fixture-backup")!=originalMain||File.ReadAllText(inc+".fixture-backup")!=originalChild)return 79;
+               File.ReadAllText(conf+".fixture-backup")!=originalMain||File.ReadAllText(inc+".fixture-backup")!=originalChild||
+               File.ReadAllText(vendorFile)!=vendorText)return 79;
             File.WriteAllText(inc,originalChild+"\r\nInclude conf/foreign.conf\r\n");
             if(Inspect(root,a,m).CanEnableLan)return 80;
             File.WriteAllText(inc,originalChild.Replace(head,"# foreign header\r\n"));
