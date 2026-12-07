@@ -5,7 +5,7 @@ on:
       profile:
         description: 'Build from registered cumulative source; historical replay only by explicit selection'
         type: choice
-        options: [source-clean, historical-35jw]
+        options: [source-clean, source-update, historical-35jw]
         default: source-clean
         required: true
       checkpoint:
@@ -20,12 +20,21 @@ on:
       shared_manifest_sha256:
         description: 'Independent SHA256 of optional shared UI JSON'
         type: string
+      origin_run_id:
+        description: 'Source-update only: verified origin input artifact run'
+        type: string
+      origin_artifact:
+        description: 'Source-update only: original pinned origin ZIPs, receipts and origins.json'
+        type: string
+      origin_catalog_sha256:
+        description: 'Source-update only: independent pin of origins.json'
+        type: string
 permissions:
   contents: read
   actions: read
 jobs:
   source-producer:
-    if: inputs.profile == 'source-clean'
+    if: inputs.profile == 'source-clean' || inputs.profile == 'source-update'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -42,6 +51,10 @@ jobs:
           TARGET: ${{ inputs.target_version }}
           SHARED: ${{ inputs.shared_manifest_path }}
           SHARED_SHA: ${{ inputs.shared_manifest_sha256 }}
+          PROFILE: ${{ inputs.profile }}
+          ORIGIN_RUN: ${{ inputs.origin_run_id }}
+          ORIGIN_ARTIFACT: ${{ inputs.origin_artifact }}
+          ORIGIN_SHA: ${{ inputs.origin_catalog_sha256 }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -54,6 +67,12 @@ jobs:
           assert re.fullmatch(r'[1-9][0-9]{0,18}',str(a['run_id']))
           assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',a['name'])
           assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}\.zip',s['file'])
+          if os.environ['PROFILE']=='source-update':
+              assert re.fullmatch(r'[1-9][0-9]{0,18}',os.environ['ORIGIN_RUN'])
+              assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',os.environ['ORIGIN_ARTIFACT'])
+              assert re.fullmatch(r'[a-f0-9]{64}',os.environ['ORIGIN_SHA'])
+          else:
+              assert not any(os.environ[k] for k in ('ORIGIN_RUN','ORIGIN_ARTIFACT','ORIGIN_SHA'))
           shared=os.environ['SHARED'];digest=os.environ['SHARED_SHA'];assert bool(shared)==bool(digest)
           if shared:
               q=pathlib.Path(shared)
@@ -69,35 +88,53 @@ jobs:
           run-id: ${{ steps.source.outputs.run }}
           github-token: ${{ github.token }}
           path: pinned-source
-      - name: Build Clean from exact cumulative source, no previous packages
+      - uses: actions/download-artifact@v4
+        if: inputs.profile == 'source-update'
+        with:
+          name: ${{ inputs.origin_artifact }}
+          run-id: ${{ inputs.origin_run_id }}
+          github-token: ${{ github.token }}
+          path: pinned-origins
+      - name: Build selected Public kind from exact cumulative source
         env:
           SOURCE_FILE: ${{ steps.source.outputs.file }}
           CHECKPOINT: ${{ inputs.checkpoint }}
           TARGET: ${{ inputs.target_version }}
           SHARED: ${{ inputs.shared_manifest_path }}
           SHARED_SHA: ${{ inputs.shared_manifest_sha256 }}
+          PROFILE: ${{ inputs.profile }}
+          ORIGIN_RUN: ${{ inputs.origin_run_id }}
+          ORIGIN_ARTIFACT: ${{ inputs.origin_artifact }}
+          ORIGIN_SHA: ${{ inputs.origin_catalog_sha256 }}
         run: |
           set -euo pipefail
           args=()
           if [[ -n "$SHARED" ]]; then args+=(--shared-manifest "$SHARED" --shared-manifest-sha256 "$SHARED_SHA"); fi
-          python release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py --clean-from-source --source "pinned-source/$SOURCE_FILE" --checkpoint "$CHECKPOINT" --version "$TARGET" --out candidate "${args[@]}"
+          mode=--clean-from-source
+          if [[ "$PROFILE" == source-update ]]; then mode=--update-from-source; args+=(--origin-catalog pinned-origins/origins.json --origin-catalog-sha256 "$ORIGIN_SHA"); fi
+          python release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py "$mode" --source "pinned-source/$SOURCE_FILE" --checkpoint "$CHECKPOINT" --version "$TARGET" --out candidate "${args[@]}"
           python3 - <<'PY'
           import hashlib,json,pathlib
           p=pathlib.Path('candidate');r=json.loads((p/'factory-build-receipt.json').read_bytes())
           h=lambda b:hashlib.sha256(b).hexdigest()
           assert r['production_authorized'] is False and r['delivery_authorized'] is False
-          assert r['previous_package_inputs']==[] and r['native_acceptance']=='NOT_RUN'
-          assert h((p/r['clean_file']).read_bytes())==r['clean_sha256']
+          assert r['native_acceptance']=='NOT_RUN'
+          if r['status']=='REGISTERED_SOURCE_UPDATE_QA_ONLY':
+              kind='public-update';file=r['update_file'];sha=r['update_sha256'];assert r['origins'] and r['same_package_for_routes']==['routine','emergency']
+          else:
+              assert r['status']=='REGISTERED_SOURCE_CLEAN_QA_ONLY' and r['previous_package_inputs']==[]
+              kind='public-clean';file=r['clean_file'];sha=r['clean_sha256']
+          assert h((p/file).read_bytes())==sha
           d=dict(schema='sokna-candidate-contract-v1',component='public',
-              producer=dict(run_id='same_run',artifact='SOKNA-REGISTERED-SOURCE-PUBLIC-CLEAN-QA-NOT-INSTALL'),
+              producer=dict(run_id='same_run',artifact='SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL'),
               source_authority=dict(approved_checkpoint=r['checkpoint'],source_sha256=r['source_sha256'],source_approved_for_release=False),
-              packages=[dict(file=r['clean_file'],sha256=r['clean_sha256'],component='public',kind='public-clean',version=r['target'])],
+              packages=[dict(file=file,sha256=sha,component='public',kind=kind,version=r['target'])],
               supporting_files=[dict(file='factory-build-receipt.json',sha256=h((p/'factory-build-receipt.json').read_bytes()))],production_authorized=False)
           (p/'candidate-contract.json').write_text(json.dumps(d,indent=2)+'\n')
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-REGISTERED-SOURCE-PUBLIC-CLEAN-QA-NOT-INSTALL
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
           path: candidate/
           if-no-files-found: error
           retention-days: 30
@@ -194,7 +231,7 @@ jobs:
           python-version: '3.13.5'
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.profile == 'source-clean' && 'SOKNA-REGISTERED-SOURCE-PUBLIC-CLEAN-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
+          name: ${{ inputs.profile == 'source-clean' && 'SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
           path: ${{ runner.temp }}/exact-public
       - name: Install native PHP and MariaDB client dependencies
         run: |
@@ -320,7 +357,7 @@ jobs:
           if-no-files-found: error
 
   existing-factory:
-    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || (inputs.profile == 'source-clean' && needs.source-producer.result == 'success')) }}
+    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || ((inputs.profile == 'source-clean' || inputs.profile == 'source-update') && needs.source-producer.result == 'success')) }}
     needs: [exact-producer, source-producer]
     uses: ./.github/workflows/sokna-release-factory.yml
     permissions:
@@ -330,4 +367,4 @@ jobs:
       track: registered-candidate
       candidate_contract_path: artifact:candidate-contract.json
       candidate_run_id: ${{ github.run_id }}
-      candidate_artifact: ${{ inputs.profile == 'source-clean' && 'SOKNA-REGISTERED-SOURCE-PUBLIC-CLEAN-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
+      candidate_artifact: ${{ inputs.profile != 'historical-35jw' && 'SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
