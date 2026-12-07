@@ -158,13 +158,18 @@ def pinned_public_origins(catalog, digest, source, checkpoint, register, registr
   need({n:v for n,v in original.items() if recovery(n)}=={n:v for n,v in old.items() if recovery(n)},'ORIGIN_RECOVERY_FILE_DRIFT')
   db=analyze(source,'public',checkpoint,register,p,'source',row['sha256'])
   need(db['static']=='PASS','ORIGIN_SQL_LINEAGE_FAILED:'+','.join(db['errors']))
-  ev=row.get('evidence',[]);pins=[];routes=set();witness=set()
+  ev=row.get('evidence',[]);pins=[];routes=set();witness=set();evidence_refs=[]
   if synthetic:
    need(not ev,'SYNTHETIC_ORIGIN_MUST_NOT_CLAIM_NATIVE_EVIDENCE')
   else:
    need(isinstance(ev,list) and len(ev)==2,'ORIGIN_TWO_ROUTE_EVIDENCE_REQUIRED')
    for e in ev:
-    _,proofraw=read_pinned(e);proof=json.loads(proofraw)
+    from db_gate import checked_entries
+    need(re.fullmatch(r'[1-9][0-9]{0,18}',str(e.get('run_id',''))) and re.fullmatch(r'[1-9][0-9]{0,18}',str(e.get('artifact_id',''))),'ORIGIN_EVIDENCE_PRODUCER_REQUIRED')
+    _,artifact_raw=read_pinned(e);members=checked_entries(artifact_raw,'public-origin-evidence')
+    need(set(members)=={'transition-receipt.json'},'ORIGIN_EVIDENCE_ARCHIVE_LAYOUT')
+    proof=json.loads(members['transition-receipt.json'])
+    evidence_refs.append(dict(run_id=str(e['run_id']),artifact_id=str(e['artifact_id']),sha256=e['sha256'],receipt_sha256=H(members['transition-receipt.json'])))
     need(proof.get('scope')=='GUARDED_CURRENT_OWNER_FIXTURE_ONLY'
          and proof.get('native_acceptance')=='PASS_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY'
          and proof.get('origin')==actual and proof.get('origin_zip_sha256')==row['sha256']
@@ -177,7 +182,7 @@ def pinned_public_origins(catalog, digest, source, checkpoint, register, registr
     routes.add(proof['route']);witness.add(proof['target_sha256']);pins.append(e['sha256'])
    need(routes=={'routine','emergency'} and len(witness)==1,'ORIGIN_TWO_ROUTE_SAME_BYTES_REQUIRED')
   result.append({'identity':actual,'origin':row['origin'],'source_archive_sha256':row['sha256'],
-       'capability_evidence_sha256':pins,'capability_evidence_scope':'SYNTHETIC_NO_NATIVE_CLAIM' if synthetic else 'PINNED_PRIOR_GUARDED_ORIGIN_ONLY',
+       'capability_evidence_sha256':pins,'capability_evidence_artifacts':evidence_refs,'capability_evidence_scope':'SYNTHETIC_NO_NATIVE_CLAIM' if synthetic else 'PINNED_PRIOR_GUARDED_ORIGIN_ONLY',
        'baseline_migration_count':db['baseline_migration_count'],'new_migrations':db['new_migrations'],
        'target_transition_qualification':'NOT_RUN'})
  need(len({(r['identity']['version'],r['identity']['managed_tree_sha256']) for r in result})==len(result),'DUPLICATE_ORIGIN_IDENTITY')

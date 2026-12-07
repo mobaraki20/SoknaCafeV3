@@ -207,12 +207,17 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
         old=readzip(buf);identity=exact_local_identity(old);need(row['identity']==identity and identity['version']!=proof['version'],'LOCAL_ORIGIN_IDENTITY')
         db=analyze(source,'local',proof['checkpoint'],register,p,'source',row['sha256'])
         need(db['static']=='PASS','LOCAL_ORIGIN_SQL_LINEAGE_FAILED:'+','.join(db['errors']))
-        pins=[];pair=None
+        pins=[];pair=None;artifact_ref=None
         if synthetic:
             need(not row.get('evidence'),'SYNTHETIC_ORIGIN_MUST_NOT_CLAIM_NATIVE')
         else:
-            ev=row['evidence'];need(set(ev)=={'normal_bridge','maintenance_source'},'LOCAL_ORIGIN_EVIDENCE_REQUIRED')
-            br=json.loads(item(ev['normal_bridge'])[1]);pr=json.loads(item(ev['maintenance_source'])[1])
+            from db_gate import checked_entries
+            ev=row['evidence']
+            need(re.fullmatch(r'[1-9][0-9]{0,18}',str(ev.get('run_id',''))) and re.fullmatch(r'[1-9][0-9]{0,18}',str(ev.get('artifact_id',''))),'LOCAL_ORIGIN_EVIDENCE_PRODUCER_REQUIRED')
+            _,raw=item(ev);members=checked_entries(raw,'local-origin-evidence')
+            need({'matrix-receipt.json','maintenance-source-receipt.json'}<=set(members),'LOCAL_ORIGIN_SAME_ARTIFACT_RECEIPTS_REQUIRED')
+            br=json.loads(members['matrix-receipt.json']);pr=json.loads(members['maintenance-source-receipt.json'])
+            artifact_ref=dict(run_id=str(ev['run_id']),artifact_id=str(ev['artifact_id']),sha256=ev['sha256'],matrix_receipt_sha256=H(members['matrix-receipt.json']),maintenance_receipt_sha256=H(members['maintenance-source-receipt.json']))
             need(br.get('status')=='PASS' and br.get('origin_tree_sha256')==identity['managed_tree_sha256']
                  and br.get('fault')=='none' and br.get('phase')=='COMMITTED' and br.get('disposable_only') is True
                  and br.get('independent_restore') is True and br.get('account_rows_unchanged') is True
@@ -226,9 +231,9 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
             ver=tuple(map(int,pr['maintenance_version'].split('.')))
             need(all(ver>=tuple(map(int,v.split('.'))) for v in req.values()),'LOCAL_PAIR_BELOW_MINIMUM')
             pair={k:pr[k] for k in ('maintenance_version','fixed_engine_sha256','fixed_supervisor_sha256')}
-            pins=[ev[x]['sha256'] for x in sorted(ev)]
+            pins=[artifact_ref['matrix_receipt_sha256'],artifact_ref['maintenance_receipt_sha256']]
         bases.append({'local':identity})
-        evidence.append(dict(identity=identity,source_archive_sha256=row['sha256'],evidence_sha256=pins,exact_pair=pair,
+        evidence.append(dict(identity=identity,source_archive_sha256=row['sha256'],evidence_sha256=pins,evidence_artifact=artifact_ref,exact_pair=pair,
             capability_scope='SYNTHETIC_NO_NATIVE_CLAIM' if synthetic else 'PINNED_NORMAL_BRIDGE_ORIGIN_ONLY',
             target_fault_qualification='NOT_RUN',new_migrations=db['new_migrations']))
         added.update(P(n).stem for n in db['new_migrations'])
@@ -254,7 +259,7 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
     result=dict(proof,status='REGISTERED_SOURCE_LOCAL_UPDATE_QA_ONLY',update_file=name,update_sha256=H(update),
         origin_catalog_sha256=catalog_sha,maintenance_contract_sha256=policy_sha,origins=evidence,requirements=req,
         previous_package_inputs=[r['source_archive_sha256'] for r in evidence],exact_maintenance_pair_qualification='NOT_RUN',
-        native_acceptance='NOT_RUN',operator_authorized=False,production_authorized=False)
+        native_acceptance='NOT_RUN',operator_authorized=False,production_authorized=False,capability_evidence_independently_authenticated=False)
     return name,update,result
 
 
