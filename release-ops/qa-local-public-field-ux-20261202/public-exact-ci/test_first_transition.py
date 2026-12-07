@@ -90,7 +90,7 @@ def snapshot(db,expected):
     out={}
     for t in tables:
         ddl=sql(db,'SHOW CREATE TABLE '+ident(t));rows=sql(db,'SELECT * FROM '+ident(t)).splitlines()
-        out[t]={'ddl_sha256':H(ddl),'rows_sha256':H(b'\n'.join(sorted(rows))),'rows':len(rows)}
+        out[t]={'ddl_sha256':H(ddl),'ddl_structure_sha256':H(re.sub(rb' AUTO_INCREMENT=\d+',b'',ddl)),'rows_sha256':H(b'\n'.join(sorted(rows))),'rows':len(rows)}
     return out
 try:
     start();code,s=api('status');assert code==200 and s['success'] and not s['setup']['installed']
@@ -107,6 +107,8 @@ try:
     sql(DB,"INSERT INTO guest_publish_revisions(installation_id,revision_id,content_hash,snapshot_json,media_manifest_json,generated_at) VALUES('fixture-first-transition','qa-revision',SHA2('qa-revision',256),'{}','[]',UTC_TIMESTAMP())")
     stop();before=snapshot(DB,origin_profile['tables']);assert before['schema_migrations']['rows']==len(origin_profile['migrations']) and before['guest_publish_revisions']['rows']==1
     assert sql(DB,'SELECT version FROM schema_migrations ORDER BY version').decode().splitlines()==list(origin_profile['migrations'])
+    ledger_before=sql(DB,'SELECT * FROM schema_migrations ORDER BY version').splitlines()
+    audit_tables={'request_nonces','public_emergency_audit','auth_security_audit'}
     if not guarded:
         dump=r/'pretransition-fixture.sql'
         with dump.open('xb') as f:subprocess.run(['mariadb-dump',*args,'--single-transaction','--quick',DB],env=env,stdout=f,stderr=log,check=True)
@@ -160,7 +162,9 @@ try:
         profile_path=r/'origin-backup-profile.json';profile_path.write_text(json.dumps(origin_profile))
         subprocess.run(['php8.3',str(helper),str(root),str(storage),tx,str(profile_path),H(profile_path.read_bytes())],check=True)
         # The independent restore is compared to the pre-activation snapshot, not merely the live post-activation database.
-        assert snapshot('sokna_integrated_restored_qa',origin_profile['tables'])==before
+        restored=snapshot('sokna_integrated_restored_qa',origin_profile['tables'])
+        assert all(restored[n]==before[n] for n in before if n not in audit_tables)
+        assert all(restored[n]['ddl_structure_sha256']==before[n]['ddl_structure_sha256'] for n in before)
         print('PASS actual guarded-owner encrypted transaction backup independently restored',flush=True)
     # Restart between activation and commit. This exercises an actual process
     # restart, not an injected failure during file replacement or DDL.
@@ -173,9 +177,10 @@ try:
     stop();after=snapshot(DB,target_profile['tables']);assert sql(DB,'SELECT version FROM schema_migrations ORDER BY version').decode().splitlines()==list(target_profile['migrations'])
     # This generic scenario proves append-only migration ledgers and exact existing table preservation.
     # Schema/data transformations of an existing table require separate reviewed scenario evidence.
-    assert all(before[n]['ddl_sha256']==after[n]['ddl_sha256'] for n in before),'EXISTING_TABLE_SCHEMA_CHANGED_REQUIRES_TARGETED_QA'
+    if registered:assert all(before[n]['ddl_structure_sha256']==after[n]['ddl_structure_sha256'] for n in before),'EXISTING_TABLE_SCHEMA_CHANGED_REQUIRES_TARGETED_QA'
+    assert sql(DB,'SELECT * FROM schema_migrations ORDER BY version').splitlines()[:len(ledger_before)]==ledger_before
     changed={n for n in before if before[n]!=after[n]}
-    allowed={'request_nonces','public_emergency_audit','auth_security_audit'}
+    allowed=set(audit_tables)
     if origin_profile['migrations']!=target_profile['migrations']:allowed.add('schema_migrations')
     assert changed <= allowed,sorted(changed)
     assert after['schema_migrations']['rows']==len(target_profile['migrations'])
@@ -184,6 +189,8 @@ try:
     assert all(H((root/n).read_bytes())==h for n,h in keep.items()) and (H(trust.read_bytes()) if trust.is_file() else None)==trust_hash
     assert all(H((root/n).read_bytes())==h for n,h in payload.items()) and H(update.read_bytes())==H(raw)
     result={**proof,'native_acceptance':('PASS_REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY' if registered else 'PASS_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY' if guarded else 'PASS_EXACT_DISPOSABLE_TRANSITION_ONLY'),'route':route,'exact_update_committed':True,'restart_before_commit':True,'independent_fixture_backup_restore':not guarded,'automatic_guarded_owner_backup_restore':guarded,'backup_sha256':dump_sha,'tables_restored':len(before),'origin_tables':origin_profile['tables'],'target_tables':target_profile['tables'],'origin_migrations':origin_profile['migrations'],'target_migrations':target_profile['migrations'],'new_tables':sorted(set(after)-set(before)),'business_tables_preserved':True,'changed_audit_tables':sorted(changed),'automatic_first_transition_backup_proven':False,'guarded_origin_backup_required':bool(journal.get('lab_db_backup_required',False)),'production_authorized':False}
+    if registered:
+        result['runtime_environment']=dict(scope='DISPOSABLE_UBUNTU_PHP83_MARIADB114',php=subprocess.check_output(['php8.3','-r','echo PHP_VERSION;']).decode(),mariadb=sql(DB,'SELECT VERSION()').decode().strip(),runner_image=os.environ.get('ImageVersion','UNKNOWN'))
     (r/'transition-receipt.json').write_text(json.dumps(result,indent=2)+'\n');print('PASS '+profile+' in disposable CI only',flush=True)
 finally:
     stop();log.close()

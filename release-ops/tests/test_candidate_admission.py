@@ -96,6 +96,50 @@ class CandidateIntakeTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'NEW_DESTRUCTIVE_SQL'):
             preservation_contract(old,files(a|{'0002_test':b'DROP TABLE x;'},op['tables']))
 
+
+    def test_registered_public_plan_actual_builder_two_origins_and_original_bytes(self):
+        import subprocess,shutil
+        from test_audit import ReleaseAudit
+        sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'qa-local-public-field-ux-20261202'/'public-exact-ci'))
+        from prepare_transition_origin import registered_input,registered_cases
+        f=ReleaseAudit();f.setUp()
+        try:
+            root=pathlib.Path(__file__).resolve().parents[1];builder=root/'qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py'
+            source,cp,active,reg=f.public_registered_clean_source()
+            def cmd(mode,version,out):
+                return [sys.executable,str(builder),mode,'--source',str(source),'--checkpoint',cp,'--version',version,'--out',str(out),'--active',str(active),'--register',str(reg)]
+            entries=[]
+            for code in ('35za','35zb'):
+                version='3.0.0-g3.6-workspace.'+code+'-native-plan-qa';out=f.dir/code
+                subprocess.run(cmd('--clean-from-source',version,out),check=True,capture_output=True)
+                r=json.loads((out/'factory-build-receipt.json').read_bytes());p=f.dir/r['clean_file'];shutil.copyfile(out/r['clean_file'],p)
+                entries.append(dict(file=p.name,sha256=r['clean_sha256'],source_archive_sha256=r['clean_sha256'],origin='full',identity=dict(version=version,managed_tree_sha256=r['tree']),evidence=[]))
+            catalog=f.dir/'origins.json';catalog.write_bytes(enc(dict(entries=entries,synthetic_only=True,production_authorized=False)));pin=sha(catalog.read_bytes())
+            source,cp,active,reg=f.public_registered_clean_source(append_migration=True)
+            out=f.dir/'target';version='3.0.0-g3.6-workspace.35zq-native-plan-qa'
+            subprocess.run(cmd('--update-from-source',version,out)+['--origin-catalog',str(catalog),'--origin-catalog-sha256',pin],check=True,capture_output=True)
+            build=out/'factory-build-receipt.json';r=json.loads(build.read_bytes());target=out/r['update_file'];digest=r['update_sha256']
+            contract=out/'candidate-contract.json'
+            contract.write_bytes(enc(dict(schema='sokna-candidate-contract-v1',component='public',producer=dict(run_id='same_run',artifact='SYNTHETIC'),
+                 source_authority=dict(approved_checkpoint=cp,source_sha256=sha(source.read_bytes())),packages=[dict(file=target.name,sha256=digest,version=version,component='public',kind='public-update')],
+                 supporting_files=[dict(file=build.name,sha256=sha(build.read_bytes()))],production_authorized=False)))
+            gate=inspect(contract,out,'123456','SYNTHETIC','123456')
+            self.assertTrue(gate['factory_validated_exact_bytes'],gate)
+            p=out/'gate.json';p.write_bytes(enc(gate))
+            args=(target,digest,p,sha(p.read_bytes()),catalog,pin,build,sha(build.read_bytes()))
+            with self.assertRaisesRegex(ValueError,'REGISTERED_ORIGIN_CATALOG_SCOPE'):
+                registered_input(*args)
+            plan=registered_input(*args,allow_synthetic=True)
+            selection=registered_cases(plan)
+            self.assertEqual(len(selection['required_cases']),4)
+            self.assertEqual(selection['reused_cases'],[])
+            self.assertFalse(plan['production_authorized'])
+            self.assertTrue(all(x['target_migrations']==2 and x['migrations']==1 for x in plan['origins']))
+            self.assertEqual(sha(target.read_bytes()),digest)
+            # Mismatched and non-Native receipts never remove a required route.
+            self.assertEqual(registered_cases(plan,[dict(receipt=gate,original_actions_artifact_verified=True)])['required_cases'],selection['required_cases'])
+        finally:f.tearDown()
+
     def test_valid_generic_candidate_is_only_static_qa_and_host_blocked(self):
         r=self.check()
         self.assertEqual(r["status"],"QA_EXACT_BYTES_PASS_FIELD_AND_SOURCE_APPROVAL_BLOCKED",r)

@@ -83,21 +83,97 @@ def registered_input(target,sha,receipt_path,receipt_sha,catalog,catalog_sha,bui
  return dict(scope='REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY',production_authorized=False,native_acceptance='NOT_RUN',
        target_file=target.name,target_sha256=sha,target_version=tm['version'],target_tree_sha256=b.TREE(d),
        gate_receipt_sha256=receipt_sha,build_receipt_sha256=build_sha,origin_catalog_sha256=catalog_sha,
-       synthetic_only=cat['synthetic_only'],origins=origins,origin_capability_independently_authenticated=False)
+       synthetic_only=cat['synthetic_only'],origins=origins,origin_capability_independently_authenticated=False,
+       runner_contract_sha256=native_contract_digest())
+
+
+def native_contract_digest():
+ ops=BASE.parent;root=ops.parent
+ files=[P(__file__).resolve(),BASE/'public-exact-ci/test_first_transition.py',
+        BASE/'db-backup-qa/backup-integration/restore_actual_fixture.php',
+        BASE/'native-qa-plan/check_native_qa_plan.py',BASE/'native-qa-plan/qa_candidate.py',
+        BASE/'public-35jv-private-pair/build_public_qa_pair.py',ops/'audit.py',ops/'db_gate.py',
+        root/'.github/workflows/sokna-public-backup-integrated-http-qa.yml']
+ return b.H(''.join(f.relative_to(root).as_posix()+'\0'+b.H(f.read_bytes())+'\n' for f in sorted(files)).encode())
+
+def registered_cases(plan,prior=()):
+ """Select every manifest origin and both routes. Reuse only independently
+ retrieved, exact same target/fixture/runner-scope proofs; no claim about a new host."""
+ import re
+ cases=[];reused=[]
+ for row in plan['origins']:
+  for route in ('routine','emergency'):
+   case=dict(origin_index=row['index'],route=route)
+   matches=[]
+   for item in prior:
+    q=item['receipt']
+    if (q.get('scope')=='REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY'
+        and q.get('native_acceptance')=='PASS_REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY'
+        and q.get('production_authorized') is False and q.get('synthetic_only') is False
+        and q.get('target_sha256')==plan['target_sha256'] and q.get('target_tree_sha256')==plan['target_tree_sha256']
+        and q.get('target_version')==plan['target_version'] and q.get('origin')==row['origin']
+        and q.get('origin_zip_sha256')==row['origin_zip_sha256'] and q.get('route')==route
+        and q.get('runner_contract_sha256')==plan['runner_contract_sha256']
+        and q.get('origin_profile')==row['origin_profile'] and q.get('target_profile')==row['target_profile']
+        and q.get('exact_update_committed') is True and q.get('restart_before_commit') is True
+        and q.get('automatic_guarded_owner_backup_restore') is True and q.get('guarded_origin_backup_required') is True
+        and q.get('business_tables_preserved') is True and q.get('tables_restored')==len(row['origin_profile']['tables'])
+        and re.fullmatch(r'[a-f0-9]{64}',q.get('backup_sha256','')) and isinstance(q.get('runtime_environment'),dict)
+        and q['runtime_environment'].get('scope')=='DISPOSABLE_UBUNTU_PHP83_MARIADB114'
+        and item.get('original_actions_artifact_verified') is True):
+     matches.append(item)
+   if matches:
+    need(len(matches)==1,'DUPLICATE_PRIOR_ROUTE_RECEIPTS')
+    item=matches[0]
+    reused.append({**case,'status':'REUSED_EXACT_PRIOR_LAB_SCOPE_ONLY','artifact_id':item['artifact_id'],
+         'run_id':item['run_id'],'artifact_sha256':item['artifact_sha256'],'receipt_sha256':item['receipt_sha256'],
+         'runtime_environment':item['receipt']['runtime_environment']})
+   else:cases.append(case)
+ return dict(required_cases=cases,reused_cases=reused,production_authorized=False,
+             native_acceptance='NOT_RUN_BY_PLANNER',scope='PRIOR_LAB_NOT_CURRENT_HOST')
+
+def original_prior_receipts(run):
+ """Read-only official Actions API. No dispatch, rerun or mutation. Only a
+ successful prior run of this very workflow may provide reusable receipts."""
+ import re,subprocess
+ from db_gate import checked_entries
+ need(re.fullmatch(r'[1-9][0-9]{0,18}',str(run)),'PRIOR_RUN_ID')
+ repo='mobaraki20/SoknaCafeV3'
+ def api(path):
+  return subprocess.check_output(['gh','api','repos/'+repo+'/'+path],timeout=45)
+ data=json.loads(api('actions/runs/'+str(run)))
+ need(data['id']==int(run) and data['conclusion']=='success' and data['status']=='completed'
+      and data['path'].split('@')[0]=='.github/workflows/sokna-public-backup-integrated-http-qa.yml'
+      and data['event']=='workflow_dispatch' and data['head_repository']['full_name'].lower()==repo.lower()
+      and data['head_branch']=='qa/local-public-field-ux-20261202','PRIOR_RUN_SCOPE')
+ listing=json.loads(api('actions/runs/'+str(run)+'/artifacts?per_page=100'))
+ need(listing['total_count']<=100,'PRIOR_ARTIFACT_PAGINATION_REQUIRED')
+ out=[]
+ for a in listing['artifacts']:
+  if not re.fullmatch(r'SOKNA-PUBLIC-registered-transition-[0-9]+-(routine|emergency)-RECEIPT-ONLY',a['name']):continue
+  need(a['expired'] is False,'PRIOR_ARTIFACT_EXPIRED_USE_DURABLE_REVIEW')
+  raw=api('actions/artifacts/'+str(a['id'])+'/zip');members=checked_entries(raw,'prior-transition-receipt')
+  need(set(members)=={'transition-receipt.json'},'PRIOR_RECEIPT_LAYOUT')
+  receipt=members['transition-receipt.json']
+  out.append(dict(run_id=str(run),artifact_id=str(a['id']),artifact_sha256=b.H(raw),receipt_sha256=b.H(receipt),
+     original_actions_artifact_verified=True,receipt=json.loads(receipt)))
+ return out
 
 def registered_main(argv):
  import shutil
  p=argparse.ArgumentParser(description='Exact registered Public transition input, no reconstruction')
  p.add_argument('target',type=P);p.add_argument('sha');p.add_argument('receipt',type=P);p.add_argument('receipt_sha')
  p.add_argument('catalog',type=P);p.add_argument('catalog_sha');p.add_argument('build',type=P);p.add_argument('build_sha')
- p.add_argument('--plan',type=P);p.add_argument('--origin-index',type=int);p.add_argument('--out',type=P)
+ p.add_argument('--plan',type=P);p.add_argument('--origin-index',type=int);p.add_argument('--out',type=P);p.add_argument('--prior-run-id')
  a=p.parse_args(argv)
  v=registered_input(a.target,a.sha,a.receipt,a.receipt_sha,a.catalog,a.catalog_sha,a.build,a.build_sha)
  if a.plan:
   need(a.origin_index is None and a.out is None,'REGISTERED_PLAN_ONLY')
+  prior=original_prior_receipts(a.prior_run_id) if a.prior_run_id else []
+  v['case_selection']=registered_cases(v,prior)
   a.plan.write_bytes(b.J(v))
  else:
-  need(a.out is not None and a.origin_index is not None and 0<=a.origin_index<len(v['origins']),'REGISTERED_ORIGIN_SELECTION')
+  need(not a.prior_run_id and a.out is not None and a.origin_index is not None and 0<=a.origin_index<len(v['origins']),'REGISTERED_ORIGIN_SELECTION')
   row=v['origins'][a.origin_index];proof={k:x for k,x in v.items() if k!='origins'}|row
   a.out.mkdir(exist_ok=False)
   dest=a.out/'origin-clean-fixture.zip';shutil.copyfile(a.catalog.parent/row['file'],dest)

@@ -3,8 +3,10 @@ on:
   push:
     branches: [qa/local-public-field-ux-20261202]
     paths:
-      - '.github/workflows/sokna-public-db-backup-native-qa.yml'
-      - 'release-ops/qa-local-public-field-ux-20261202/db-backup-qa/**'
+      - 'release-ops/qa-local-public-field-ux-20261202/db-backup-qa/PublicBackupEnvelope.php'
+      - 'release-ops/qa-local-public-field-ux-20261202/db-backup-qa/PublicDatabaseRecovery.php'
+      - 'release-ops/qa-local-public-field-ux-20261202/db-backup-qa/test_native.php'
+  workflow_dispatch:
 permissions:
   contents: read
   actions: read

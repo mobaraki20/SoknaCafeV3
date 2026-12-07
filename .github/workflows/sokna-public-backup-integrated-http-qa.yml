@@ -5,9 +5,27 @@ on:
       profile:
         type: choice
         description: 'Historical qualification only by explicit selection; no automatic replay'
-        options: [no-run, guarded-current, exact-transition, historical-35jw-exact, integrated-fixture]
+        options: [no-run, registered-transition, guarded-current, exact-transition, historical-35jw-exact, integrated-fixture]
         default: no-run
         required: true
+      target_run_id:
+        description: 'Registered-transition: original producer + factory run'
+        type: string
+      target_sha256:
+        type: string
+      gate_receipt_sha256:
+        type: string
+      build_receipt_sha256:
+        type: string
+      origin_run_id:
+        type: string
+      origin_artifact:
+        type: string
+      origin_catalog_sha256:
+        type: string
+      prior_run_id:
+        description: 'Optional prior successful registered-transition run of this workflow; exact lab scope only'
+        type: string
 permissions:
   contents: read
   actions: read
@@ -266,14 +284,99 @@ jobs:
             ${{ runner.temp }}/integrated-scope.json
             ${{ runner.temp }}/clean-server.log
           if-no-files-found: warn
+
+  registered-inputs:
+    if: inputs.profile == 'registered-transition'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      run_required: ${{ steps.plan.outputs.run_required }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate explicit producer, evidence and origin pins
+        env:
+          TARGET_RUN: ${{ inputs.target_run_id }}
+          TARGET_SHA: ${{ inputs.target_sha256 }}
+          GATE_SHA: ${{ inputs.gate_receipt_sha256 }}
+          BUILD_SHA: ${{ inputs.build_receipt_sha256 }}
+          ORIGIN_RUN: ${{ inputs.origin_run_id }}
+          ORIGIN_ARTIFACT: ${{ inputs.origin_artifact }}
+          CATALOG_SHA: ${{ inputs.origin_catalog_sha256 }}
+          PRIOR_RUN: ${{ inputs.prior_run_id }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          for k in ('TARGET_RUN','ORIGIN_RUN'):assert re.fullmatch(r'[1-9][0-9]{0,18}',os.environ[k])
+          for k in ('TARGET_SHA','GATE_SHA','BUILD_SHA','CATALOG_SHA'):assert re.fullmatch(r'[a-f0-9]{64}',os.environ[k])
+          assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',os.environ['ORIGIN_ARTIFACT'])
+          assert not os.environ['PRIOR_RUN'] or re.fullmatch(r'[1-9][0-9]{0,18}',os.environ['PRIOR_RUN'])
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          run-id: ${{ inputs.target_run_id }}
+          github-token: ${{ github.token }}
+          path: exact-target
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-FACTORY-SHARED-CANDIDATE-RECEIPT-ONLY
+          run-id: ${{ inputs.target_run_id }}
+          github-token: ${{ github.token }}
+          path: gate
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.origin_artifact }}
+          run-id: ${{ inputs.origin_run_id }}
+          github-token: ${{ github.token }}
+          path: origins
+      - name: Derive both routes per exact origin, reuse only matching original Actions receipts
+        id: plan
+        env:
+          TARGET_RUN: ${{ inputs.target_run_id }}
+          TARGET_SHA: ${{ inputs.target_sha256 }}
+          GATE_SHA: ${{ inputs.gate_receipt_sha256 }}
+          BUILD_SHA: ${{ inputs.build_receipt_sha256 }}
+          CATALOG_SHA: ${{ inputs.origin_catalog_sha256 }}
+          PRIOR_RUN: ${{ inputs.prior_run_id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,json,pathlib,subprocess,sys,re,hashlib
+          p=pathlib.Path('exact-target/factory-build-receipt.json');raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()==os.environ['BUILD_SHA']
+          name=json.loads(raw)['update_file'];assert re.fullmatch(r'[A-Za-z0-9_.-]+\.zip',name)
+          g=pathlib.Path('gate/receipt.json');assert hashlib.sha256(g.read_bytes()).hexdigest()==os.environ['GATE_SHA']
+          q=json.loads(g.read_bytes());assert str(q['producer_run_id'])==str(q['factory_gate_run_id'])==os.environ['TARGET_RUN']
+          assert q['producer_artifact']=='SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL' and q['built_inside_factory'] is True
+          args=[sys.executable,'release-ops/qa-local-public-field-ux-20261202/public-exact-ci/prepare_transition_origin.py','--registered',str(p.parent/name),os.environ['TARGET_SHA'],str(g),os.environ['GATE_SHA'],'origins/origins.json',os.environ['CATALOG_SHA'],str(p),os.environ['BUILD_SHA'],'--plan','native-input-plan.json']
+          if os.environ['PRIOR_RUN']:args+=['--prior-run-id',os.environ['PRIOR_RUN']]
+          subprocess.run(args,check=True)
+          d=json.loads(pathlib.Path('native-input-plan.json').read_bytes());assert d['production_authorized'] is False and d['synthetic_only'] is False
+          cases=d['case_selection']['required_cases']
+          assert len(cases)+len(d['case_selection']['reused_cases'])==2*len(d['origins'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('matrix='+json.dumps(cases or [dict(route='routine',origin_index=0)],separators=(',',':'))+'\n')
+              f.write('run_required='+('true' if cases else 'false')+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-PUBLIC-REGISTERED-NATIVE-INPUTS-QA-ONLY
+          path: native-input-plan.json
+          if-no-files-found: error
+          retention-days: 90
   exact-transition:
-    if: ${{ inputs.profile == 'guarded-current' || inputs.profile == 'exact-transition' || inputs.profile == 'historical-35jw-exact' }}
+    needs: registered-inputs
+    if: ${{ always() && ((inputs.profile == 'registered-transition' && needs.registered-inputs.result == 'success' && needs.registered-inputs.outputs.run_required == 'true') || inputs.profile == 'guarded-current' || inputs.profile == 'exact-transition' || inputs.profile == 'historical-35jw-exact') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        route: [routine, emergency]
+        include: ${{ fromJSON(inputs.profile == 'registered-transition' && needs.registered-inputs.outputs.matrix || '[{"route":"routine","origin_index":0},{"route":"emergency","origin_index":0}]') }}
     env:
       SOKNA_DB_BACKUP_QA: 'YES'
       QA_ROUTE: ${{ matrix.route }}
@@ -297,6 +400,7 @@ jobs:
         with:
           python-version: '3.13.5'
       - name: Validate pinned target identity and only necessary origin inputs
+        if: inputs.profile != 'registered-transition'
         id: params
         run: |
           set -euo pipefail
@@ -308,14 +412,14 @@ jobs:
             python "$BASE/public-exact-ci/replay_public_pair.py" --github-output "$GITHUB_OUTPUT"
           fi
       - uses: actions/download-artifact@v4
-        if: inputs.profile != 'guarded-current'
+        if: inputs.profile != 'guarded-current' && inputs.profile != 'registered-transition'
         with:
           name: ${{ steps.params.outputs.parent_artifact }}
           run-id: ${{ steps.params.outputs.parent_run_id }}
           github-token: ${{ github.token }}
           path: parent
       - uses: actions/download-artifact@v4
-        if: inputs.profile != 'guarded-current'
+        if: inputs.profile != 'guarded-current' && inputs.profile != 'registered-transition'
         with:
           name: ${{ steps.params.outputs.bridge_artifact }}
           run-id: ${{ steps.params.outputs.bridge_run_id }}
@@ -329,18 +433,68 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/exact-public
       - uses: actions/download-artifact@v4
-        if: inputs.profile != 'historical-35jw-exact'
+        if: inputs.profile != 'historical-35jw-exact' && inputs.profile != 'registered-transition'
         with:
           name: SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL
           run-id: 47235651965
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        if: inputs.profile == 'registered-transition'
+        with:
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          run-id: ${{ inputs.target_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        if: inputs.profile == 'registered-transition'
+        with:
+          name: SOKNA-FACTORY-SHARED-CANDIDATE-RECEIPT-ONLY
+          run-id: ${{ inputs.target_run_id }}
+          github-token: ${{ github.token }}
+          path: gate
+      - uses: actions/download-artifact@v4
+        if: inputs.profile == 'registered-transition'
+        with:
+          name: ${{ inputs.origin_artifact }}
+          run-id: ${{ inputs.origin_run_id }}
+          github-token: ${{ github.token }}
+          path: origins
+      - uses: actions/download-artifact@v4
+        if: inputs.profile == 'registered-transition'
+        with:
+          name: SOKNA-PUBLIC-REGISTERED-NATIVE-INPUTS-QA-ONLY
+          path: plan
+      - name: Prepare only the selected exact registered origin and original target
+        if: inputs.profile == 'registered-transition'
+        env:
+          TARGET_SHA: ${{ inputs.target_sha256 }}
+          GATE_SHA: ${{ inputs.gate_receipt_sha256 }}
+          BUILD_SHA: ${{ inputs.build_receipt_sha256 }}
+          CATALOG_SHA: ${{ inputs.origin_catalog_sha256 }}
+          ORIGIN_INDEX: ${{ matrix.origin_index }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,pathlib,json,sys,subprocess,re,hashlib
+          r=pathlib.Path(os.environ['RUNNER_TEMP']);p=r/'exact-public/factory-build-receipt.json'
+          raw=p.read_bytes();assert hashlib.sha256(raw).hexdigest()==os.environ['BUILD_SHA']
+          name=json.loads(raw)['update_file'];assert re.fullmatch(r'[A-Za-z0-9_.-]+\.zip',name)
+          plan=json.loads(pathlib.Path('plan/native-input-plan.json').read_bytes())
+          index=int(os.environ['ORIGIN_INDEX']);case=dict(origin_index=index,route=os.environ['QA_ROUTE'])
+          assert case in plan['case_selection']['required_cases']
+          subprocess.run([sys.executable,'release-ops/qa-local-public-field-ux-20261202/public-exact-ci/prepare_transition_origin.py','--registered',str(p.parent/name),os.environ['TARGET_SHA'],'gate/receipt.json',os.environ['GATE_SHA'],'origins/origins.json',os.environ['CATALOG_SHA'],str(p),os.environ['BUILD_SHA'],'--origin-index',str(index),'--out',str(r/'origin-fixture')],check=True)
+          q=json.loads((r/'origin-fixture/origin-receipt.json').read_bytes())
+          for k,v in plan['origins'][index].items():assert q[k]==v
+          assert q['target_sha256']==plan['target_sha256'] and q['runner_contract_sha256']==plan['runner_contract_sha256']
+          PY
       - name: Native fixture dependencies
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring mariadb-client
       - name: Reuse original exact target and prepare only necessary historical origin fixture
+        if: inputs.profile != 'registered-transition'
         env:
           PARENT_FILE: ${{ steps.params.outputs.parent_file }}
           BRIDGE_FILE: ${{ steps.params.outputs.bridge_file }}
@@ -361,11 +515,11 @@ jobs:
       - name: Registered transition or exact guarded-owner backup, restart and restore
         env:
           UPDATE_FILE: ${{ inputs.profile == 'historical-35jw-exact' && 'PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip' || steps.params.outputs.update_file }}
-          UPDATE_SHA: ${{ inputs.profile == 'historical-35jw-exact' && '6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9' || steps.params.outputs.update_sha256 }}
+          UPDATE_SHA: ${{ inputs.profile == 'registered-transition' && inputs.target_sha256 || inputs.profile == 'historical-35jw-exact' && '6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9' || steps.params.outputs.update_sha256 }}
         run: python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/test_first_transition.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SOKNA-PUBLIC-${{ inputs.profile == 'historical-35jw-exact' && '35jw-exact-transition' || inputs.profile || 'guarded-current' }}-${{ matrix.route }}-RECEIPT-ONLY
+          name: SOKNA-PUBLIC-${{ inputs.profile == 'historical-35jw-exact' && '35jw-exact-transition' || inputs.profile || 'guarded-current' }}-${{ inputs.profile == 'registered-transition' && format('{0}-', matrix.origin_index) || '' }}${{ matrix.route }}-RECEIPT-ONLY
           path: ${{ runner.temp }}/transition-receipt.json
           if-no-files-found: warn

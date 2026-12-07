@@ -93,6 +93,8 @@ class ReleaseAudit(unittest.TestCase):
         if change_protected:
             files['emergency.php']+=b'// changed protected owner\n'
         profile=json.loads(files['resources/public-db-backup-profile-v1.json'])
+        profile['format']='sokna-public-db-backup-profile-v1'
+        profile['tables']=sorted(set(profile['tables'])|{'schema_migrations','guest_publish_revisions'})
         profile['sql_sha256']={pathlib.Path(n).stem:a.sha(b) for n,b in files.items() if n.startswith('database/migrations/')}
         if append_migration: profile['tables'].append('synthetic_extra')
         files['resources/public-db-backup-profile-v1.json']=j(profile)
