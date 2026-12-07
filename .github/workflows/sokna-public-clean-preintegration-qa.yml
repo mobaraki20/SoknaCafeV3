@@ -72,7 +72,7 @@ jobs:
           import json,re,os,pathlib
           d=json.loads(pathlib.Path('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())
           assert d['scope']=='DISPOSABLE_QA_ONLY' and d['production_authorized'] is False
-          mode=d['mode'];assert mode in ('qualify-and-test','accept-existing','reuse','no-run')
+          mode=d['mode'];assert mode in ('qualify-and-test','accept-existing','reuse','no-run','corrected-source-clean')
           values=dict(mode=mode)
           def rid(x):assert re.fullmatch(r'[1-9][0-9]{0,18}',x);return x
           def pin(x):assert re.fullmatch(r'[a-f0-9]{64}',x);return x
@@ -238,9 +238,95 @@ jobs:
           path: fixture-inputs/
           if-no-files-found: error
           retention-days: 90
+  corrected-source-inputs:
+    needs: qa-input-selection
+    if: needs.qa-input-selection.outputs.mode == 'corrected-source-clean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      checkpoint: ${{ steps.stage.outputs.checkpoint }}
+      target: ${{ steps.stage.outputs.target }}
+      file: ${{ steps.stage.outputs.file }}
+      shared_sha: ${{ steps.stage.outputs.shared_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE
+          run-id: '47440773253'
+          github-token: ${{ github.token }}
+          path: original-source
+      - name: Materialize authorized exact N06 source revision and check independent Workspace pins
+        id: stage
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,io,json,os,pathlib,sys,zipfile,subprocess
+          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
+          sys.path.insert(0,'release-ops')
+          from source_gate import inspect,source_tree
+          from db_gate import checked_entries
+          base=P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/')
+          d=json.loads((base/'registered-public-native-inputs.json').read_bytes())
+          raw=(base/'n06-source-delta.json').read_bytes();assert H(raw)==d['delta_sha256']
+          rows=json.loads(raw);assert len(rows)==4 and len({(x['component'],x['path']) for x in rows})==4
+          a=json.loads(P('release-ops/active-source.json').read_bytes())
+          assert d['mode']=='corrected-source-clean' and d['production_authorized'] is False
+          assert a['active_checkpoint']==d['parent_checkpoint'] and str(a['artifact']['run_id'])==d['parent_run'] and a['artifact']['name']==d['parent_artifact']
+          data={};old={}
+          for side in ('local','public'):
+              q=P('original-source')/a['components'][side]['file']
+              assert H(q.read_bytes())==a['components'][side]['sha256']
+              assert inspect(q,d['parent_checkpoint'],side,P('release-ops/source-register.json'))['source_integrity']=='PASS'
+              old[side]=checked_entries(q.read_bytes(),'registered-parent-source');data[side]=dict(old[side])
+          for row in rows:
+              side,n=row['component'],row['path'];before=data[side][n]
+              assert n.endswith('.js') and len(before)==row['before_bytes'] and H(before)==row['before']
+              last=0
+              for x,size,value in row['edits']:
+                  assert last<=x and 0<=size and x+size<=len(before);last=x+size
+              result=before
+              for x,size,value in reversed(row['edits']):result=result[:x]+value.encode()+result[x+size:]
+              assert len(result)==row['after_bytes'] and H(result)==row['after']
+              data[side][n]=result
+              p=P('changed.js');p.write_bytes(result);subprocess.run(['node','--check',str(p)],check=True);p.unlink()
+          meta='resources/SHARED_STAFF_UI_MANIFEST.json'
+          m=json.loads(old['local'][meta]);matches=[r for r in m['host_exceptions'] if r['public_path']=='assets/hall-settlement-v32.js'];assert len(matches)==1
+          v=data['public'][matches[0]['public_path']];matches[0].update(public_sha256=H(v),public_size_bytes=len(v))
+          for r in m['files']:
+              l=data['local'][r['local_path']];p=data['public'][r['public_path']];assert H(l)==H(p)==r['sha256'] and len(l)==len(p)==r['size']
+          for r in m['host_exceptions']:
+              l=data['local'][r['local_path']];p=data['public'][r['public_path']];assert H(l)==r['local_sha256'] and H(p)==r['public_sha256'] and len(l)==r['local_size_bytes'] and len(p)==r['public_size_bytes']
+          shared=(json.dumps(m,ensure_ascii=False,sort_keys=True,indent=2)+'\n').encode();assert H(shared)==d['shared_sha256']
+          out=P('corrected-source');out.mkdir();(out/'shared-manifest.json').write_bytes(shared)
+          for side in ('local','public'):
+              f=data[side];f[meta]=shared;s=d['source'][side]
+              assert set(f)==set(old[side]) and {n for n in f if f[n]!=old[side][n]}=={r['path'] for r in rows if r['component']==side}|{meta}
+              assert all(f[n]==old[side][n] for n in f if n.startswith('database/migrations/'))
+              q=out/s['file']
+              with zipfile.ZipFile(q,'w') as z:
+                  for n,b in sorted(f.items()):
+                      i=zipfile.ZipInfo(n,(2026,12,7,0,0,0));i.create_system=3;i.external_attr=0o100644<<16;i.compress_type=zipfile.ZIP_STORED;z.writestr(i,b)
+              assert H(q.read_bytes())==s['zip_sha256'] and source_tree({n:(H(b),len(b)) for n,b in f.items()})==s['source_tree_sha256']
+          cp=d['checkpoint'];reg=dict(format='sokna-release-source-register-v1',checkpoints={cp:dict(status='SOURCE_ONLY_NOT_INSTALLABLE',authority='Owner-authorized bounded N06 correction; QA candidate only',source_approved=False,owner_approval_for_release=False,sources=d['source'])})
+          active=dict(format='sokna-release-active-source-v1',active_checkpoint=cp,source_only=True,production_installable=False,components={k:dict(file=v['file'],sha256=v['zip_sha256'],files=v['file_count'],migrations=v['migration_count']) for k,v in d['source'].items()})
+          (out/'source-register.json').write_text(json.dumps(reg,indent=2)+'\n');(out/'active-source.json').write_text(json.dumps(active,indent=2)+'\n')
+          for side,s in d['source'].items():assert inspect(out/s['file'],cp,side,out/'source-register.json')['source_integrity']=='PASS'
+          (out/'source-revision-receipt.json').write_text(json.dumps(dict(scope='QA_SOURCE_ONLY',checkpoint=cp,source=d['source'],delta_sha256=H(raw),shared_sha256=H(shared),production_authorized=False,parent=d['parent_checkpoint']),indent=2)+'\n')
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              for k,v in [('checkpoint',cp),('target',d['public_target']),('file',d['source']['public']['file']),('shared_sha',H(shared))]:f.write(f'{k}={v}\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-N06-CORRECTED-JOINT-SOURCE-QA-NOT-INSTALLABLE
+          path: corrected-source/
+          if-no-files-found: error
+          retention-days: 90
   source-producer:
-    needs: [qa-input-selection, qa-inputs]
-    if: ${{ always() && ((github.event_name == 'push' && needs.qa-inputs.result == 'success') || (github.event_name == 'workflow_dispatch' && (inputs.profile == 'source-clean' || inputs.profile == 'source-update'))) }}
+    needs: [qa-input-selection, qa-inputs, corrected-source-inputs]
+    if: ${{ always() && ((github.event_name == 'push' && (needs.qa-inputs.result == 'success' || needs.corrected-source-inputs.result == 'success')) || (github.event_name == 'workflow_dispatch' && (inputs.profile == 'source-clean' || inputs.profile == 'source-update'))) }}
     outputs:
       target_sha: ${{ steps.build.outputs.target_sha }}
       build_sha: ${{ steps.build.outputs.build_sha }}
@@ -307,10 +393,15 @@ jobs:
           github-token: ${{ github.token }}
           path: pinned-origins
       - uses: actions/download-artifact@v4
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && needs.qa-input-selection.outputs.mode == 'qualify-and-test'
         with:
           name: SOKNA-CREL-PUBLIC-EXACT-ORIGINS-AND-SOURCE-FIXTURE-QA-ONLY
           path: fixture-inputs
+      - uses: actions/download-artifact@v4
+        if: needs.corrected-source-inputs.result == 'success'
+        with:
+          name: SOKNA-N06-CORRECTED-JOINT-SOURCE-QA-NOT-INSTALLABLE
+          path: corrected-source
       - name: Build selected Public kind from exact cumulative source
         id: build
         env:
@@ -323,6 +414,10 @@ jobs:
           ORIGIN_RUN: ${{ inputs.origin_run_id }}
           ORIGIN_ARTIFACT: ${{ inputs.origin_artifact }}
           ORIGIN_SHA: ${{ inputs.origin_catalog_sha256 }}
+          CORRECTED_SOURCE: ${{ needs.corrected-source-inputs.outputs.file }}
+          CORRECTED_CHECKPOINT: ${{ needs.corrected-source-inputs.outputs.checkpoint }}
+          CORRECTED_TARGET: ${{ needs.corrected-source-inputs.outputs.target }}
+          CORRECTED_SHARED_SHA: ${{ needs.corrected-source-inputs.outputs.shared_sha }}
           FIXTURE_SOURCE: ${{ needs.qa-inputs.outputs.file }}
           FIXTURE_SOURCE_SHA: ${{ needs.qa-inputs.outputs.source_sha }}
           FIXTURE_ACTIVE_SHA: ${{ needs.qa-inputs.outputs.active_sha }}
@@ -336,7 +431,10 @@ jobs:
           args=()
           source="pinned-source/$SOURCE_FILE"
           mode=--clean-from-source
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+          if [[ -n "$CORRECTED_SOURCE" ]]; then
+            source="corrected-source/$CORRECTED_SOURCE"; CHECKPOINT="$CORRECTED_CHECKPOINT"; TARGET="$CORRECTED_TARGET"
+            args+=(--active corrected-source/active-source.json --register corrected-source/source-register.json --shared-manifest corrected-source/shared-manifest.json --shared-manifest-sha256 "$CORRECTED_SHARED_SHA")
+          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
             source="fixture-inputs/$FIXTURE_SOURCE"; CHECKPOINT="$FIXTURE_CHECKPOINT"; TARGET="$FIXTURE_TARGET"; mode=--update-from-source
             printf '%s  %s\n' "$FIXTURE_SOURCE_SHA" "$source" "$FIXTURE_ACTIVE_SHA" fixture-inputs/active-source.json "$FIXTURE_REGISTER_SHA" fixture-inputs/source-register.json | sha256sum -c -
             args+=(--active fixture-inputs/active-source.json --register fixture-inputs/source-register.json --shared-manifest fixture-inputs/shared-manifest.json --shared-manifest-sha256 "$FIXTURE_SHARED_SHA" --origin-catalog fixture-inputs/origins.json --origin-catalog-sha256 "$FIXTURE_CATALOG_SHA")
@@ -442,8 +540,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   native-clean:
-    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || (inputs.profile == 'source-clean' && needs.source-producer.result == 'success')) }}
-    needs: [exact-producer, source-producer]
+    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || ((inputs.profile == 'source-clean' || needs.qa-input-selection.outputs.mode == 'corrected-source-clean') && needs.source-producer.result == 'success')) }}
+    needs: [exact-producer, source-producer, qa-input-selection]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -465,7 +563,7 @@ jobs:
           python-version: '3.13.5'
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.profile == 'source-clean' && 'SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
+          name: ${{ (inputs.profile == 'source-clean' || needs.qa-input-selection.outputs.mode == 'corrected-source-clean') && 'SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
           path: ${{ runner.temp }}/exact-public
       - name: Install native PHP and MariaDB client dependencies
         run: |
