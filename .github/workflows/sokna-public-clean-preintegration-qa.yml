@@ -72,7 +72,7 @@ jobs:
           import json,re,os,pathlib
           d=json.loads(pathlib.Path('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())
           assert d['scope']=='DISPOSABLE_QA_ONLY' and d['production_authorized'] is False
-          mode=d['mode'];assert mode in ('qualify-and-test','accept-existing','reuse','no-run','corrected-source-clean')
+          mode=d['mode'];assert mode in ('qualify-and-test','accept-existing','reuse','no-run','corrected-source-clean','apache-combined-existing')
           values=dict(mode=mode)
           def rid(x):assert re.fullmatch(r'[1-9][0-9]{0,18}',x);return x
           def pin(x):assert re.fullmatch(r'[a-f0-9]{64}',x);return x
@@ -85,6 +85,11 @@ jobs:
               values.update(source_run=rid(d['source_run_id']),source_artifact=name(d['source_artifact']),
                   first_run=rid(x['run_id']),first_artifact=name(x['artifact']),second_run=rid(y['run_id']),second_artifact=name(y['artifact']),
                   second_clean=name(y['clean_file']),second_clean_sha=pin(y['clean_sha256']),second_update=name(y['update_file']),second_update_sha=pin(y['update_sha256']))
+          elif mode=='apache-combined-existing':
+              q=d['apache_combined'];values.update(prior_run=rid(q['run_id']),source_artifact=name(q['producer_artifact']),target_sha=pin(q['sha256']))
+              for key in ('native_artifact','factory_artifact','file'):name(q[key])
+              for key in ('producer_artifact_id','native_artifact_id','factory_artifact_id'):rid(q[key])
+              for key in ('native_receipt_sha256','factory_receipt_sha256','workspace_evidence_sha256','workspace_receipt_sha256','managed_tree'):pin(q[key])
           elif mode in ('accept-existing','reuse'):
               q=d['prior'];values.update(prior_run=rid(q['run_id']),target_sha=pin(q['target_sha256']),build_sha=pin(q['build_receipt_sha256']),gate_sha=pin(q['gate_receipt_sha256']),catalog_sha=pin(q['origin_catalog_sha256']))
               if mode=='reuse':values['evidence_run']=rid(q['native_run_id'])
@@ -540,10 +545,12 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   native-clean:
-    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || ((inputs.profile == 'source-clean' || needs.qa-input-selection.outputs.mode == 'corrected-source-clean') && needs.source-producer.result == 'success')) }}
+    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || ((inputs.profile == 'source-clean' || needs.qa-input-selection.outputs.mode == 'corrected-source-clean') && needs.source-producer.result == 'success') || (needs.qa-input-selection.result == 'success' && needs.qa-input-selection.outputs.mode == 'apache-combined-existing')) }}
     needs: [exact-producer, source-producer, qa-input-selection]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      APACHE_COMBINED: ${{ needs.qa-input-selection.outputs.mode == 'apache-combined-existing' && 'YES' || 'NO' }}
     services:
       db:
         image: mariadb:11.4.12
@@ -562,20 +569,24 @@ jobs:
         with:
           python-version: '3.13.5'
       - uses: actions/download-artifact@v4
+        if: env.APACHE_COMBINED != 'YES'
         with:
           name: ${{ (inputs.profile == 'source-clean' || needs.qa-input-selection.outputs.mode == 'corrected-source-clean') && 'SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
           path: ${{ runner.temp }}/exact-public
       - name: Install native PHP and MariaDB client dependencies
+        if: env.APACHE_COMBINED != 'YES'
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
       - uses: actions/checkout@v4
+        if: env.APACHE_COMBINED != 'YES'
         with:
           ref: 11d92bcc2632ad83d9200e351737eb6c532a4eff
           path: factory-tools
           persist-credentials: false
       - name: Audit the exact original Public Clean (and paired Update only when present)
+        if: env.APACHE_COMBINED != 'YES'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/receipts"
@@ -599,6 +610,7 @@ jobs:
           (root/'clean-input.json').write_text(json.dumps({'file':row['file'],'sha256':row['sha256'],'version':row['version'],'migrations':count}))
           PY
       - name: Exact Public Clean empty-install and pairing on actual MariaDB
+        if: env.APACHE_COMBINED != 'YES'
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -676,15 +688,168 @@ jobs:
               proc.terminate();proc.wait(timeout=10);log.close()
           PY
 
+      - name: Check official original artifact provenance and select exact combined QA input
+        if: env.APACHE_COMBINED == 'YES'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,pathlib,subprocess
+          q=json.loads(pathlib.Path('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())['apache_combined']
+          api=lambda p:json.loads(subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/'+p],timeout=45))
+          run=api('actions/runs/'+q['run_id'])
+          assert run['status']=='completed' and run['conclusion']=='success'
+          assert run['path'].split('@')[0]=='.github/workflows/sokna-public-clean-preintegration-qa.yml'
+          for prefix in ('producer','native','factory'):
+              a=api('actions/artifacts/'+q[prefix+'_artifact_id'])
+              assert a['name']==q[prefix+'_artifact'] and str(a['workflow_run']['id'])==q['run_id'] and a['expired'] is False
+          PY
+      - uses: actions/download-artifact@v4
+        if: env.APACHE_COMBINED == 'YES'
+        with:
+          name: ${{ needs.qa-input-selection.outputs.source_artifact }}
+          run-id: ${{ needs.qa-input-selection.outputs.prior_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        if: env.APACHE_COMBINED == 'YES'
+        with:
+          name: SOKNA-PUBLIC-EXACT-CLEAN-NATIVE-RECEIPT-ONLY
+          run-id: ${{ needs.qa-input-selection.outputs.prior_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-native
+      - uses: actions/download-artifact@v4
+        if: env.APACHE_COMBINED == 'YES'
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          run-id: ${{ needs.qa-input-selection.outputs.prior_run }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-factory
+      - name: Install missing Apache mod_php and database extensions in the existing disposable Native job
+        if: env.APACHE_COMBINED == 'YES'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y apache2 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
+      - name: Exact Public Clean combined Apache and MariaDB installation (only uncovered dependency combination)
+        if: env.APACHE_COMBINED == 'YES'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,http.cookiejar,json,os,pathlib,shutil,socket,ssl,subprocess,tempfile,time,urllib.request,urllib.error,zipfile
+          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
+          r=P(os.environ['RUNNER_TEMP']);q=json.loads(P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())['apache_combined']
+          original=r/'exact-public'/q['file'];assert H(original.read_bytes())==q['sha256']
+          n=(r/'prior-native/clean-acceptance.json').read_bytes();f=(r/'prior-factory/release-decision.json').read_bytes()
+          assert H(n)==q['native_receipt_sha256'] and H(f)==q['factory_receipt_sha256']
+          n=json.loads(n);f=json.loads(f)
+          assert n['scope']=='EXACT_PUBLIC_CLEAN_NATIVE_QA_ONLY' and n['sha256']==q['sha256'] and n['target']==q['version'] and n['managed_tree']==q['managed_tree'] and n['migrations']==q['migrations'] and n['all_zip_files_unchanged'] is True
+          assert f['factory_validated_same_zip'] is True and f['built_inside_factory'] is True and f['candidate_zip_sha256']==[q['sha256']] and str(f['producer_run_id'])==str(f['factory_gate_run_id'])==q['run_id'] and f['production_authorized'] is False
+          z=zipfile.ZipFile(original);names=[x for x in z.namelist() if not x.endswith('/')]
+          assert len(names)==len(set(names)) and all(not x.startswith('/') and '..' not in P(x).parts for x in names)
+          expected={x:H(z.read(x)) for x in names}
+          identity=json.loads(z.read('tools/clean-install-identity-v1.json'))
+          assert identity['managed_tree_sha256']==q['managed_tree']
+          p=P(tempfile.mkdtemp(prefix='sokna-exact-apache-clean-'));p.chmod(0o755)
+          cert=p/'cert.pem';key=p/'key.pem';conf=p/'httpd.conf';started=False
+          layouts=[('root','localhost',''),('subdomain','cafe-test.example.invalid',''),('folder','folder-test.example.invalid','/cafe')]
+          results=[]
+          try:
+              for layout,host,base in layouts:
+                  web=p/layout/'web';root=web/base.lstrip('/') if base else web
+                  root.mkdir(parents=True);z.extractall(root)
+                  private=p/layout/'private';private.mkdir()
+                  sessions=p/layout/'sessions';sessions.mkdir()
+                  subprocess.run(['sudo','chown','-R','www-data:www-data',str(p/layout)],check=True)
+                  subprocess.run(['sudo','chmod','700',str(private),str(sessions)],check=True)
+              subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',str(key),'-out',str(cert)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
+              with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
+              mods=['mpm_prefork','authz_core','authz_host','dir','mime','rewrite','headers','env','setenvif','socache_shmcb','ssl']
+              cfg=f'ServerRoot "{p}"\nListen 127.0.0.1:{port}\nServerName localhost\nPidFile "{p}/apache.pid"\nErrorLog "{p}/error.log"\nLogLevel warn\nUser www-data\nGroup www-data\n'
+              cfg+=''.join(f'LoadModule {m}_module /usr/lib/apache2/modules/mod_{m}.so\n' for m in mods)
+              cfg+='LoadModule php_module /usr/lib/apache2/modules/libphp8.3.so\nTypesConfig /etc/mime.types\n<FilesMatch "\\.php$">\n SetHandler application/x-httpd-php\n</FilesMatch>\nPHPIniDir /etc/php/8.3/apache2\nphp_admin_flag display_errors Off\n<Directory />\n Require all denied\n</Directory>\n'
+              for layout,host,base in layouts:
+                  web=p/layout/'web';sessions=p/layout/'sessions'
+                  cfg+=f'''<VirtualHost 127.0.0.1:{port}>
+          ServerName {host}
+          DocumentRoot "{web}"
+          SSLEngine on
+          SSLCertificateFile "{cert}"
+          SSLCertificateKeyFile "{key}"
+          php_admin_value session.save_path "{sessions}"
+          <Directory "{web}">
+           Options FollowSymLinks
+           AllowOverride All
+           Require all granted
+          </Directory>
+          </VirtualHost>
+          '''
+              conf.write_text(cfg)
+              subprocess.run(['sudo','apache2','-f',str(conf),'-t'],check=True)
+              subprocess.run(['sudo','apache2','-f',str(conf),'-k','start'],check=True);started=True
+              for _ in range(50):
+                  try:
+                      with socket.create_connection(('127.0.0.1',port),timeout=.2):break
+                  except OSError:time.sleep(.2)
+              else:raise RuntimeError('Apache not ready')
+              tls=ssl.create_default_context(cafile=str(cert))
+              db_version=subprocess.check_output(['php8.3','-r','$p=new PDO("mysql:host=127.0.0.1;port=3306","root","fixture-db-only");echo $p->query("SELECT VERSION()")->fetchColumn();'],text=True).strip()
+              assert 'MariaDB' in db_version and db_version.startswith('11.4.')
+              for layout,host,base in layouts:
+                  web=p/layout/'web';root=web/base.lstrip('/') if base else web;private=p/layout/'private'
+                  jar=http.cookiejar.CookieJar()
+                  opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=tls),urllib.request.HTTPCookieProcessor(jar))
+                  url=f'https://127.0.0.1:{port}'+base
+                  def req(path,body=None):
+                      data=None if body is None else json.dumps(body).encode()
+                      request=urllib.request.Request(url+path,data=data,headers={'Host':f'{host}:{port}','Content-Type':'application/json'})
+                      try:res=opener.open(request,timeout=45)
+                      except urllib.error.HTTPError as ex:res=ex
+                      with res:return res.status,res.read(),dict(res.headers)
+                  def api(action,body=None):
+                      status,raw,_=req('/setup/api.php?action='+action,body)
+                      return status,json.loads(raw)
+                  code,start=api('status');assert code==200 and start['success'] is True and not start['setup']['installed']
+                  pre=start['preflight'];checks={x['id']:x for x in pre['checks']}
+                  assert pre['ok'] is True and pre['base_path']==base and checks['php_version']['current'].startswith('8.3.') and checks['ext_pdo_mysql']['ok'] and checks['ext_zip']['ok']
+                  code,raw,headers=req('/__sokna_route_probe__?combined=1')
+                  route=code==204 and headers.get('X-Sokna-Route-Probe')=='ok';assert route
+                  # These preflight checks are prerequisites of the actual combined installation,
+                  # not a rerun of the 72 independent Workspace controls.
+                  db_name='sokna_apache_combined_'+layout
+                  body=dict(csrf=start['csrf'],storage_dir=str(private),db=dict(host='127.0.0.1',port='3306',name=db_name,user='root',password='fixture-db-only'),create_database=True,routing_probe_ok=route,owner_password='DisposableOwnerQA-123',emergency_password='DisposableEmergencyQA-123')
+                  body['db']['pass']=body['db'].pop('password')
+                  code,installed=api('install',body)
+                  assert code==200 and installed['success'] is True and installed['installed'] is True and installed['owner_initialized'] is True and installed['paired'] is False,(layout,code,installed.get('code'),installed.get('message'))
+                  code,raw,_=req('/health');health=json.loads(raw)
+                  assert code==200 and health['ok'] is True and health['version']==q['version'] and health['applied_migrations']==q['migrations'] and health['pending_migrations']==0 and health['emergency_ready'] is True,(layout,code,health)
+                  code,end=api('status')
+                  assert code==200 and end['setup']['installed'] is True and end['setup']['base_path']==base and end['setup']['base_url']==f'https://{host}:{port}'+base
+                  ledger=json.loads(subprocess.check_output(['sudo','-u','www-data','cat',str(private/'routine-update-v2/state.json')]))
+                  assert ledger['active_managed_tree_sha256']==q['managed_tree']
+                  code,_,_=req('/config.php');assert code==403
+                  assert all(H((root/x).read_bytes())==pin for x,pin in expected.items())
+                  results.append(dict(layout=layout,php=checks['php_version']['current'],installed=True,owner_initialized=True,migrations=health['applied_migrations'],pending_migrations=0,base_path=base,base_url=end['setup']['base_url'],managed_tree=ledger['active_managed_tree_sha256'],config_protected=True,all_zip_members_unchanged=True,paired=False))
+                  print('PASS Apache+PHP+MariaDB combined Clean installation:',layout,flush=True)
+              assert H(original.read_bytes())==q['sha256'] and len(results)==3
+              proof=dict(scope='EXACT_PUBLIC_CLEAN_APACHE_MARIADB_COMBINED_DISPOSABLE_QA_ONLY',package_sha256=q['sha256'],target=q['version'],source_checkpoint='231hh-35jx-n06-correction-qa-20261207',producer_run_id=q['run_id'],original_native_receipt_sha256=q['native_receipt_sha256'],original_factory_receipt_sha256=q['factory_receipt_sha256'],workspace_evidence_sha256=q['workspace_evidence_sha256'],workspace_receipt_sha256=q['workspace_receipt_sha256'],apache=subprocess.check_output(['apache2','-v'],text=True).splitlines()[0],php_sapi='Apache mod_php 8.3',mariadb=db_version,tls_fixture=True,real_dns=False,production_authorized=False,field_installation=False,prior_pairing_replay_lease_not_repeated=True,workspace_72_not_repeated=True,package_rebuilt=False,results=results)
+              (r/'clean-acceptance.json').write_text(json.dumps(proof,indent=2)+'\n')
+          finally:
+              if started:subprocess.run(['sudo','apache2','-f',str(conf),'-k','stop'],check=False)
+              subprocess.run(['sudo','chown','-R',f'{os.getuid()}:{os.getgid()}',str(p)],check=False)
+              shutil.rmtree(p,ignore_errors=True)
+          PY
+
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && env.APACHE_COMBINED != 'YES' }}
         with:
           name: SOKNA-PUBLIC-EXACT-STATIC-RECEIPTS-ONLY
           path: ${{ runner.temp }}/receipts/*.json
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
-          name: SOKNA-PUBLIC-EXACT-CLEAN-NATIVE-RECEIPT-ONLY
+          name: ${{ env.APACHE_COMBINED == 'YES' && 'SOKNA-PUBLIC-EXACT-CLEAN-APACHE-MARIADB-RECEIPT-ONLY' || 'SOKNA-PUBLIC-EXACT-CLEAN-NATIVE-RECEIPT-ONLY' }}
           path: ${{ runner.temp }}/clean-acceptance.json
           if-no-files-found: error
 

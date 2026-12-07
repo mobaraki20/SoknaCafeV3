@@ -1,5 +1,5 @@
 {
-  "mode": "corrected-source-clean",
+  "mode": "apache-combined-existing",
   "scope": "DISPOSABLE_QA_ONLY",
   "production_authorized": false,
   "parent_checkpoint": "231hg-35jv-recovered-joint-qa-20261205",
@@ -29,5 +29,24 @@
   "public_target": "3.0.0-g3.6-workspace.35jx-n06-correction-qa-20261207",
   "local_target": "3.0.0-g6.2-workspace.231hh-n06-correction-qa-20261207",
   "workspace_joint_library_id": "libfile_a2813df7e8c48191be6534e1c3f2bca8",
-  "workspace_joint_sha256": "d25ca15376062d7c9734e604c5c8a2011b4c4301eca4b5647eb0b83764fb0792"
+  "workspace_joint_sha256": "d25ca15376062d7c9734e604c5c8a2011b4c4301eca4b5647eb0b83764fb0792",
+  "apache_combined": {
+    "run_id": "47892289451",
+    "producer_artifact": "SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL",
+    "producer_artifact_id": "16092796091",
+    "file": "PUBLIC-35JX-CLEAN-QA-NOT-INSTALL.zip",
+    "sha256": "080d62d0288afa345754bd891a0f356b437bf8839bd1c1949a2b7cebc5756cae",
+    "version": "3.0.0-g3.6-workspace.35jx-n06-correction-qa-20261207",
+    "migrations": 13,
+    "managed_tree": "020ebe96301bb7a0367f082529fcdf220fe31723c2ba0c28f44f298484faa652",
+    "native_artifact": "SOKNA-PUBLIC-EXACT-CLEAN-NATIVE-RECEIPT-ONLY",
+    "native_artifact_id": "16093395097",
+    "native_receipt_sha256": "91661da2df70c0ffd0ae9302025ac8f24a3c2071ed28bfb0bdcc7ff1a365a0b0",
+    "factory_artifact": "SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY",
+    "factory_artifact_id": "16093435769",
+    "factory_receipt_sha256": "1da5efdb556a799a22442422b758a17bd39326ebd76414b76c5428d724fd1b86",
+    "workspace_evidence_sha256": "57eb7a063d19e1458bcc39bf60a8812f1c54b591ad427d42c2949e639d3e1dd4",
+    "workspace_receipt_sha256": "ea68657437eddd5c3f33d6fb8e734aaab316b1090bd6d613d31310ef8862b012",
+    "purpose": "Apache plus target PHP 8.3 and MariaDB install integration only. Existing 72 Workspace checks and exact native receipts retained; no rebuilding, no operational installation."
+  }
 }
