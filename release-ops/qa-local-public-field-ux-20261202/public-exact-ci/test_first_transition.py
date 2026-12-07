@@ -16,11 +16,18 @@ registered=profile=='registered-transition'
 guarded=profile in ('guarded-current','registered-transition')
 assert proof['scope']==('REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY' if registered else 'GUARDED_CURRENT_OWNER_FIXTURE_ONLY' if guarded else 'EXACT_ORIGIN_FIXTURE_ONLY')
 if registered:assert proof['synthetic_only'] is False
+elif proof.get('explicit_guarded_origin') is True:
+    assert guarded
+    receipt=json.loads((r/'guarded-factory/release-decision.json').read_bytes());assert receipt['production_authorized'] is False
+    assert H((r/'guarded-factory/release-decision.json').read_bytes())==proof['original_factory_decision_sha256']
+    assert receipt['factory_validated_same_zip'] is True and receipt['built_inside_factory'] is True
+    assert str(receipt['producer_run_id'])==str(receipt['factory_gate_run_id'])==proof['original_producer_run_id']
 else:
     receipt=json.loads((target_dir/'receipt.json').read_bytes());assert receipt['production_authorized'] is False
 archive=scope/'origin-clean-fixture.zip';assert H(archive.read_bytes())==proof['origin_zip_sha256']
 update=target_dir/proof['target_file'] if registered else (scope/proof['target_file']) if guarded else target_dir/os.environ['UPDATE_FILE'];raw=update.read_bytes();assert H(raw)==proof['target_sha256']
 if registered or not guarded:assert H(raw)==os.environ['UPDATE_SHA']
+elif proof.get('explicit_guarded_origin') is True:assert set(receipt['candidate_zip_sha256'])=={proof['origin_zip_sha256'],proof['original_update_sha256']}
 else:assert proof['origin_zip_sha256']==receipt['packages'][next(n for n in receipt['packages'] if '-CLEAN-' in n)]
 with zipfile.ZipFile(update) as z:
     manifest=json.loads(z.read('manifest.json'));payload={n[8:]:H(z.read(n)) for n in z.namelist() if n.startswith('payload/')}

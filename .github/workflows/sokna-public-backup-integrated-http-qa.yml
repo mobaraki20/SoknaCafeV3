@@ -5,7 +5,7 @@ on:
       profile:
         type: choice
         description: 'Historical qualification only by explicit selection; no automatic replay'
-        options: [no-run, registered-transition, guarded-current, exact-transition, historical-35jw-exact, integrated-fixture]
+        options: [no-run, registered-transition, guarded-exact-origin, guarded-current, exact-transition, historical-35jw-exact, integrated-fixture]
         default: no-run
         required: true
       target_run_id:
@@ -26,6 +26,79 @@ on:
       prior_run_id:
         description: 'Optional prior successful registered-transition run of this workflow; exact lab scope only'
         type: string
+      guarded_run_id:
+        type: string
+      guarded_artifact:
+        type: string
+      guarded_clean_file:
+        type: string
+      guarded_clean_sha256:
+        type: string
+      guarded_update_file:
+        type: string
+      guarded_update_sha256:
+        type: string
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+      target_run_id:
+        type: string
+        required: false
+        default: ''
+      target_sha256:
+        type: string
+        required: false
+        default: ''
+      gate_receipt_sha256:
+        type: string
+        required: false
+        default: ''
+      build_receipt_sha256:
+        type: string
+        required: false
+        default: ''
+      origin_run_id:
+        type: string
+        required: false
+        default: ''
+      origin_artifact:
+        type: string
+        required: false
+        default: ''
+      origin_catalog_sha256:
+        type: string
+        required: false
+        default: ''
+      prior_run_id:
+        type: string
+        required: false
+        default: ''
+      guarded_run_id:
+        type: string
+        required: false
+        default: ''
+      guarded_artifact:
+        type: string
+        required: false
+        default: ''
+      guarded_clean_file:
+        type: string
+        required: false
+        default: ''
+      guarded_clean_sha256:
+        type: string
+        required: false
+        default: ''
+      guarded_update_file:
+        type: string
+        required: false
+        default: ''
+      guarded_update_sha256:
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -370,7 +443,7 @@ jobs:
           retention-days: 90
   exact-transition:
     needs: registered-inputs
-    if: ${{ always() && ((inputs.profile == 'registered-transition' && needs.registered-inputs.result == 'success' && needs.registered-inputs.outputs.run_required == 'true') || inputs.profile == 'guarded-current' || inputs.profile == 'exact-transition' || inputs.profile == 'historical-35jw-exact') }}
+    if: ${{ always() && ((inputs.profile == 'registered-transition' && needs.registered-inputs.result == 'success' && needs.registered-inputs.outputs.run_required == 'true') || inputs.profile == 'guarded-exact-origin' || inputs.profile == 'guarded-current' || inputs.profile == 'exact-transition' || inputs.profile == 'historical-35jw-exact') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -380,7 +453,7 @@ jobs:
     env:
       SOKNA_DB_BACKUP_QA: 'YES'
       QA_ROUTE: ${{ matrix.route }}
-      QA_PROFILE: ${{ inputs.profile == 'historical-35jw-exact' && 'exact-transition' || inputs.profile }}
+      QA_PROFILE: ${{ inputs.profile == 'guarded-exact-origin' && 'guarded-current' || inputs.profile == 'historical-35jw-exact' && 'exact-transition' || inputs.profile }}
       QA_CONTROLLED_TARGET: ${{ inputs.profile == 'historical-35jw-exact' }}
     services:
       db:
@@ -400,7 +473,7 @@ jobs:
         with:
           python-version: '3.13.5'
       - name: Validate pinned target identity and only necessary origin inputs
-        if: inputs.profile != 'registered-transition'
+        if: inputs.profile != 'registered-transition' && inputs.profile != 'guarded-exact-origin'
         id: params
         run: |
           set -euo pipefail
@@ -412,14 +485,14 @@ jobs:
             python "$BASE/public-exact-ci/replay_public_pair.py" --github-output "$GITHUB_OUTPUT"
           fi
       - uses: actions/download-artifact@v4
-        if: inputs.profile != 'guarded-current' && inputs.profile != 'registered-transition'
+        if: inputs.profile != 'guarded-current' && inputs.profile != 'registered-transition' && inputs.profile != 'guarded-exact-origin'
         with:
           name: ${{ steps.params.outputs.parent_artifact }}
           run-id: ${{ steps.params.outputs.parent_run_id }}
           github-token: ${{ github.token }}
           path: parent
       - uses: actions/download-artifact@v4
-        if: inputs.profile != 'guarded-current' && inputs.profile != 'registered-transition'
+        if: inputs.profile != 'guarded-current' && inputs.profile != 'registered-transition' && inputs.profile != 'guarded-exact-origin'
         with:
           name: ${{ steps.params.outputs.bridge_artifact }}
           run-id: ${{ steps.params.outputs.bridge_run_id }}
@@ -433,7 +506,7 @@ jobs:
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/exact-public
       - uses: actions/download-artifact@v4
-        if: inputs.profile != 'historical-35jw-exact' && inputs.profile != 'registered-transition'
+        if: inputs.profile != 'historical-35jw-exact' && inputs.profile != 'registered-transition' && inputs.profile != 'guarded-exact-origin'
         with:
           name: SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL
           run-id: 47235651965
@@ -488,13 +561,55 @@ jobs:
           for k,v in plan['origins'][index].items():assert q[k]==v
           assert q['target_sha256']==plan['target_sha256'] and q['runner_contract_sha256']==plan['runner_contract_sha256']
           PY
+      - name: Validate explicit guarded-origin qualification inputs
+        if: inputs.profile == 'guarded-exact-origin'
+        env:
+          RUN: ${{ inputs.guarded_run_id }}
+          ARTIFACT: ${{ inputs.guarded_artifact }}
+          CLEAN: ${{ inputs.guarded_clean_file }}
+          UPDATE: ${{ inputs.guarded_update_file }}
+          CLEAN_SHA: ${{ inputs.guarded_clean_sha256 }}
+          UPDATE_SHA: ${{ inputs.guarded_update_sha256 }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          assert re.fullmatch(r'[1-9][0-9]{0,18}',os.environ['RUN'])
+          assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',os.environ['ARTIFACT'])
+          for k in ('CLEAN','UPDATE'):assert re.fullmatch(r'[A-Za-z0-9_.-]+\.zip',os.environ[k])
+          for k in ('CLEAN_SHA','UPDATE_SHA'):assert re.fullmatch(r'[a-f0-9]{64}',os.environ[k])
+          PY
+      - uses: actions/download-artifact@v4
+        if: inputs.profile == 'guarded-exact-origin'
+        with:
+          name: ${{ inputs.guarded_artifact }}
+          run-id: ${{ inputs.guarded_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        if: inputs.profile == 'guarded-exact-origin'
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          run-id: ${{ inputs.guarded_run_id }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/guarded-factory
+      - name: Qualify explicit original Clean as guarded origin, using existing metadata-only fixture
+        if: inputs.profile == 'guarded-exact-origin'
+        env:
+          RUN: ${{ inputs.guarded_run_id }}
+          CLEAN: ${{ inputs.guarded_clean_file }}
+          UPDATE: ${{ inputs.guarded_update_file }}
+          CLEAN_SHA: ${{ inputs.guarded_clean_sha256 }}
+          UPDATE_SHA: ${{ inputs.guarded_update_sha256 }}
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/prepare_guarded_fixture.py "$RUNNER_TEMP/exact-public" "$RUNNER_TEMP/origin-fixture" --clean-file "$CLEAN" --clean-sha256 "$CLEAN_SHA" --update-file "$UPDATE" --update-sha256 "$UPDATE_SHA" --factory-decision "$RUNNER_TEMP/guarded-factory/release-decision.json" --producer-run-id "$RUN"
       - name: Native fixture dependencies
         run: |
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring mariadb-client
       - name: Reuse original exact target and prepare only necessary historical origin fixture
-        if: inputs.profile != 'registered-transition'
+        if: inputs.profile != 'registered-transition' && inputs.profile != 'guarded-exact-origin'
         env:
           PARENT_FILE: ${{ steps.params.outputs.parent_file }}
           BRIDGE_FILE: ${{ steps.params.outputs.bridge_file }}

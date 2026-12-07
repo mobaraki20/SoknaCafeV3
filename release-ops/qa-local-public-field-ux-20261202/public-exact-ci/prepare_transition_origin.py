@@ -143,8 +143,9 @@ def original_prior_receipts(run):
   return subprocess.check_output(['gh','api','repos/'+repo+'/'+path],timeout=45)
  data=json.loads(api('actions/runs/'+str(run)))
  need(data['id']==int(run) and data['conclusion']=='success' and data['status']=='completed'
-      and data['path'].split('@')[0]=='.github/workflows/sokna-public-backup-integrated-http-qa.yml'
-      and data['event']=='workflow_dispatch' and data['head_repository']['full_name'].lower()==repo.lower()
+      and ((data['path'].split('@')[0]=='.github/workflows/sokna-public-backup-integrated-http-qa.yml' and data['event']=='workflow_dispatch')
+           or (data['path'].split('@')[0]=='.github/workflows/sokna-public-clean-preintegration-qa.yml' and data['event']=='push'))
+      and data['head_repository']['full_name'].lower()==repo.lower()
       and data['head_branch']=='qa/local-public-field-ux-20261202','PRIOR_RUN_SCOPE')
  listing=json.loads(api('actions/runs/'+str(run)+'/artifacts?per_page=100'))
  need(listing['total_count']<=100,'PRIOR_ARTIFACT_PAGINATION_REQUIRED')
