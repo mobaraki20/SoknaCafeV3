@@ -40,8 +40,19 @@ $wire=file_get_contents($dir.'/'.$tx.'.receipt');$record=json_decode(base64_deco
 Receipt::verify($dir,$record['context'],$wire,$key);
 ck($record['context']['transaction_id']===$tx,'actual transaction receipt verified');
 $p=connect('sokna_clean_35ju_qa');$admin=connect();
-$tables=json_decode(file_get_contents($root.'/resources/public-db-backup-profile-v1.json'),true,64,JSON_THROW_ON_ERROR)['tables'];
-ck(count($tables)===28,'all 28 expected tables in actual backup');
+if(count($argv)===6){
+    [$ignored,$ignoredRoot,$ignoredStorage,$ignoredTx,$profilePath,$profileSha]=$argv;
+    ck(str_starts_with($profilePath,getenv('RUNNER_TEMP').'/')&&is_file($profilePath)&&!is_link($profilePath)
+       &&hash_file('sha256',$profilePath)===$profileSha,'exact origin backup profile');
+    $tables=json_decode(file_get_contents($profilePath),true,64,JSON_THROW_ON_ERROR)['tables'];
+}else{
+    // Historical same-schema fixture: retain the existing target profile fallback.
+    ck(count($argv)===4,'fixture arguments');
+    $tables=json_decode(file_get_contents($root.'/resources/public-db-backup-profile-v1.json'),true,64,JSON_THROW_ON_ERROR)['tables'];
+}
+ck(is_array($tables)&&$tables!==[]&&count($tables)===count(array_unique($tables)),'nonempty unique expected origin tables');
+$actual=$p->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN);
+sort($tables,SORT_STRING);ck($actual===$tables,'all exact origin tables in actual backup');
 $before=fingerprint($p,$tables);
 $admin->exec('CREATE DATABASE sokna_integrated_restored_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
 $q=connect('sokna_integrated_restored_qa');$q->exec('SET FOREIGN_KEY_CHECKS=0');$active=null;$stmt=null;
@@ -52,5 +63,7 @@ try{
   elseif($r['kind']==='row'){if($active!==$r['table']||$stmt===null)throw new RuntimeException('fixture restore order');$stmt->execute(array_map(fn($v)=>$v===null?null:base64_decode($v,true),$r['values']));}
  }
 }finally{$q->exec('SET FOREIGN_KEY_CHECKS=1');sodium_memzero($key);}
-ck(fingerprint($q,$tables)===$before,'actual update archive independently restores all 28 schema definitions and every row');
+ck(fingerprint($q,$tables)===$before,'actual update archive independently restores all origin schema definitions and every row');
+$restored=$q->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN);
+ck($restored===$tables,'no missing or unexpected restored tables');
 ck(fingerprint($p,$tables)===$before,'source unchanged during independent restore');

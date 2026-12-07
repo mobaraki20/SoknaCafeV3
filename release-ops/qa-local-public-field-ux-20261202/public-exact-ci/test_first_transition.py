@@ -8,19 +8,38 @@ P=pathlib.Path
 H=lambda b:hashlib.sha256(b).hexdigest()
 assert os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('SOKNA_DB_BACKUP_QA')=='YES'
 r=P(os.environ['RUNNER_TEMP']).resolve();scope=r/'origin-fixture';target_dir=r/'exact-public'
-proof=json.loads((scope/'origin-receipt.json').read_bytes());receipt=json.loads((target_dir/'receipt.json').read_bytes())
-assert proof['production_authorized'] is False and receipt['production_authorized'] is False
+proof=json.loads((scope/'origin-receipt.json').read_bytes())
+assert proof['production_authorized'] is False
 route=os.environ['QA_ROUTE'];assert route in ('routine','emergency')
-profile=os.environ.get('QA_PROFILE','exact-transition');assert profile in ('exact-transition','guarded-current')
-guarded=profile=='guarded-current'
-assert proof['scope']==('GUARDED_CURRENT_OWNER_FIXTURE_ONLY' if guarded else 'EXACT_ORIGIN_FIXTURE_ONLY')
+profile=os.environ.get('QA_PROFILE','exact-transition');assert profile in ('exact-transition','guarded-current','registered-transition')
+registered=profile=='registered-transition'
+guarded=profile in ('guarded-current','registered-transition')
+assert proof['scope']==('REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY' if registered else 'GUARDED_CURRENT_OWNER_FIXTURE_ONLY' if guarded else 'EXACT_ORIGIN_FIXTURE_ONLY')
+if registered:assert proof['synthetic_only'] is False
+else:
+    receipt=json.loads((target_dir/'receipt.json').read_bytes());assert receipt['production_authorized'] is False
 archive=scope/'origin-clean-fixture.zip';assert H(archive.read_bytes())==proof['origin_zip_sha256']
-update=(scope/proof['target_file']) if guarded else target_dir/os.environ['UPDATE_FILE'];raw=update.read_bytes();assert H(raw)==proof['target_sha256']
-if not guarded:assert H(raw)==os.environ['UPDATE_SHA']
+update=target_dir/proof['target_file'] if registered else (scope/proof['target_file']) if guarded else target_dir/os.environ['UPDATE_FILE'];raw=update.read_bytes();assert H(raw)==proof['target_sha256']
+if registered or not guarded:assert H(raw)==os.environ['UPDATE_SHA']
 else:assert proof['origin_zip_sha256']==receipt['packages'][next(n for n in receipt['packages'] if '-CLEAN-' in n)]
 with zipfile.ZipFile(update) as z:
     manifest=json.loads(z.read('manifest.json'));payload={n[8:]:H(z.read(n)) for n in z.namelist() if n.startswith('payload/')}
-assert manifest['version']==proof['target_version'] and manifest['compatibility']['supported_baselines']==[proof['origin']]
+assert manifest['version']==proof['target_version'] and (proof['origin'] in manifest['compatibility']['supported_baselines'] if registered else manifest['compatibility']['supported_baselines']==[proof['origin']])
+from prepare_transition_origin import preservation_contract
+import sys
+sys.path.insert(0,str(P(__file__).resolve().parents[2]))
+with zipfile.ZipFile(archive) as z:old_files={n:z.read(n) for n in z.namelist() if not n.endswith('/')}
+with zipfile.ZipFile(update) as z:new_files={n[8:]:z.read(n) for n in z.namelist() if n.startswith('payload/')}
+origin_profile,target_profile=preservation_contract(old_files,new_files) if registered else (None,None)
+if not registered:
+    # Historical receipts keep their exact prior meaning; old fixture origins may not have a guarded backup profile.
+    old_sql={P(n).stem:H(v) for n,v in old_files.items() if n.startswith('database/migrations/') and n.endswith('.sql')}
+    target_sql={P(n).stem:H(v) for n,v in new_files.items() if n.startswith('database/migrations/') and n.endswith('.sql')}
+    assert old_sql==target_sql and len(old_sql)==proof['migrations']
+    p=json.loads(new_files['resources/public-db-backup-profile-v1.json']);assert p['sql_sha256']==target_sql
+    origin_profile=target_profile=dict(tables=sorted(p['tables']),migrations=dict(sorted(old_sql.items())))
+else:assert origin_profile==proof['origin_profile'] and target_profile==proof['target_profile']
+assert len(origin_profile['migrations'])==proof['migrations']
 root=r/'transition-web';storage=r/'transition-private';root.mkdir();storage.mkdir(mode=0o700)
 with zipfile.ZipFile(archive) as z:
     z.extractall(root)
@@ -61,13 +80,13 @@ DB='sokna_clean_35ju_qa';RESTORE='sokna_first_transition_restored_qa'
 env=dict(os.environ,MYSQL_PWD='fixture-db-only')
 args=['--no-defaults','--host=127.0.0.1','--port=3306','--protocol=tcp','--user=root']
 def sql(db,stmt):
-    assert db in ('',DB,RESTORE)
+    assert db in ('',DB,RESTORE,'sokna_integrated_restored_qa')
     cmd=['mariadb',*args,'--batch','--skip-column-names']+([db] if db else [])+['--execute='+stmt]
     return subprocess.check_output(cmd,env=env,stderr=log)
 def ident(t):
     assert re.fullmatch(r'[a-z_]+',t);return '`'+t+'`'
-def snapshot(db):
-    tables=sql(db,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME").decode().splitlines();assert len(tables)==28
+def snapshot(db,expected):
+    tables=sql(db,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME").decode().splitlines();assert tables==expected,(tables,expected)
     out={}
     for t in tables:
         ddl=sql(db,'SHOW CREATE TABLE '+ident(t));rows=sql(db,'SELECT * FROM '+ident(t)).splitlines()
@@ -86,15 +105,16 @@ try:
     # Seed nonempty business-like data, then quiesce the isolated HTTP process
     # before the independent snapshot. There are no external writers here.
     sql(DB,"INSERT INTO guest_publish_revisions(installation_id,revision_id,content_hash,snapshot_json,media_manifest_json,generated_at) VALUES('fixture-first-transition','qa-revision',SHA2('qa-revision',256),'{}','[]',UTC_TIMESTAMP())")
-    stop();before=snapshot(DB);assert before['schema_migrations']['rows']==proof['migrations'] and before['guest_publish_revisions']['rows']==1
+    stop();before=snapshot(DB,origin_profile['tables']);assert before['schema_migrations']['rows']==len(origin_profile['migrations']) and before['guest_publish_revisions']['rows']==1
+    assert sql(DB,'SELECT version FROM schema_migrations ORDER BY version').decode().splitlines()==list(origin_profile['migrations'])
     if not guarded:
         dump=r/'pretransition-fixture.sql'
         with dump.open('xb') as f:subprocess.run(['mariadb-dump',*args,'--single-transaction','--quick',DB],env=env,stdout=f,stderr=log,check=True)
         assert dump.stat().st_size>100;dump_sha=H(dump.read_bytes())
         sql('',f'CREATE DATABASE {RESTORE} CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')
         with dump.open('rb') as f:subprocess.run(['mariadb',*args,RESTORE],env=env,stdin=f,stdout=subprocess.DEVNULL,stderr=log,check=True)
-        assert snapshot(RESTORE)==before and snapshot(DB)==before and H(dump.read_bytes())==dump_sha
-        print('PASS independent fixture backup and restore of all 28 tables before transition',flush=True)
+        assert snapshot(RESTORE,origin_profile['tables'])==before and snapshot(DB,origin_profile['tables'])==before and H(dump.read_bytes())==dump_sha
+        print('PASS independent fixture backup and restore of all '+str(len(before))+' origin tables before transition',flush=True)
     protected=['config.php','install.lock','emergency.php','recovery.php','src/Recovery/StableRecoveryService.php']
     with zipfile.ZipFile(archive) as z:protected+=list(n for n in z.namelist() if n.startswith('src/Emergency/'))
     keep={n:H((root/n).read_bytes()) for n in protected};trust=root/'resources/update-trust-v1.json';trust_hash=H(trust.read_bytes()) if trust.is_file() else None
@@ -137,7 +157,10 @@ try:
         assert backup.is_file() and bound.is_file() and backup.stat().st_size>100
         dump_sha=H(backup.read_bytes());bound_sha=H(bound.read_bytes())
         helper=P(__file__).resolve().parent.parent/'db-backup-qa/backup-integration/restore_actual_fixture.php'
-        subprocess.run(['php8.3',str(helper),str(root),str(storage),tx],check=True)
+        profile_path=r/'origin-backup-profile.json';profile_path.write_text(json.dumps(origin_profile))
+        subprocess.run(['php8.3',str(helper),str(root),str(storage),tx,str(profile_path),H(profile_path.read_bytes())],check=True)
+        # The independent restore is compared to the pre-activation snapshot, not merely the live post-activation database.
+        assert snapshot('sokna_integrated_restored_qa',origin_profile['tables'])==before
         print('PASS actual guarded-owner encrypted transaction backup independently restored',flush=True)
     # Restart between activation and commit. This exercises an actual process
     # restart, not an injected failure during file replacement or DDL.
@@ -146,13 +169,21 @@ try:
         code,denied=signed('v2/commit');assert code==409 and denied['error']=='public_update_v3_required';good('v3/commit')
     else:emergency('commit',{'csrf':token(emergency()),'confirmation':'commit'})
     st=state();assert st['active_version']==proof['target_version'] and st['active_product_tree_sha256']==proof['target_tree_sha256'] and st['pending_verification'] is None and not marker.exists()
-    code,h=req('/health');health=json.loads(h);assert code==200 and health['ok'] and health['version']==proof['target_version'] and health['applied_migrations']==proof['migrations'] and health['pending_migrations']==0
-    stop();after=snapshot(DB);changed={n for n in before if before[n]!=after[n]};assert changed <= {'request_nonces','public_emergency_audit','auth_security_audit'},sorted(changed)
+    code,h=req('/health');health=json.loads(h);assert code==200 and health['ok'] and health['version']==proof['target_version'] and health['applied_migrations']==len(target_profile['migrations']) and health['pending_migrations']==0
+    stop();after=snapshot(DB,target_profile['tables']);assert sql(DB,'SELECT version FROM schema_migrations ORDER BY version').decode().splitlines()==list(target_profile['migrations'])
+    # This generic scenario proves append-only migration ledgers and exact existing table preservation.
+    # Schema/data transformations of an existing table require separate reviewed scenario evidence.
+    assert all(before[n]['ddl_sha256']==after[n]['ddl_sha256'] for n in before),'EXISTING_TABLE_SCHEMA_CHANGED_REQUIRES_TARGETED_QA'
+    changed={n for n in before if before[n]!=after[n]}
+    allowed={'request_nonces','public_emergency_audit','auth_security_audit'}
+    if origin_profile['migrations']!=target_profile['migrations']:allowed.add('schema_migrations')
+    assert changed <= allowed,sorted(changed)
+    assert after['schema_migrations']['rows']==len(target_profile['migrations'])
     if guarded:assert H(backup.read_bytes())==dump_sha and H(bound.read_bytes())==bound_sha
-    else:assert snapshot(RESTORE)==before and H(dump.read_bytes())==dump_sha
+    else:assert snapshot(RESTORE,origin_profile['tables'])==before and H(dump.read_bytes())==dump_sha
     assert all(H((root/n).read_bytes())==h for n,h in keep.items()) and (H(trust.read_bytes()) if trust.is_file() else None)==trust_hash
     assert all(H((root/n).read_bytes())==h for n,h in payload.items()) and H(update.read_bytes())==H(raw)
-    result={**proof,'native_acceptance':('PASS_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY' if guarded else 'PASS_EXACT_DISPOSABLE_TRANSITION_ONLY'),'route':route,'exact_update_committed':True,'restart_before_commit':True,'independent_fixture_backup_restore':not guarded,'automatic_guarded_owner_backup_restore':guarded,'backup_sha256':dump_sha,'tables_restored':28,'business_tables_preserved':True,'changed_audit_tables':sorted(changed),'automatic_first_transition_backup_proven':False,'guarded_origin_backup_required':bool(journal.get('lab_db_backup_required',False)),'production_authorized':False}
+    result={**proof,'native_acceptance':('PASS_REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY' if registered else 'PASS_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY' if guarded else 'PASS_EXACT_DISPOSABLE_TRANSITION_ONLY'),'route':route,'exact_update_committed':True,'restart_before_commit':True,'independent_fixture_backup_restore':not guarded,'automatic_guarded_owner_backup_restore':guarded,'backup_sha256':dump_sha,'tables_restored':len(before),'origin_tables':origin_profile['tables'],'target_tables':target_profile['tables'],'origin_migrations':origin_profile['migrations'],'target_migrations':target_profile['migrations'],'new_tables':sorted(set(after)-set(before)),'business_tables_preserved':True,'changed_audit_tables':sorted(changed),'automatic_first_transition_backup_proven':False,'guarded_origin_backup_required':bool(journal.get('lab_db_backup_required',False)),'production_authorized':False}
     (r/'transition-receipt.json').write_text(json.dumps(result,indent=2)+'\n');print('PASS '+profile+' in disposable CI only',flush=True)
 finally:
     stop();log.close()

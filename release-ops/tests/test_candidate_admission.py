@@ -75,6 +75,27 @@ class CandidateIntakeTest(unittest.TestCase):
     def check(self,run="123456",artifact="PUBLIC-NEW-ARTIFACT",gate="123456"):
         return inspect(self.path,self.artifacts,run,artifact,gate)
 
+
+    def test_registered_public_profile_requires_exact_sql_and_no_table_loss(self):
+        sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]/'qa-local-public-field-ux-20261202'/'public-exact-ci'))
+        from prepare_transition_origin import preservation_contract
+        def files(sql,tables):
+            return {**{'database/migrations/'+n+'.sql':v for n,v in sql.items()},
+                    'resources/public-db-backup-profile-v1.json':enc({'format':'sokna-public-db-backup-profile-v1','sql_sha256':{n:sha(v) for n,v in sql.items()},'tables':tables})}
+        a={'0001_test':b'CREATE TABLE x(id INT);'}
+        old=files(a,['schema_migrations','guest_publish_revisions','x'])
+        target=files(a|{'0002_test':b'CREATE TABLE y(id INT);'},['schema_migrations','guest_publish_revisions','x','y'])
+        op,tp=preservation_contract(old,target)
+        self.assertEqual(len(op['migrations']),1)
+        self.assertEqual(len(tp['migrations']),2)
+        self.assertEqual(set(tp['tables'])-set(op['tables']),{'y'})
+        with self.assertRaisesRegex(ValueError,'PREVIOUS_SQL_NOT_IMMUTABLE_PREFIX'):
+            preservation_contract(old,files({'0001_test':b'SELECT 1;'},op['tables']))
+        with self.assertRaisesRegex(ValueError,'TARGET_TABLE_REMOVAL'):
+            preservation_contract(old,files(a,['schema_migrations','guest_publish_revisions']))
+        with self.assertRaisesRegex(ValueError,'NEW_DESTRUCTIVE_SQL'):
+            preservation_contract(old,files(a|{'0002_test':b'DROP TABLE x;'},op['tables']))
+
     def test_valid_generic_candidate_is_only_static_qa_and_host_blocked(self):
         r=self.check()
         self.assertEqual(r["status"],"QA_EXACT_BYTES_PASS_FIELD_AND_SOURCE_APPROVAL_BLOCKED",r)

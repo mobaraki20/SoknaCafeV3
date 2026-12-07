@@ -10,6 +10,102 @@ import build_public_qa_pair as b
 sys.path.insert(0,str(BASE/'native-qa-plan'))
 from qa_candidate import parameters,zipmap,need
 
+
+def profile(files):
+ """Validate the actual product backup contract against exact SQL bytes."""
+ import re
+ d=json.loads(files['resources/public-db-backup-profile-v1.json'])
+ need(d['format']=='sokna-public-db-backup-profile-v1','BACKUP_PROFILE_FORMAT')
+ sql={P(n).stem:b.H(v) for n,v in files.items() if n.startswith('database/migrations/') and n.endswith('.sql')}
+ need(sql and d['sql_sha256']==sql,'BACKUP_PROFILE_SQL_DRIFT')
+ tables=d['tables']
+ need(isinstance(tables,list) and len(tables)==len(set(tables)) and
+      all(re.fullmatch(r'[a-z_][a-z0-9_]*',t) for t in tables) and
+      'schema_migrations' in tables and 'guest_publish_revisions' in tables,'BACKUP_PROFILE_TABLES')
+ return dict(tables=sorted(tables),migrations=dict(sorted(sql.items())))
+
+def preservation_contract(old,new):
+ from db_gate import DESTRUCTIVE,remove_sql_comments
+ origin=profile(old);target=profile(new)
+ need(set(origin['tables'])<=set(target['tables']),'TARGET_TABLE_REMOVAL')
+ a=origin['migrations'];z=target['migrations']
+ need(list(z)[:len(a)]==list(a) and all(z[k]==v for k,v in a.items()),'PREVIOUS_SQL_NOT_IMMUTABLE_PREFIX')
+ for n,raw in new.items():
+  if n.startswith('database/migrations/') and n.endswith('.sql') and P(n).stem not in a:
+   need(not DESTRUCTIVE.search(remove_sql_comments(raw.decode('utf-8'))),'NEW_DESTRUCTIVE_SQL')
+ return origin,target
+
+def registered_input(target,sha,receipt_path,receipt_sha,catalog,catalog_sha,build,build_sha,allow_synthetic=False):
+ """Existing registered-candidate receipt + exact original target/origin inputs.
+ No target reconstruction, no source promotion, no Native qualification.
+ """
+ import re
+ ops=BASE.parent;sys.path.insert(0,str(ops))
+ from audit import audit
+ from check_native_qa_plan import review_update_input
+ def pinned(p,pin):
+  need(p.is_file() and not p.is_symlink() and re.fullmatch(r'[a-f0-9]{64}',pin or ''),'REGISTERED_INPUT_PIN')
+  raw=p.read_bytes();need(b.H(raw)==pin,'REGISTERED_INPUT_SHA');return raw
+ raw=pinned(target,sha);rr=pinned(receipt_path,receipt_sha)
+ review=review_update_input(target,sha,'public-update',rr,receipt_sha)
+ gate=json.loads(rr);receipt_raw=pinned(build,build_sha);br=json.loads(receipt_raw)
+ need(build_sha in gate['supporting_file_sha256'],'BUILD_RECEIPT_NOT_IN_ORIGINAL_FACTORY_GATE')
+ need(br['status']=='REGISTERED_SOURCE_UPDATE_QA_ONLY' and br['production_authorized'] is False
+      and br['delivery_authorized'] is False and br['native_acceptance']=='NOT_RUN'
+      and br['update_file']==target.name and br['update_sha256']==sha and br['origin_catalog_sha256']==catalog_sha
+      and br['same_package_for_routes']==['routine','emergency'],'BUILD_RECEIPT_TARGET_OR_SCOPE')
+ cat=json.loads(pinned(catalog,catalog_sha))
+ need(cat['production_authorized'] is False and (cat['synthetic_only'] is False or allow_synthetic),'REGISTERED_ORIGIN_CATALOG_SCOPE')
+ entries=cat['entries'];need(isinstance(entries,list) and 0<len(entries)<=32,'REGISTERED_ORIGINS')
+ tm=json.loads(zipmap(raw)['manifest.json']);d={n[8:]:v for n,v in zipmap(raw).items() if n.startswith('payload/')}
+ identities=review['package_input']['declared_update_contract']['declared_baseline_identities']
+ need([x['identity'] for x in entries]==identities==[x['identity'] for x in br['origins']],'REGISTERED_ORIGIN_SET')
+ need(br['target']==tm['version'] and br['tree']==b.TREE(d)==tm['target_managed_tree_sha256'],'REGISTERED_TARGET_TREE')
+ target_profile=profile(d)
+ need(br['migrations']==len(target_profile['migrations']),'REGISTERED_TARGET_SQL_COUNT')
+ origins=[]
+ for index,row in enumerate(entries):
+  name=row['file'];need(isinstance(name,str) and re.fullmatch(r'[A-Za-z0-9_.-]+\.zip',name),'REGISTERED_ORIGIN_FILENAME')
+  p=catalog.parent/name;origin_raw=pinned(p,row['sha256'])
+  need(row['sha256']==row['source_archive_sha256']==br['origins'][index]['source_archive_sha256'],'REGISTERED_ORIGIN_PROVENANCE')
+  checked=audit(p,expected_kind='public-clean',expected_sha=row['sha256'])
+  need(checked['static']=='PASS' and checked['release_authorized'] is False,'REGISTERED_ORIGIN_AUDIT')
+  old=zipmap(origin_raw);managed=b.managed(old);identity=dict(version=checked['version'],managed_tree_sha256=b.TREE(managed))
+  need(identity==row['identity'],'REGISTERED_ORIGIN_IDENTITY')
+  protected={n:v for n,v in old.items() if b.stable(n)}
+  need({n:b.H(v) for n,v in sorted(protected.items())}==br['protected_files'],'REGISTERED_PROTECTED_DRIFT')
+  need({n:v for n,v in old.items() if b.recovery(n)}=={n:v for n,v in d.items() if b.recovery(n)},'REGISTERED_RECOVERY_DRIFT')
+  op,tp=preservation_contract(old,d)
+  need(tp==target_profile and len(op['migrations'])==br['origins'][index]['baseline_migration_count'],'REGISTERED_MIGRATION_LINEAGE')
+  origins.append(dict(index=index,file=name,origin=identity,origin_zip_sha256=row['sha256'],
+      origin_managed_files=len(managed),protected_files=len(protected),migrations=len(op['migrations']),
+      origin_profile=op,target_profile=tp,target_migrations=len(tp['migrations'])))
+ return dict(scope='REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY',production_authorized=False,native_acceptance='NOT_RUN',
+       target_file=target.name,target_sha256=sha,target_version=tm['version'],target_tree_sha256=b.TREE(d),
+       gate_receipt_sha256=receipt_sha,build_receipt_sha256=build_sha,origin_catalog_sha256=catalog_sha,
+       synthetic_only=cat['synthetic_only'],origins=origins,origin_capability_independently_authenticated=False)
+
+def registered_main(argv):
+ import shutil
+ p=argparse.ArgumentParser(description='Exact registered Public transition input, no reconstruction')
+ p.add_argument('target',type=P);p.add_argument('sha');p.add_argument('receipt',type=P);p.add_argument('receipt_sha')
+ p.add_argument('catalog',type=P);p.add_argument('catalog_sha');p.add_argument('build',type=P);p.add_argument('build_sha')
+ p.add_argument('--plan',type=P);p.add_argument('--origin-index',type=int);p.add_argument('--out',type=P)
+ a=p.parse_args(argv)
+ v=registered_input(a.target,a.sha,a.receipt,a.receipt_sha,a.catalog,a.catalog_sha,a.build,a.build_sha)
+ if a.plan:
+  need(a.origin_index is None and a.out is None,'REGISTERED_PLAN_ONLY')
+  a.plan.write_bytes(b.J(v))
+ else:
+  need(a.out is not None and a.origin_index is not None and 0<=a.origin_index<len(v['origins']),'REGISTERED_ORIGIN_SELECTION')
+  row=v['origins'][a.origin_index];proof={k:x for k,x in v.items() if k!='origins'}|row
+  a.out.mkdir(exist_ok=False)
+  dest=a.out/'origin-clean-fixture.zip';shutil.copyfile(a.catalog.parent/row['file'],dest)
+  need(b.H(dest.read_bytes())==row['origin_zip_sha256'],'REGISTERED_ORIGIN_COPY_DRIFT')
+  (a.out/'origin-receipt.json').write_bytes(b.J(proof))
+ print(json.dumps(v,indent=2))
+
+
 def main():
  p=argparse.ArgumentParser(description=__doc__)
  p.add_argument('parent',type=P);p.add_argument('bridge',type=P);p.add_argument('exact_pair',type=P);p.add_argument('out',type=P);p.add_argument('--controlled',action='store_true');a=p.parse_args()
@@ -46,4 +142,6 @@ def main():
  a.out.mkdir(exist_ok=False);origin_zip=a.out/'origin-clean-fixture.zip';origin_zip.write_bytes(b.pack(d))
  proof=dict(scope='EXACT_ORIGIN_FIXTURE_ONLY',production_authorized=False,origin=origin,origin_zip_sha256=b.H(origin_zip.read_bytes()),origin_managed_files=len(product),protected_files=len(stable),migrations=prm['migration_count'],target_version=prm['version'],target_sha256=prm['update_sha256'],target_tree_sha256=prm['target_tree_sha256'],automatic_first_transition_backup_proven=False,native_acceptance='NOT_RUN')
  (a.out/'origin-receipt.json').write_bytes(b.J(proof));print(json.dumps(proof,indent=2))
-if __name__=='__main__':main()
+if __name__=='__main__':
+ if sys.argv[1:2]==['--registered']:registered_main(sys.argv[2:])
+ else:main()
