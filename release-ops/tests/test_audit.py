@@ -64,6 +64,35 @@ class ReleaseAudit(unittest.TestCase):
         blob = zip_bytes({"manifest.json": j(m), **{"payload/" + k: v for k, v in files.items()}})
         return self.save(blob)
 
+
+    def public_registered_clean_source(self):
+        # Synthetic PHP and SQL strings ONLY; no actual product or account data.
+        from source_gate import source_tree
+        src_version="3.0.0-g3.6-workspace.35jx-synthetic-source-qa"
+        code=b"<?php final class EmergencyOwnerCandidate {}\n"
+        sql=b"CREATE TABLE synthetic_qa(id INT);\n"
+        ui=b"/* synthetic UI */\n"
+        ident="resources/release-identity-v1.json";prov="resources/build-provenance.json"
+        files={
+            "VERSION.txt":(src_version+"\n").encode(),".htaccess":b"# synthetic\n",
+            "bootstrap.php":b"<?php\n","index.php":b"<?php\n","setup/index.php":b"<?php\n","setup/api.php":b"<?php\n",
+            "emergency.php":b"<?php\n","src/Emergency/PublicUpdateService.php":b"<?php\n",
+            "src/Update/EmergencyOwnerCandidate.php":code,
+            "src/Update/emergency-owner-v1.json":j({"format":"sokna-emergency-owner-v1","release_version":src_version,"sha256":a.sha(code)}),
+            "assets/synthetic.css":ui,"database/migrations/0001_synthetic.sql":sql,
+            "resources/public-db-backup-profile-v1.json":j({"sql_sha256":{"0001_synthetic":a.sha(sql)},"tables":["synthetic_qa"]}),
+            "resources/SHARED_STAFF_UI_MANIFEST.json":j({"schema":2,"contract":"shared-staff-ui-v2","artifact_sha256_algorithm":"shared-local-path-sha256-ledger-v2","runtime_dependency_on_local_assets":False,
+              "artifact_sha256":a.sha(("assets/synthetic.css\0"+a.sha(ui)+"\n").encode()),"files":[{"local_path":"assets/synthetic.css","public_path":"assets/synthetic.css","sha256":a.sha(ui),"size":len(ui)}],"host_exceptions":[]}),
+            ident:j({"format":"sokna-release-component-identity-v1","component":"public-edge","contracts":{},"source":{"digest_excludes":[ident,prov,"manifest.json"]}}),
+            prov:j({"format":"sokna-build-provenance-v1"}),
+        }
+        source=self.save(zip_bytes(files),"synthetic-source.zip")
+        sha=a.sha(source.read_bytes());checkpoint="SYNTHETIC_QA_ONLY_NO_REAL_SOURCE"
+        entry={"file":source.name,"zip_sha256":sha,"source_tree_sha256":source_tree({k:(a.sha(v),len(v)) for k,v in files.items()}),"file_count":len(files),"original_version":src_version,"migration_count":1}
+        register=self.dir/"source-register.json";register.write_bytes(j({"format":"sokna-release-source-register-v1","checkpoints":{checkpoint:{"status":"SOURCE_ONLY_NOT_INSTALLABLE","sources":{"public":entry}}}}))
+        active=self.dir/"active-source.json";active.write_bytes(j({"format":"sokna-release-active-source-v1","active_checkpoint":checkpoint,"components":{"public":{"file":source.name,"sha256":sha,"files":len(files),"migrations":1}}}))
+        return source,checkpoint,active,register
+
     def local(self, edit=None, files_edit=None):
         version = "3.0.0-g6.2-workspace.231zz-r258"
         files = {"VERSION.txt": (version + "\n").encode(),

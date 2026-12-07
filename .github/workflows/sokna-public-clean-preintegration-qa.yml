@@ -1,15 +1,108 @@
 name: Public controlled candidate exact producer and Clean native QA
 on:
-  push:
-    branches: [qa/local-public-field-ux-20261202]
-    paths:
-      - '.github/workflows/sokna-public-clean-preintegration-qa.yml'
-      - 'release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Build from registered cumulative source; historical replay only by explicit selection'
+        type: choice
+        options: [source-clean, historical-35jw]
+        default: source-clean
+        required: true
+      checkpoint:
+        description: 'Explicit active registered source checkpoint (required for source-clean)'
+        type: string
+      target_version:
+        description: 'New explicit Public QA target version (required for source-clean)'
+        type: string
+      shared_manifest_path:
+        description: 'Optional reviewed shared UI JSON in release-ops; never a Local/Update ZIP'
+        type: string
+      shared_manifest_sha256:
+        description: 'Independent SHA256 of optional shared UI JSON'
+        type: string
 permissions:
   contents: read
   actions: read
 jobs:
+  source-producer:
+    if: inputs.profile == 'source-clean'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Select current registered Public source explicitly
+        id: source
+        env:
+          CHECKPOINT: ${{ inputs.checkpoint }}
+          TARGET: ${{ inputs.target_version }}
+          SHARED: ${{ inputs.shared_manifest_path }}
+          SHARED_SHA: ${{ inputs.shared_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,pathlib,re,hashlib
+          p=pathlib.Path('release-ops/active-source.json')
+          d=json.loads(p.read_bytes());a=d['artifact'];s=d['components']['public']
+          assert d['format']=='sokna-release-active-source-v1' and d['source_only'] is True and d['production_installable'] is False
+          assert os.environ['CHECKPOINT'] and os.environ['CHECKPOINT']==d['active_checkpoint']
+          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{3,119}',os.environ['TARGET'])
+          assert re.fullmatch(r'[1-9][0-9]{0,18}',str(a['run_id']))
+          assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',a['name'])
+          assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}\.zip',s['file'])
+          shared=os.environ['SHARED'];digest=os.environ['SHARED_SHA'];assert bool(shared)==bool(digest)
+          if shared:
+              q=pathlib.Path(shared)
+              assert re.fullmatch(r'release-ops/[A-Za-z0-9_./-]+\.json',shared) and '..' not in q.parts
+              assert q.is_file() and not q.is_symlink() and q.resolve().is_relative_to(p.parent.resolve())
+              assert re.fullmatch(r'[a-f0-9]{64}',digest) and hashlib.sha256(q.read_bytes()).hexdigest()==digest
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              for k,v in [('run',a['run_id']),('artifact',a['name']),('file',s['file'])]: f.write(f'{k}={v}\n')
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.source.outputs.artifact }}
+          run-id: ${{ steps.source.outputs.run }}
+          github-token: ${{ github.token }}
+          path: pinned-source
+      - name: Build Clean from exact cumulative source, no previous packages
+        env:
+          SOURCE_FILE: ${{ steps.source.outputs.file }}
+          CHECKPOINT: ${{ inputs.checkpoint }}
+          TARGET: ${{ inputs.target_version }}
+          SHARED: ${{ inputs.shared_manifest_path }}
+          SHARED_SHA: ${{ inputs.shared_manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ -n "$SHARED" ]]; then args+=(--shared-manifest "$SHARED" --shared-manifest-sha256 "$SHARED_SHA"); fi
+          python release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py --clean-from-source --source "pinned-source/$SOURCE_FILE" --checkpoint "$CHECKPOINT" --version "$TARGET" --out candidate "${args[@]}"
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          p=pathlib.Path('candidate');r=json.loads((p/'factory-build-receipt.json').read_bytes())
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          assert r['production_authorized'] is False and r['delivery_authorized'] is False
+          assert r['previous_package_inputs']==[] and r['native_acceptance']=='NOT_RUN'
+          assert h((p/r['clean_file']).read_bytes())==r['clean_sha256']
+          d=dict(schema='sokna-candidate-contract-v1',component='public',
+              producer=dict(run_id='same_run',artifact='SOKNA-REGISTERED-SOURCE-PUBLIC-CLEAN-QA-NOT-INSTALL'),
+              source_authority=dict(approved_checkpoint=r['checkpoint'],source_sha256=r['source_sha256'],source_approved_for_release=False),
+              packages=[dict(file=r['clean_file'],sha256=r['clean_sha256'],component='public',kind='public-clean',version=r['target'])],
+              supporting_files=[dict(file='factory-build-receipt.json',sha256=h((p/'factory-build-receipt.json').read_bytes()))],production_authorized=False)
+          (p/'candidate-contract.json').write_text(json.dumps(d,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-CLEAN-QA-NOT-INSTALL
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 30
   exact-producer:
+    if: inputs.profile == 'historical-35jw'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -78,7 +171,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   native-clean:
-    needs: exact-producer
+    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || (inputs.profile == 'source-clean' && needs.source-producer.result == 'success')) }}
+    needs: [exact-producer, source-producer]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -100,7 +194,7 @@ jobs:
           python-version: '3.13.5'
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL
+          name: ${{ inputs.profile == 'source-clean' && 'SOKNA-REGISTERED-SOURCE-PUBLIC-CLEAN-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
           path: ${{ runner.temp }}/exact-public
       - name: Install native PHP and MariaDB client dependencies
         run: |
@@ -109,34 +203,42 @@ jobs:
           sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
       - uses: actions/checkout@v4
         with:
-          ref: 72736365c9cd857bb8e6d0a40b89ec5433bf30a0
+          ref: 11d92bcc2632ad83d9200e351737eb6c532a4eff
           path: factory-tools
           persist-credentials: false
-      - name: First official static audit of the exact Public pair
-        env:
-          CLEAN_FILE: PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip
-          CLEAN_SHA: 5ef2a8395aae5a1529008a1bfd8edb502dcc8e7b6138d794b140a83d75a5fc3b
-          UPDATE_FILE: PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip
-          UPDATE_SHA: 6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9
+      - name: Audit the exact original Public Clean (and paired Update only when present)
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/receipts"
-          python factory-tools/release-ops/audit.py "$RUNNER_TEMP/exact-public/$CLEAN_FILE" --kind public-clean --expected-sha256 "$CLEAN_SHA" --paired-package "$RUNNER_TEMP/exact-public/$UPDATE_FILE" --version-registry factory-tools/release-ops/version-registry.json --report "$RUNNER_TEMP/receipts/clean.json"
-          python factory-tools/release-ops/audit.py "$RUNNER_TEMP/exact-public/$UPDATE_FILE" --kind public-update --expected-sha256 "$UPDATE_SHA" --paired-package "$RUNNER_TEMP/exact-public/$CLEAN_FILE" --version-registry factory-tools/release-ops/version-registry.json --report "$RUNNER_TEMP/receipts/update.json"
+          python3 - <<'PY'
+          import json,os,pathlib,subprocess,sys,hashlib,zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP']);p=root/'exact-public'
+          d=json.loads((p/'candidate-contract.json').read_bytes())
+          clean=[x for x in d['packages'] if x['kind']=='public-clean'];updates=[x for x in d['packages'] if x['kind']=='public-update']
+          assert len(clean)==1 and len(updates)<=1 and len(d['packages'])==len(clean)+len(updates)
+          for row in d['packages']:
+              assert pathlib.Path(row['file']).name==row['file']
+              cmd=[sys.executable,'factory-tools/release-ops/audit.py',str(p/row['file']),'--kind',row['kind'],'--expected-sha256',row['sha256'],'--version-registry','factory-tools/release-ops/version-registry.json','--report',str(root/'receipts'/('clean.json' if row['kind']=='public-clean' else 'update.json'))]
+              other=updates if row['kind']=='public-clean' else clean
+              if other:cmd+=['--paired-package',str(p/other[0]['file'])]
+              subprocess.run(cmd,check=True)
+          row=clean[0];b=json.loads((p/'factory-build-receipt.json').read_bytes())
+          assert b['clean_sha256']==row['sha256'] and b['target']==row['version']
+          with zipfile.ZipFile(p/row['file']) as z:
+              count=sum(n.startswith('database/migrations/') and n.endswith('.sql') for n in z.namelist())
+          assert count==b['migrations'] and count>0
+          (root/'clean-input.json').write_text(json.dumps({'file':row['file'],'sha256':row['sha256'],'version':row['version'],'migrations':count}))
+          PY
       - name: Exact Public Clean empty-install and pairing on actual MariaDB
-        env:
-          CLEAN_FILE: PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip
-          CLEAN_SHA: 5ef2a8395aae5a1529008a1bfd8edb502dcc8e7b6138d794b140a83d75a5fc3b
-          TARGET_VERSION: 3.0.0-g3.6-workspace.35jw-controlled-operator-20261205
-          MIGRATION_COUNT: '13'
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import base64,fcntl,hashlib,hmac,http.cookiejar,json,os,pathlib,re,secrets,subprocess,time,urllib.request,urllib.error,urllib.parse,zipfile
           r=pathlib.Path(os.environ['RUNNER_TEMP'])
           candidate=r/'exact-public'
-          p=candidate/os.environ['CLEAN_FILE']; sha=lambda x:hashlib.sha256(x).hexdigest()
-          expected=os.environ['CLEAN_SHA'];target=os.environ['TARGET_VERSION'];migration_count=int(os.environ['MIGRATION_COUNT'])
+          inputs=json.loads((r/'clean-input.json').read_bytes())
+          p=candidate/inputs['file']; sha=lambda x:hashlib.sha256(x).hexdigest()
+          expected=inputs['sha256'];target=inputs['version'];migration_count=inputs['migrations']
           assert sha(p.read_bytes())==expected
           root=r/'empty-public';root.mkdir()
           storage=r/'private-public';storage.mkdir()
@@ -168,7 +270,7 @@ jobs:
                   time.sleep(.2)
               else:raise AssertionError('router did not start')
               status,start=api('status');assert status==200 and start['success'] and not start['setup']['installed'],start
-              body=dict(csrf=start['csrf'],storage_dir=str(storage),db=dict(host='127.0.0.1',port='3306',name='sokna_clean_35jw_qa',user='root',password='fixture-db-only',pass_='fixture-db-only'),create_database=True,routing_probe_ok=True,owner_password='DisposableOwnerQA-123',emergency_password='DisposableEmergencyQA-123')
+              body=dict(csrf=start['csrf'],storage_dir=str(storage),db=dict(host='127.0.0.1',port='3306',name='sokna_clean_disposable_qa',user='root',password='fixture-db-only',pass_='fixture-db-only'),create_database=True,routing_probe_ok=True,owner_password='DisposableOwnerQA-123',emergency_password='DisposableEmergencyQA-123')
               body['db']['pass']=body['db'].pop('pass_')
               status,denied=api('install',dict(body,csrf='invalid'));assert status==403 and not (root/'config.php').exists(),denied
               status,installed=api('install',body)
@@ -177,7 +279,7 @@ jobs:
               assert status==200 and health['ok'] and health['applied_migrations']==migration_count and health['pending_migrations']==0 and health['emergency_ready'] and health['version']==target,health
               ledger=json.loads((storage/'routine-update-v2/state.json').read_text())
               assert ledger['active_managed_tree_sha256']==identity['managed_tree_sha256']
-              pair=dict(pairing_code='000000000000000000',installation_id='fixture-clean-35jw',shared_secret=secrets.token_hex(32),display_name='Synthetic QA')
+              pair=dict(pairing_code='000000000000000000',installation_id='fixture-clean-exact-qa',shared_secret=secrets.token_hex(32),display_name='Synthetic QA')
               status,bad=api('pair',pair);assert status==401,bad
               pair['pairing_code']=installed['pairing_code']
               status,paired=api('pair',pair)
@@ -218,7 +320,8 @@ jobs:
           if-no-files-found: error
 
   existing-factory:
-    needs: exact-producer
+    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || (inputs.profile == 'source-clean' && needs.source-producer.result == 'success')) }}
+    needs: [exact-producer, source-producer]
     uses: ./.github/workflows/sokna-release-factory.yml
     permissions:
       contents: read
@@ -227,4 +330,4 @@ jobs:
       track: registered-candidate
       candidate_contract_path: artifact:candidate-contract.json
       candidate_run_id: ${{ github.run_id }}
-      candidate_artifact: SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL
+      candidate_artifact: ${{ inputs.profile == 'source-clean' && 'SOKNA-REGISTERED-SOURCE-PUBLIC-CLEAN-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}

@@ -119,9 +119,126 @@ def controlled_handoff(source_raw,clean_raw,update_raw):
  receipt={'status':'PENDING_EXACT_FINAL_GATE_NOT_INSTALL','checkpoint':checkpoint,'source_sha256':source_sha,'target':target_version,'tree':tree,'canonical':i['source']['canonical_tree_sha256'],'protected':{n:H(b) for n,b in sorted(protected.items())},'update_sha256':H(up),'clean_sha256':H(cl),'files':len(d),'migrations':len(sql),'changed_files':sorted(meta),'generated_clean_identity_sha256':H(J(identity)),'source_to_candidate_metadata':{n:H(d[n]) for n in sorted(meta|{'resources/SHARED_STAFF_UI_MANIFEST.json'})},'baselines':m['compatibility']['supported_baselines'],'scope':'CONTROLLED_CANDIDATE_PREPARATION_ONLY','delivery_authorized':False,'production_authorized':False,'field_acceptance':False,'native_exact_target':'NOT_RUN','source_approved_for_release':False}
  return cl,up,receipt
 
+
+def clean_from_source(source, checkpoint, version, out, active, register, registry, shared=None, shared_sha=None):
+ """Current, registered-source Public Clean QA. No historical package input.
+ Source/metadata pins are external; the output is always a new QA candidate,
+ never a source approval, installed origin qualification or delivery receipt.
+ """
+ import re,sys,tempfile
+ sys.path.insert(0,str(P(__file__).resolve().parents[2]))
+ from intake import inspect_active
+ from audit import audit,short_version_code,public_runtime_policy_required
+ def need(ok,message):
+  if not ok: raise ValueError(message)
+ need(isinstance(checkpoint,str) and bool(checkpoint),'EXPLICIT_CHECKPOINT_REQUIRED')
+ need(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{3,119}',version) is not None
+      and short_version_code(version).startswith('35') and public_runtime_policy_required(version)
+      and re.search(r'(?:^|-)qa(?:-|$)',version,re.I) is not None,'NEW_PUBLIC_QA_VERSION_REQUIRED')
+ need((shared is None)==(shared_sha is None),'SHARED_MANIFEST_PIN_REQUIRED')
+ report=inspect_active(source,'public','public-clean',active,register,registry,version,checkpoint)
+ need(report['source_status']=='PASS' and report['database_status']=='PASS'
+      and report['source_verified'] is True and report['production_authorized'] is False,
+      'SOURCE_INTAKE_FAILED:'+','.join(report['errors']))
+ need(set(report['source_release_blockers'])<= {'PUBLIC_RELEASE_OWNER_VERSION_STAMP_REQUIRED'},
+      'SOURCE_RELEASE_BLOCKER')
+ raw=source.read_bytes();need(H(raw)==report['source_sha256'],'SOURCE_CHANGED_AFTER_INTAKE')
+ original=readzip(raw)
+ need(not any(excluded(n) for n in original),'SOURCE_CONTAINS_EXCLUDED_STATE_OR_NONPRODUCT_FILES')
+ meta='resources/SHARED_STAFF_UI_MANIFEST.json'
+ owner='src/Update/emergency-owner-v1.json'
+ code='src/Update/EmergencyOwnerCandidate.php'
+ ident='resources/release-identity-v1.json'
+ provenance='resources/build-provenance.json'
+ need({meta,owner,code,ident,provenance,'VERSION.txt','resources/public-db-backup-profile-v1.json'}<=set(original),'SOURCE_RELEASE_METADATA_MISSING')
+ sm=shared.read_bytes() if shared is not None else original[meta]
+ if shared is not None:
+  need(re.fullmatch(r'[0-9a-f]{64}',shared_sha) is not None and H(sm)==shared_sha,'SHARED_MANIFEST_SHA_MISMATCH')
+ ledger=json.loads(sm)
+ need(ledger['schema']==2 and ledger['contract']=='shared-staff-ui-v2'
+      and ledger['artifact_sha256_algorithm']=='shared-local-path-sha256-ledger-v2','SHARED_MANIFEST_FORMAT')
+ need(ledger['runtime_dependency_on_local_assets'] is False,'SHARED_RUNTIME_DEPENDENCY')
+ common=ledger['files'];exceptions=ledger['host_exceptions']
+ need(isinstance(common,list) and bool(common) and isinstance(exceptions,list),'SHARED_MANIFEST_ROWS')
+ allrows=common+exceptions
+ need(len({r['public_path'] for r in allrows})==len(allrows) and len({r['local_path'] for r in allrows})==len(allrows),'SHARED_MANIFEST_DUPLICATE')
+ for r in common:
+  need(r['public_path'] in original and H(original[r['public_path']])==r['sha256']
+       and len(original[r['public_path']])==r['size'],'SHARED_PUBLIC_FILE_DRIFT')
+ for r in exceptions:
+  need(r['public_path'] in original and H(original[r['public_path']])==r['public_sha256']
+       and len(original[r['public_path']])==r['public_size_bytes'],'SHARED_PUBLIC_EXCEPTION_DRIFT')
+ need(H(''.join(r['local_path']+'\0'+r['sha256']+'\n' for r in sorted(common,key=lambda x:x['local_path'])).encode())==ledger['artifact_sha256'],'SHARED_LEDGER_DRIFT')
+ sql={n:b for n,b in original.items() if n.startswith('database/migrations/') and n.endswith('.sql')}
+ profile=json.loads(original['resources/public-db-backup-profile-v1.json'])
+ need(len(sql)==report['migration_count'] and profile['sql_sha256']=={P(n).stem:H(b) for n,b in sql.items()}
+      and isinstance(profile['tables'],list) and bool(profile['tables']),'SOURCE_BACKUP_PROFILE_DRIFT')
+ d=dict(original);d['VERSION.txt']=(version+'\n').encode();d[meta]=sm
+ o=json.loads(d[owner]);need(o['format']=='sokna-emergency-owner-v1','OWNER_FORMAT')
+ o.update(release_version=version,sha256=H(d[code]));d[owner]=J(o)
+ i=json.loads(d[ident]);v=json.loads(d[provenance])
+ need(i['format']=='sokna-release-component-identity-v1' and i['component']=='public-edge'
+      and v['format']=='sokna-build-provenance-v1','SOURCE_IDENTITY_FORMAT')
+ ex=set(i['source']['digest_excludes'])
+ need(ex=={ident,provenance,'manifest.json'},'SOURCE_DIGEST_EXCLUSIONS_CHANGED')
+ rid='sokna-qa-only-'+version
+ i.update(version=version,release_set_id=rid,qualification={'tier':'QUARANTINED_EXACT_CANDIDATE','claim_rule':'QA only; NOT INSTALL; no native or operator acceptance'})
+ # Clean declares no supported installed origin; an Update must supply its own exact allowlist.
+ i['baseline']={'mode':'exact_compatible_allowlist','source_versions':[]}
+ i['contracts']['public_managed_tree_policy']=POLICY
+ v.update(version=version,release_set_id=rid,classification='QUARANTINED_EXACT_CANDIDATE',
+          consolidated_source_sha256=H(raw),scope='Registered cumulative source Public Clean QA only',
+          operator_warning='NOT INSTALL; native and operator acceptance NOT RUN',
+          production_host_install_verified=False,target_host_install_verified=False,
+          installed_host_accepted=False,full_business_acceptance=False,
+          current_cafe_backup_restored_in_lab=False,source_regressions_host_verified=False,
+          production_authorized=False,installation_authorized=False)
+ d[provenance]=J(v)
+ m=managed(d);i['source'].update(managed_file_count=len(m),canonical_file_count=len(set(m)-ex),
+          canonical_tree_sha256=CANON(m,ex),source_ref='Registered cumulative source SHA256:'+H(raw))
+ d[ident]=J(i);m=managed(d)
+ protected={n:b for n,b in d.items() if stable(n)}
+ need(bool(protected) and set(d)==set(m)|set(protected),'PUBLIC_OWNERSHIP_PARTITION')
+ allowed={'VERSION.txt',meta,owner,ident,provenance}
+ need(set(d)==set(original) and all(d[n]==original[n] for n in d if n not in allowed),'FUNCTIONAL_SOURCE_DRIFT')
+ need(all(d[n]==original[n] for n in protected) and all(d[n]==b for n,b in sql.items()),'PROTECTED_OR_SQL_DRIFT')
+ identity=dict(format='sokna-public-clean-install-identity-v1',component='public-edge',
+      managed_tree_policy=POLICY,version=version,managed_tree_sha256=TREE(m),files=rows(m),protected_files=rows(protected))
+ generated='tools/clean-install-identity-v1.json'
+ clean=pack(d|{generated:J(identity)})
+ name='PUBLIC-'+short_version_code(version).upper()+'-CLEAN-QA-NOT-INSTALL.zip'
+ with tempfile.TemporaryDirectory() as td:
+  p=P(td)/name;p.write_bytes(clean)
+  checked=audit(p,expected_kind='public-clean',expected_sha=H(clean),registry=registry)
+  need(checked['static']=='PASS' and checked['release_authorized'] is False and checked['version']==version,
+       'CLEAN_STATIC_AUDIT_FAILED:'+','.join(checked['errors']))
+ proof=dict(status='REGISTERED_SOURCE_CLEAN_QA_ONLY',checkpoint=checkpoint,source_sha256=H(raw),
+       target=version,clean_file=name,clean_sha256=H(clean),tree=TREE(m),migrations=len(sql),
+       migration_manifest_sha256=report['migration_manifest_sha256'],shared_manifest_sha256=H(sm),
+       source_to_candidate_metadata={n:H(d[n]) for n in sorted({meta,ident,provenance})},
+       generated_clean_identity_sha256=H(J(identity)),protected_files={n:H(b) for n,b in sorted(protected.items())},
+       functional_source_drift=0,previous_package_inputs=[],update_baselines_required=False,
+       native_acceptance='NOT_RUN',source_approved_for_release=False,delivery_authorized=False,production_authorized=False)
+ out.mkdir(exist_ok=False);(out/name).write_bytes(clean);(out/'factory-build-receipt.json').write_bytes(J(proof))
+ return proof
+
+def clean_from_source_main(argv):
+ import sys
+ p=argparse.ArgumentParser(description='Build independent registered-source Public Clean QA; NOT INSTALL')
+ p.add_argument('--source',type=P,required=True);p.add_argument('--checkpoint',required=True)
+ p.add_argument('--version',required=True);p.add_argument('--out',type=P,required=True)
+ root=P(__file__).resolve().parents[2]
+ p.add_argument('--active',type=P,default=root/'active-source.json')
+ p.add_argument('--register',type=P,default=root/'source-register.json')
+ p.add_argument('--version-registry',type=P,default=root/'version-registry.json')
+ p.add_argument('--shared-manifest',type=P);p.add_argument('--shared-manifest-sha256')
+ a=p.parse_args(argv)
+ print(json.dumps(clean_from_source(a.source,a.checkpoint,a.version,a.out,a.active,a.register,a.version_registry,a.shared_manifest,a.shared_manifest_sha256),indent=2))
+
 if __name__=='__main__':
  import sys
- if len(sys.argv)==6 and sys.argv[1]=='--controlled-handoff':
+ if sys.argv[1:2]==['--clean-from-source']:clean_from_source_main(sys.argv[2:])
+ elif len(sys.argv)==6 and sys.argv[1]=='--controlled-handoff':
   source,clean,update,out=map(P,sys.argv[2:])
   cl,up,r=controlled_handoff(source.read_bytes(),clean.read_bytes(),update.read_bytes())
   out.mkdir(exist_ok=False)

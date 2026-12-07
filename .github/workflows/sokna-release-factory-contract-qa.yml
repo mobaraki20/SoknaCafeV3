@@ -31,30 +31,56 @@ jobs:
           set -euo pipefail
           mkdir -p fake-producer
           python3 - <<'PY'
-          import hashlib,json,pathlib,shutil,sys
+          import hashlib,json,pathlib,shutil,sys,subprocess
           sys.path.insert(0,'release-ops/tests')
           from test_audit import ReleaseAudit
+          from audit import PUBLIC_RUNTIME_POLICY
+          from candidate_admission import inspect
           fixture=ReleaseAudit();fixture.setUp()
-          packages=[]
+          packages=[];supporting=[]
+          source,checkpoint,active,register=fixture.public_registered_clean_source()
+          builder='release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py'
           for code in ('35zq','35zr'):
               version=f'3.0.0-g3.6-workspace.{code}-synthetic-contract-qa'
-              p=fixture.public(version=version)
+              def edit(m, files): m['contracts']={'public_managed_tree_policy':PUBLIC_RUNTIME_POLICY}
+              p=fixture.public(version=version,edit=edit)
               dest=pathlib.Path(f'fake-producer/SOKNA-SYNTHETIC-{code}-NOT-FOR-INSTALL.zip')
               shutil.copyfile(p,dest)
               packages.append({'file':dest.name,'sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'kind':'public-update','component':'public','version':version})
+              out=fixture.dir/code
+              subprocess.run([sys.executable,builder,'--clean-from-source','--source',str(source),'--checkpoint',checkpoint,'--version',version,'--out',str(out),'--active',str(active),'--register',str(register)],check=True)
+              r=json.loads((out/'factory-build-receipt.json').read_bytes());assert r['previous_package_inputs']==[] and r['native_acceptance']=='NOT_RUN'
+              dest=pathlib.Path('fake-producer')/r['clean_file'];shutil.copyfile(out/r['clean_file'],dest)
+              packages.append({'file':dest.name,'sha256':r['clean_sha256'],'kind':'public-clean','component':'public','version':version})
+              proof=pathlib.Path('fake-producer')/f'clean-{code}-build-receipt.json';shutil.copyfile(out/'factory-build-receipt.json',proof)
+              supporting.append({'file':proof.name,'sha256':hashlib.sha256(proof.read_bytes()).hexdigest()})
           contract={
             'schema':'sokna-candidate-contract-v1',
             'component':'public',
             'producer':{'run_id':'same_run',
                         'artifact':'SOKNA-SYNTHETIC-POST-BUILD-CONTRACT-NOT-INSTALLABLE'},
-            'source_authority':{'approved_checkpoint':'SYNTHETIC_QA_ONLY_NO_REAL_SOURCE',
-                                'source_sha256':'a'*64},
-            'packages':packages,
+            'source_authority':{'approved_checkpoint':checkpoint,'source_sha256':hashlib.sha256(source.read_bytes()).hexdigest()},
+            'packages':packages,'supporting_files':supporting,
             'production_authorized':False
           }
           pathlib.Path('fake-producer/candidate-contract.json').write_text(json.dumps(contract,sort_keys=True,indent=2)+'\n')
+          # Negative fixture: use the same admission code with a wrong declared SHA.
+          # The production artifact contract remains unmodified.
+          bad=json.loads(json.dumps(contract));bad['packages'][0]['sha256']='0'*64
+          bp=pathlib.Path('fake-producer/candidate-contract.json')
+          original=bp.read_bytes()
+          try:
+              bp.write_text(json.dumps(bad))
+              import os
+              rr=inspect(bp,bp.parent,os.environ['GITHUB_RUN_ID'],contract['producer']['artifact'],os.environ['GITHUB_RUN_ID'])
+              assert not rr['factory_validated_exact_bytes'] and any('EXACT_ZIP_SHA_MISMATCH' in e for e in rr['errors'])
+          finally:bp.write_bytes(original)
+          # Wrong independent source checkpoint must fail without any output package.
+          badout=fixture.dir/'bad'
+          rejected=subprocess.run([sys.executable,builder,'--clean-from-source','--source',str(source),'--checkpoint','UNREGISTERED','--version',version,'--out',str(badout),'--active',str(active),'--register',str(register)],capture_output=True)
+          assert rejected.returncode!=0 and not badout.exists()
           fixture.tearDown()
-          print('PASS_CREATED_TWO_DISTINCT_SYNTHETIC_TARGETS_NOT_FOR_INSTALL', [p['sha256'] for p in packages])
+          print('PASS_TWO_TARGETS_AND_CLEAN_WITHOUT_HISTORICAL_INPUTS_AND_NEGATIVE_CONTROLS', [p['sha256'] for p in packages])
           PY
       - name: Preserve original byte pair in current Actions run only
         uses: actions/upload-artifact@v4
@@ -95,8 +121,10 @@ jobs:
           assert d['production_authorized'] is False and d['operator_package_created'] is False
           assert d['track']=='registered-candidate'
           p=d['package_inputs']
-          assert len(p)==2 and len({x['version'] for x in p})==len({x['sha256'] for x in p})==2
+          assert len(p)==4 and len({x['version'] for x in p})==2 and len({x['sha256'] for x in p})==4
+          assert all({x['kind'] for x in p if x['version']==v}=={'public-clean','public-update'} for v in {x['version'] for x in p})
           assert [x['sha256'] for x in p]==d['candidate_zip_sha256']
-          assert all(x['declared_update_contract']['baseline_qualification']=='NOT_PROVEN_BY_STATIC_AUDIT' for x in p)
+          assert all(x['declared_update_contract']['baseline_qualification']=='NOT_PROVEN_BY_STATIC_AUDIT' for x in p if x['kind']=='public-update')
+          assert all(x['declared_update_contract'] is None for x in p if x['kind']=='public-clean')
           print('PASS_TWO_TARGET_IDENTITIES_THROUGH_EXISTING_FACTORY_WITHOUT_HISTORICAL_REPLAY')
           PY
