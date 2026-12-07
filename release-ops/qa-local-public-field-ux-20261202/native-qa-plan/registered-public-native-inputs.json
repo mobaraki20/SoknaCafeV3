@@ -1,5 +1,5 @@
 {
-  "mode": "apache-combined-existing",
+  "mode": "registered-update-existing-source",
   "scope": "DISPOSABLE_QA_ONLY",
   "production_authorized": false,
   "parent_checkpoint": "231hg-35jv-recovered-joint-qa-20261205",
@@ -48,5 +48,32 @@
     "workspace_evidence_sha256": "57eb7a063d19e1458bcc39bf60a8812f1c54b591ad427d42c2949e639d3e1dd4",
     "workspace_receipt_sha256": "ea68657437eddd5c3f33d6fb8e734aaab316b1090bd6d613d31310ef8862b012",
     "purpose": "Apache plus target PHP 8.3 and MariaDB install integration only. Existing 72 Workspace checks and exact native receipts retained; no rebuilding, no operational installation."
+  },
+  "registered_update": {
+    "scope": "PUBLIC_RECEIVER_DISPOSABLE_QA_ONLY",
+    "checkpoint": "231hh-35jx-n06-correction-qa-20261207",
+    "target": "3.0.0-g3.6-workspace.35jx-n06-correction-qa-20261207",
+    "source_run_id": "47892289451",
+    "source_artifact": "SOKNA-N06-CORRECTED-JOINT-SOURCE-QA-NOT-INSTALLABLE",
+    "source_artifact_id": "16092707338",
+    "source_file": "SOKNA-PUBLIC-N06-CORRECTED-CUMULATIVE-SOURCE-QA-ONLY.zip",
+    "source_sha256": "80016b553e7ca226d099d919e516669845d055f47195b0b7f1132ad54b3bdbfa",
+    "active_sha256": "105c3ffe9d469cca75e9f02dbd2ceaab5494a83f92310e6d4c575ecf777b2d82",
+    "shared_sha256": "4107139dbadaf457f71b726495077c67dea40ccc1e68801d93156c4ba6e8dbf5",
+    "source_tree_sha256": "936e7d484bcc9f85f2f661314cc18dd448c06fac20c5060e82c5b21376850bcf",
+    "origin_run_id": "47813060870",
+    "origin_artifact": "SOKNA-CREL-PUBLIC-EXACT-ORIGINS-AND-SOURCE-FIXTURE-QA-ONLY",
+    "origin_artifact_id": "16056058036",
+    "origin_artifact_sha256": "3ec0a39634de460473c22a3bf9653be75fda878dad8c32e8003175a447ca1afb",
+    "origin_catalog_sha256": "7d49dede39b2908f7d8ab1f52957d309d67b305ab554df4f5a4ab4734d73ec50",
+    "clean_artifact": "SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL",
+    "clean_artifact_id": "16092796091",
+    "clean_file": "PUBLIC-35JX-CLEAN-QA-NOT-INSTALL.zip",
+    "clean_sha256": "080d62d0288afa345754bd891a0f356b437bf8839bd1c1949a2b7cebc5756cae",
+    "target_tree_sha256": "020ebe96301bb7a0367f082529fcdf220fe31723c2ba0c28f44f298484faa652",
+    "migrations": 13,
+    "origin_count": 2,
+    "local_sender_acceptance": false,
+    "production_authorized": false
   }
 }
