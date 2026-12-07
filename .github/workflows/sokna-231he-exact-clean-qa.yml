@@ -1,13 +1,167 @@
-name: Existing 231he immutable Local Clean acceptance via factory
+name: Registered Local source producer and original exact Clean acceptance
 on:
-  push:
-    branches: [qa/local-public-field-ux-20261202]
-    paths: ['.github/workflows/sokna-231he-exact-clean-qa.yml']
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Select noninstallable QA production or explicitly review historical 231he'
+        type: choice
+        options: [no-run, source-clean, source-update, historical-231he]
+        default: no-run
+        required: true
+      checkpoint:
+        type: string
+      target_version:
+        type: string
+      input_run_id:
+        description: 'Original verified input artifact run (identity contract and independent components or origins)'
+        type: string
+      input_artifact:
+        type: string
+      identity_contract_sha256:
+        description: 'Independent SHA of identity-contract.json'
+        type: string
+      selection_sha256:
+        description: 'Independent SHA of components.json for Clean or origins.json for Update'
+        type: string
+      maintenance_contract_sha256:
+        description: 'Update only: independent SHA of maintenance-contract.json'
+        type: string
+      shared_manifest_sha256:
+        description: 'Optional independent SHA of shared-manifest.json'
+        type: string
+      sequence:
+        description: 'Update only: explicit release sequence'
+        type: string
+      created_at:
+        type: string
+      expires_at:
+        type: string
 permissions:
   contents: read
   actions: read
 jobs:
+  source-producer:
+    if: inputs.profile == 'source-clean' || inputs.profile == 'source-update'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - name: Select explicit current registered Local source and independently pinned inputs
+        id: source
+        env:
+          CHECKPOINT: ${{ inputs.checkpoint }}
+          TARGET: ${{ inputs.target_version }}
+          PROFILE: ${{ inputs.profile }}
+          INPUT_RUN: ${{ inputs.input_run_id }}
+          INPUT_ARTIFACT: ${{ inputs.input_artifact }}
+          ID_SHA: ${{ inputs.identity_contract_sha256 }}
+          SELECTION_SHA: ${{ inputs.selection_sha256 }}
+          MAINT_SHA: ${{ inputs.maintenance_contract_sha256 }}
+          SHARED_SHA: ${{ inputs.shared_manifest_sha256 }}
+          SEQUENCE: ${{ inputs.sequence }}
+          CREATED: ${{ inputs.created_at }}
+          EXPIRES: ${{ inputs.expires_at }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json,os,pathlib,re
+          d=json.loads(pathlib.Path('release-ops/active-source.json').read_bytes());a=d['artifact'];s=d['components']['local']
+          assert d['format']=='sokna-release-active-source-v1' and d['source_only'] is True and d['production_installable'] is False
+          assert os.environ['CHECKPOINT'] and os.environ['CHECKPOINT']==d['active_checkpoint']
+          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{3,119}',os.environ['TARGET'])
+          for v in (str(a['run_id']),os.environ['INPUT_RUN']):assert re.fullmatch(r'[1-9][0-9]{0,18}',v)
+          for v in (a['name'],os.environ['INPUT_ARTIFACT']):assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',v)
+          assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}\.zip',s['file'])
+          for k in ('ID_SHA','SELECTION_SHA'):assert re.fullmatch(r'[a-f0-9]{64}',os.environ[k])
+          if os.environ['SHARED_SHA']:assert re.fullmatch(r'[a-f0-9]{64}',os.environ['SHARED_SHA'])
+          if os.environ['PROFILE']=='source-update':
+              assert re.fullmatch(r'[a-f0-9]{64}',os.environ['MAINT_SHA'])
+              assert re.fullmatch(r'[1-9][0-9]{0,18}',os.environ['SEQUENCE'])
+              for k in ('CREATED','EXPIRES'):assert re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z',os.environ[k])
+          else:assert not any(os.environ[k] for k in ('MAINT_SHA','SEQUENCE','CREATED','EXPIRES'))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              for k,v in [('run',a['run_id']),('artifact',a['name']),('file',s['file'])]:f.write(f'{k}={v}\n')
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ steps.source.outputs.artifact }}
+          run-id: ${{ steps.source.outputs.run }}
+          github-token: ${{ github.token }}
+          path: pinned-source
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.input_artifact }}
+          run-id: ${{ inputs.input_run_id }}
+          github-token: ${{ github.token }}
+          path: independent-inputs
+      - name: Existing Local builder, no product replay or component rebuild
+        env:
+          SOURCE_FILE: ${{ steps.source.outputs.file }}
+          CHECKPOINT: ${{ inputs.checkpoint }}
+          TARGET: ${{ inputs.target_version }}
+          PROFILE: ${{ inputs.profile }}
+          ID_SHA: ${{ inputs.identity_contract_sha256 }}
+          SELECTION_SHA: ${{ inputs.selection_sha256 }}
+          MAINT_SHA: ${{ inputs.maintenance_contract_sha256 }}
+          SHARED_SHA: ${{ inputs.shared_manifest_sha256 }}
+          SEQUENCE: ${{ inputs.sequence }}
+          CREATED: ${{ inputs.created_at }}
+          EXPIRES: ${{ inputs.expires_at }}
+        run: |
+          set -euo pipefail
+          args=(--source "pinned-source/$SOURCE_FILE" --checkpoint "$CHECKPOINT" --version "$TARGET" --out candidate --identity-contract independent-inputs/identity-contract.json --identity-contract-sha256 "$ID_SHA")
+          if [[ -n "$SHARED_SHA" ]]; then args+=(--shared-manifest independent-inputs/shared-manifest.json --shared-manifest-sha256 "$SHARED_SHA"); fi
+          if [[ "$PROFILE" == source-clean ]]; then
+            mode=--clean-from-source
+            args+=(--component-inventory independent-inputs/components.json --component-inventory-sha256 "$SELECTION_SHA" --composition-out composition)
+          else
+            mode=--update-from-source
+            args+=(--origin-catalog independent-inputs/origins.json --origin-catalog-sha256 "$SELECTION_SHA" --maintenance-contract independent-inputs/maintenance-contract.json --maintenance-contract-sha256 "$MAINT_SHA" --sequence "$SEQUENCE" --created-at "$CREATED" --expires-at "$EXPIRES")
+          fi
+          python release-ops/qa-local-public-field-ux-20261202/local-231hf-private-pair/build_local_qa_pair.py "$mode" "${args[@]}"
+          python3 - <<'PY'
+          import json,pathlib,hashlib,shutil
+          p=pathlib.Path('candidate');r=json.loads((p/'factory-build-receipt.json').read_bytes())
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          assert r['production_authorized'] is False and r['operator_authorized'] is False and r['native_acceptance']=='NOT_RUN'
+          if r['status']=='REGISTERED_SOURCE_LOCAL_UPDATE_QA_ONLY':
+              kind='local-update';file=r['update_file'];sha=r['update_sha256'];assert r['origins'] and r['exact_maintenance_pair_qualification']=='NOT_RUN'
+          else:
+              assert r['status']=='REGISTERED_SOURCE_LOCAL_WEB_QA_ONLY' and r['previous_package_inputs']==[]
+              kind='local-clean';file=r['web_file'];sha=r['web_sha256']
+              raw=pathlib.Path('composition/DELIVERY-MANIFEST.json').read_bytes()
+              assert h(raw)==r['composition_manifest_sha256']
+              d=json.loads(raw);assert d['web_sha256']==sha and d['component_rebuild'] is False and d['package_acceptance']=='NOT_RUN'
+              (p/'composition-receipt.json').write_bytes(raw)
+          assert h((p/file).read_bytes())==sha
+          supporting=[dict(file=q.name,sha256=h(q.read_bytes())) for q in sorted(p.glob('*receipt.json'))]
+          contract=dict(schema='sokna-candidate-contract-v1',component='local',
+              producer=dict(run_id='same_run',artifact='SOKNA-REGISTERED-SOURCE-LOCAL-QA-NOT-INSTALL'),
+              source_authority=dict(approved_checkpoint=r['checkpoint'],source_sha256=r['source_sha256'],source_approved_for_release=False),
+              packages=[dict(file=file,sha256=sha,component='local',kind=kind,version=r['version'])],
+              supporting_files=supporting,production_authorized=False)
+          (p/'candidate-contract.json').write_text(json.dumps(contract,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-REGISTERED-SOURCE-LOCAL-QA-NOT-INSTALL
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: inputs.profile == 'source-clean'
+        with:
+          name: SOKNA-LOCAL-EXACT-COMPONENT-COMPOSITION-QA-NOT-OPERATIONAL
+          path: composition/
+          if-no-files-found: error
+          retention-days: 30
   native-receipt:
+    if: inputs.profile == 'historical-231he'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -31,13 +185,14 @@ jobs:
           print('PASS original native clean acceptance, same exact SHA; no repeated install')
           PY
   existing-factory:
-    needs: native-receipt
+    if: ${{ always() && ((inputs.profile == 'historical-231he' && needs.native-receipt.result == 'success') || ((inputs.profile == 'source-clean' || inputs.profile == 'source-update') && needs.source-producer.result == 'success')) }}
+    needs: [native-receipt, source-producer]
     uses: ./.github/workflows/sokna-release-factory.yml
     permissions:
       contents: read
       actions: read
     with:
       track: registered-candidate
-      candidate_contract_path: release-ops/qa-local-public-field-ux-20261202/231he-clean-candidate-contract.json
-      candidate_run_id: '47168136054'
-      candidate_artifact: SOKNA-231HE-EXACT-CLEAN-WEB-QA-NOT-INSTALL
+      candidate_contract_path: ${{ inputs.profile == 'historical-231he' && 'release-ops/qa-local-public-field-ux-20261202/231he-clean-candidate-contract.json' || 'artifact:candidate-contract.json' }}
+      candidate_run_id: ${{ inputs.profile == 'historical-231he' && '47168136054' || github.run_id }}
+      candidate_artifact: ${{ inputs.profile == 'historical-231he' && 'SOKNA-231HE-EXACT-CLEAN-WEB-QA-NOT-INSTALL' || 'SOKNA-REGISTERED-SOURCE-LOCAL-QA-NOT-INSTALL' }}
