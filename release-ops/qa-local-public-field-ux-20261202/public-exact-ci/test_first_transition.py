@@ -93,7 +93,7 @@ def sql(db,stmt):
 def ident(t):
     assert re.fullmatch(r'[a-z_]+',t);return '`'+t+'`'
 def snapshot(db,expected):
-    tables=sql(db,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME").decode().splitlines();assert tables==expected,(tables,expected)
+    tables=sql(db,"SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME").decode().splitlines();tables=sorted(tables);assert tables==expected,(tables,expected)
     out={}
     for t in tables:
         ddl=sql(db,'SHOW CREATE TABLE '+ident(t));rows=sql(db,'SELECT * FROM '+ident(t)).splitlines()

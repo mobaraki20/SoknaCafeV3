@@ -52,7 +52,7 @@ if(count($argv)===6){
 }
 ck(is_array($tables)&&$tables!==[]&&count($tables)===count(array_unique($tables)),'nonempty unique expected origin tables');
 $actual=$p->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN);
-sort($tables,SORT_STRING);ck($actual===$tables,'all exact origin tables in actual backup');
+sort($tables,SORT_STRING);sort($actual,SORT_STRING);ck($actual===$tables,'all exact origin tables in actual backup');
 $before=fingerprint($p,$tables);
 $admin->exec('CREATE DATABASE sokna_integrated_restored_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
 $q=connect('sokna_integrated_restored_qa');$q->exec('SET FOREIGN_KEY_CHECKS=0');$active=null;$stmt=null;
@@ -65,5 +65,5 @@ try{
 }finally{$q->exec('SET FOREIGN_KEY_CHECKS=1');sodium_memzero($key);}
 ck(fingerprint($q,$tables)===$before,'actual update archive independently restores all origin schema definitions and every row');
 $restored=$q->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME")->fetchAll(PDO::FETCH_COLUMN);
-ck($restored===$tables,'no missing or unexpected restored tables');
+sort($restored,SORT_STRING);ck($restored===$tables,'no missing or unexpected restored tables');
 ck(fingerprint($p,$tables)===$before,'source unchanged during independent restore');

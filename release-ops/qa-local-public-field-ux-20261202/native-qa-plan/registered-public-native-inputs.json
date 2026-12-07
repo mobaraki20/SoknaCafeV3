@@ -52,5 +52,7 @@
       },
       "evidence": []
     }
-  ]
+  ],
+  "qa_attempt": 2,
+  "qa_attempt_reason": "Run 47812709299 failed before activation in both routes due to SQL collation vs byte-order comparison; keep exact set equality and correct ordering only."
 }
