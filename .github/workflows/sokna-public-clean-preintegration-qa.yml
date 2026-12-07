@@ -74,7 +74,7 @@ jobs:
           import json,re,os,pathlib
           d=json.loads(pathlib.Path('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())
           assert d['scope']=='DISPOSABLE_QA_ONLY' and d['production_authorized'] is False
-          mode=d['mode'];assert mode in ('qualify-and-test','accept-existing','reuse','no-run','corrected-source-clean','apache-combined-existing','registered-update-existing-source')
+          mode=d['mode'];assert mode in ('qualify-and-test','accept-existing','reuse','no-run','corrected-source-clean','apache-combined-existing','registered-update-existing-source','receiver-continuity')
           values=dict(mode=mode)
           def rid(x):assert re.fullmatch(r'[1-9][0-9]{0,18}',x);return x
           def pin(x):assert re.fullmatch(r'[a-f0-9]{64}',x);return x
@@ -87,6 +87,14 @@ jobs:
               values.update(source_run=rid(d['source_run_id']),source_artifact=name(d['source_artifact']),
                   first_run=rid(x['run_id']),first_artifact=name(x['artifact']),second_run=rid(y['run_id']),second_artifact=name(y['artifact']),
                   second_clean=name(y['clean_file']),second_clean_sha=pin(y['clean_sha256']),second_update=name(y['update_file']),second_update_sha=pin(y['update_sha256']))
+          elif mode=='receiver-continuity':
+              q=d['receiver_continuity']
+              assert q['scope']=='EXACT_PUBLIC_RECEIVER_CHAIN_DISPOSABLE_QA_ONLY' and q['production_authorized'] is False and q['local_sender_acceptance'] is False
+              assert len(q['steps'])==3 and len({x['sha256'] for x in q['steps']})==3
+              pin(q['origin']['sha256']);pin(q['origin']['managed_tree_sha256'])
+              for x in q['steps']:
+                  rid(x['run']);rid(x['artifact_id']);pin(x['sha256']);pin(x['tree']);name(x['file'])
+              assert [x['route'] for x in q['steps']]==['v2','v3','v3']
           elif mode=='registered-update-existing-source':
               q=d['registered_update']
               assert q['scope']=='PUBLIC_RECEIVER_DISPOSABLE_QA_ONLY' and q['production_authorized'] is False and q['local_sender_acceptance'] is False
@@ -1010,13 +1018,13 @@ jobs:
       origin_catalog_sha256: ${{ needs.qa-input-selection.outputs.mode == 'registered-update-existing-source' && needs.qa-input-selection.outputs.catalog_sha || needs.qa-inputs.outputs.catalog_sha }}
   qa-reuse:
     needs: qa-input-selection
-    if: needs.qa-input-selection.outputs.mode == 'reuse' || needs.qa-input-selection.outputs.mode == 'accept-existing'
+    if: needs.qa-input-selection.outputs.mode == 'reuse' || needs.qa-input-selection.outputs.mode == 'accept-existing' || needs.qa-input-selection.outputs.mode == 'receiver-continuity'
     uses: ./.github/workflows/sokna-public-backup-integrated-http-qa.yml
     permissions:
       contents: read
       actions: read
     with:
-      profile: registered-transition
+      profile: ${{ needs.qa-input-selection.outputs.mode == 'receiver-continuity' && 'receiver-continuity' || 'registered-transition' }}
       target_run_id: ${{ needs.qa-input-selection.outputs.prior_run }}
       target_sha256: ${{ needs.qa-input-selection.outputs.target_sha }}
       gate_receipt_sha256: ${{ needs.qa-input-selection.outputs.gate_sha }}

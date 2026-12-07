@@ -1,5 +1,5 @@
 {
-  "mode": "registered-update-existing-source",
+  "mode": "receiver-continuity",
   "scope": "DISPOSABLE_QA_ONLY",
   "production_authorized": false,
   "parent_checkpoint": "231hg-35jv-recovered-joint-qa-20261205",
@@ -75,5 +75,66 @@
     "origin_count": 2,
     "local_sender_acceptance": false,
     "production_authorized": false
+  },
+  "receiver_continuity": {
+    "scope": "EXACT_PUBLIC_RECEIVER_CHAIN_DISPOSABLE_QA_ONLY",
+    "production_authorized": false,
+    "local_sender_acceptance": false,
+    "origin": {
+      "file": "PUBLIC-35JO-CLEAN-FRESH-HOST(1).zip",
+      "library_id": "libfile_1d198ab9ee408191b7f77f4bfdaee2f3",
+      "sha256": "a0b0ae16c4a79b71d5e05b3f597e4415ea15843276a7fce7e987d38679dad513",
+      "version": "3.0.0-g3.6-workspace.35jo-disaster-recovery-qa-20261202",
+      "managed_tree_sha256": "3accb530e773450296e4c8bfbb668774bb9fe0974919015ef894cb54f054c253",
+      "restore_source_commit": "93233d3d5756bd789bbf1041bb3af1e069cb0b68",
+      "parent_run": "46849811954",
+      "parent_artifact_id": "15587349464"
+    },
+    "steps": [
+      {
+        "file": "PUBLIC-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL.zip",
+        "sha256": "686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b",
+        "version": "3.0.0-g3.6-workspace.35jt-ui-only-qa",
+        "tree": "e330ad10fbcfc5642b44d12c43c6db5ec4080132ccbba854d8886020d567fadc",
+        "run": "47671482972",
+        "artifact_id": "15997240552",
+        "route": "v2",
+        "backup": "independent-pretransition"
+      },
+      {
+        "file": "PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip",
+        "sha256": "6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9",
+        "version": "3.0.0-g3.6-workspace.35jw-controlled-operator-20261205",
+        "tree": "f751412868236e0ac34af8585811cfb12034c383646f2aeaacb21654492f5426",
+        "run": "47444206301",
+        "artifact_id": "15899067121",
+        "route": "v3",
+        "backup": "independent-pretransition"
+      },
+      {
+        "file": "PUBLIC-35JX-UPDATE-QA-NOT-INSTALL.zip",
+        "sha256": "d21089f987792cad499ece798a6df2f42cdaa43a6345676343d98895c1c7d3b6",
+        "version": "3.0.0-g3.6-workspace.35jx-n06-correction-qa-20261207",
+        "tree": "020ebe96301bb7a0367f082529fcdf220fe31723c2ba0c28f44f298484faa652",
+        "run": "47935896060",
+        "artifact_id": "16111729060",
+        "route": "v3",
+        "backup": "guarded-owner"
+      }
+    ],
+    "bridge_helper": {
+      "run": "47094243083",
+      "artifact_id": "15712057122",
+      "outer_sha256": "97afd01e545c12ca072f2ffe6aae6ab9924c40cf3716070694e67f3f8e2fdc2c",
+      "web_sha256": "ba3874c223d077c83e8e6fe49dc144e13acf1ccf815daa77fa9a95e5142776c1",
+      "files": {
+        "PublicEdgeSyncException.php": "87dd6ca2d9b259371fc80075c4a28ffbe91fcd85c343d6cf4598dcadaebc7740",
+        "PublicLegacyBridgePackage.php": "b0dd52e639d93f088893b5270ea8dbdb91799d56d4dc7a4d37a94d45d8285bf0",
+        "PublicUpdatePackagePreflight.php": "a962989552b46863e061717e419ba1c1790c7617eb2733313f22cd2a0767ba64"
+      }
+    },
+    "migrations": 13,
+    "expected_tables": 28,
+    "selection": "One continuous Routine chain, no repeated independent route matrix; original Foundation materialization only from live fixture status and diagnostics; exact JO byte recovery only, no new release package."
   }
 }

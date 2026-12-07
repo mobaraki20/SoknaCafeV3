@@ -638,3 +638,149 @@ jobs:
           name: SOKNA-PUBLIC-${{ inputs.profile == 'historical-35jw-exact' && '35jw-exact-transition' || inputs.profile || 'guarded-current' }}-${{ inputs.profile == 'registered-transition' && format('{0}-', matrix.origin_index) || '' }}${{ matrix.route }}-RECEIPT-ONLY
           path: ${{ runner.temp }}/transition-receipt.json
           if-no-files-found: warn
+
+
+  receiver-continuity:
+    if: inputs.profile == 'receiver-continuity'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOKNA_DB_BACKUP_QA: 'YES'
+      QA_PROFILE: receiver-continuity
+      QA_ROUTE: routine
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          path: original-builder
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jo-original-inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL
+          run-id: 47671482972
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL
+          run-id: 47444206301
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jw-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          run-id: 47935896060
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          run-id: 47444206301
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jw-decision
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          run-id: 47935896060
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx-decision
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
+          run-id: 47094243083
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original-bridge-helper
+      - name: Native fixture dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring mariadb-client
+      - name: Select original chain bytes and materialize only missing exact JO input
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ast,hashlib,io,json,os,pathlib,shutil,subprocess,zipfile
+          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
+          r=P(os.environ['RUNNER_TEMP']);q=json.loads(P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())['receiver_continuity']
+          assert q['scope']=='EXACT_PUBLIC_RECEIVER_CHAIN_DISPOSABLE_QA_ONLY' and q['production_authorized'] is False and q['local_sender_acceptance'] is False
+          repo=os.environ['GITHUB_REPOSITORY'];assert repo.lower()=='mobaraki20/soknacafev3'
+          def verify_artifact(artifact_id,run,name):
+              api=lambda suffix:json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/'+suffix],timeout=45))
+              x=api('actions/artifacts/'+artifact_id)
+              assert x['name']==name and str(x['workflow_run']['id'])==run and x['expired'] is False
+              assert api('actions/runs/'+run)['conclusion']=='success'
+          verify_artifact(q['origin']['parent_artifact_id'],q['origin']['parent_run'],'SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL')
+          for step,name in zip(q['steps'],['SOKNA-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL','SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL','SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL']):
+              verify_artifact(step['artifact_id'],step['run'],name)
+          verify_artifact(q['bridge_helper']['artifact_id'],q['bridge_helper']['run'],'SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL')
+          # Original JO ZIP is present in Library, not an Actions archive. Recover
+          # byte-identical input with the immutable original PUBLIC-only builder
+          # statements. Do NOT execute the unrelated Local or JO Update output.
+          p=P('original-builder/release-ops/qa-public-disaster-20261202/build_exact_remote.py')
+          assert subprocess.check_output(['git','-C','original-builder','rev-parse','HEAD'],text=True).strip()==q['origin']['restore_source_commit']
+          nodes=ast.parse(p.read_text(encoding='utf-8')).body
+          def assigns(n,k):return isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id==k for t in n.targets)
+          start=next(i for i,n in enumerate(nodes) if assigns(n,'base') and ast.unparse(n.value)=='public.read_bytes()')
+          end=next(i for i,n in enumerate(nodes) if i>start and assigns(n,'update'))
+          names={'H','J','TREE','CANON','srcsha','report'}
+          prefix=[n for n in nodes[:start] if isinstance(n,(ast.Import,ast.ImportFrom,ast.FunctionDef)) or any(assigns(n,k) for k in names)]
+          ns={'__file__':str(p.resolve()),'public':r/'jo-original-inputs/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip','public_update':r/'jo-original-inputs/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip'}
+          exec(compile(ast.Module(body=prefix+nodes[start:end],type_ignores=[]),str(p),'exec'),ns)
+          jo=ns['pack'](ns['d'])
+          assert H(jo)==q['origin']['sha256'],'ORIGINAL_JO_BYTE_RECOVERY_FAILED'
+          scope=r/'origin-fixture';scope.mkdir();(scope/'origin-clean-fixture.zip').write_bytes(jo)
+          for step,folder in zip(q['steps'][1:],['jw-original','jx-original']):
+              src=r/folder/step['file'];assert H(src.read_bytes())==step['sha256']
+              dec=json.loads((r/(folder.split('-')[0]+'-decision')/'release-decision.json').read_bytes())
+              assert dec['factory_validated_same_zip'] is True and dec['built_inside_factory'] is True and step['sha256'] in dec['candidate_zip_sha256'] and str(dec['producer_run_id'])==str(dec['factory_gate_run_id'])==step['run'] and dec['production_authorized'] is False
+              shutil.copyfile(src,r/'exact-public'/step['file'])
+          for step in q['steps']:
+              f=r/'exact-public'/step['file'];assert H(f.read_bytes())==step['sha256']
+              with zipfile.ZipFile(f) as z:
+                  assert z.testzip() is None;m=json.loads(z.read('manifest.json'))
+                  assert m['version']==step['version'] and m['target_managed_tree_sha256']==step['tree']
+          helper=q['bridge_helper'];he=r/'original-bridge-helper/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip'
+          assert H(he.read_bytes())==helper['outer_sha256']
+          with zipfile.ZipFile(he) as z:web=z.read('artifacts/local/web.zip')
+          assert H(web)==helper['web_sha256']
+          out=r/'bridge-helper';out.mkdir()
+          with zipfile.ZipFile(io.BytesIO(web)) as z:
+              for n,pin in helper['files'].items():
+                  data=z.read('src/Domain/PublicEdge/'+n);assert H(data)==pin;(out/n).write_bytes(data)
+          q['jo_input_recovered_byte_identical']=True
+          (scope/'origin-receipt.json').write_text(json.dumps(q,indent=2)+'\n')
+          print('PASS exact original JO input identity; exact three original updates; no new release package',flush=True)
+          PY
+      - name: One persistent Public installation and database across Foundation, JW and JX
+        run: python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/test_first_transition.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-PUBLIC-JO-JT-JW-JX-RECEIVER-CONTINUITY-QA-RECEIPT-ONLY
+          path: ${{ runner.temp }}/receiver-continuity.json
+          if-no-files-found: warn
+          retention-days: 90
