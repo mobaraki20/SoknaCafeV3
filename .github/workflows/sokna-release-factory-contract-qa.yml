@@ -13,6 +13,13 @@ on:
       - '.github/workflows/sokna-release-factory.yml'
       - '.github/workflows/sokna-release-factory-contract-qa.yml'
   workflow_dispatch:
+    inputs:
+      component:
+        description: 'Select the changed component for synthetic contract QA only'
+        type: choice
+        options: [public, local]
+        default: local
+        required: true
 
 permissions:
   contents: read
@@ -26,6 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build NONINSTALLABLE synthetic Public format fixture and SHA manifest
+        if: inputs.component == 'public'
         shell: bash
         run: |
           set -euo pipefail
@@ -116,6 +124,65 @@ jobs:
           fixture.tearDown()
           print('PASS_TWO_TARGETS_AND_CLEAN_WITHOUT_HISTORICAL_INPUTS_AND_NEGATIVE_CONTROLS', [p['sha256'] for p in packages])
           PY
+      - name: Build Local Web and Maintenance release sets from registered synthetic source
+        if: inputs.component != 'public'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p fake-producer
+          python3 - <<'PY'
+          import hashlib,json,pathlib,shutil,sys,subprocess,zipfile,os
+          sys.path.insert(0,'release-ops/tests')
+          from test_audit import ReleaseAudit
+          from audit import audit
+          from candidate_admission import inspect
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          fixture=ReleaseAudit();fixture.setUp()
+          source,cp,active,register,identity,policy=fixture.local_registered_source()
+          builder='release-ops/qa-local-public-field-ux-20261202/local-231hf-private-pair/build_local_qa_pair.py'
+          def args(mode,version,out):
+              return [sys.executable,builder,mode,'--source',str(source),'--checkpoint',cp,'--version',version,'--out',str(out),'--active',str(active),'--register',str(register),'--identity-contract',str(identity),'--identity-contract-sha256',h(identity.read_bytes())]
+          entries=[]
+          for code in ('231za','231zb'):
+              version=f'3.0.0-g6.2-workspace.{code}-synthetic-origin-qa'
+              out=fixture.dir/code
+              subprocess.run(args('--clean-from-source',version,out),check=True)
+              r=json.loads((out/'factory-build-receipt.json').read_bytes());p=fixture.dir/r['web_file'];shutil.copyfile(out/r['web_file'],p)
+              entries.append(dict(file=p.name,sha256=r['web_sha256'],source_archive_sha256=r['web_sha256'],origin='full',identity=r['target'],evidence={}))
+          catalog=fixture.dir/'origins.json';catalog.write_text(json.dumps(dict(entries=entries,synthetic_only=True,production_authorized=False)));pin=h(catalog.read_bytes())
+          source,cp,active,register,identity,policy=fixture.local_registered_source(append_migration=True)
+          def update_args(version,out,seq):
+              return args('--update-from-source',version,out)+['--origin-catalog',str(catalog),'--origin-catalog-sha256',pin,'--maintenance-contract',str(policy),'--maintenance-contract-sha256',h(policy.read_bytes()),'--sequence',str(seq),'--created-at','2026-12-07T00:00:00Z','--expires-at','2031-12-07T00:00:00Z']
+          packages=[];supporting=[]
+          for seq,code in enumerate(('231zq','231zr'),1):
+              version=f'3.0.0-g6.2-workspace.{code}-synthetic-contract-qa'
+              out=fixture.dir/code;up=fixture.dir/('update-'+code)
+              subprocess.run(args('--clean-from-source',version,out),check=True)
+              subprocess.run(update_args(version,up,seq),check=True)
+              w=json.loads((out/'factory-build-receipt.json').read_bytes());u=json.loads((up/'factory-build-receipt.json').read_bytes())
+              assert w['previous_package_inputs']==[] and w['native_acceptance']=='NOT_RUN'
+              assert len(u['origins'])==2 and all(r['new_migrations']==['database/migrations/0002_synthetic.sql'] for r in u['origins'])
+              assert u['exact_maintenance_pair_qualification']=='NOT_RUN' and w['target']==u['target']
+              with zipfile.ZipFile(up/u['update_file']) as z:
+                  assert z.read('artifacts/local/web.zip')==(out/w['web_file']).read_bytes()
+                  m=json.loads(z.read('release-set.json'));assert m['database']['local']['migration_dag']==['0002_synthetic'] and m['for_install'] is False and m['production_pass'] is False
+              for kind,name,digest,folder in [('local-clean',w['web_file'],w['web_sha256'],out),('local-update',u['update_file'],u['update_sha256'],up)]:
+                  dest=pathlib.Path('fake-producer')/name;shutil.copyfile(folder/name,dest);assert h(dest.read_bytes())==digest
+                  packages.append(dict(file=name,sha256=digest,kind=kind,component='local',version=version))
+                  p=pathlib.Path('fake-producer')/f'{code}-{kind}-receipt.json';shutil.copyfile(folder/'factory-build-receipt.json',p);supporting.append(dict(file=p.name,sha256=h(p.read_bytes())))
+          badout=fixture.dir/'bad-update'
+          cmd=update_args(version,badout,3);cmd[cmd.index('--origin-catalog-sha256')+1]='0'*64
+          r=subprocess.run(cmd,capture_output=True,text=True);assert r.returncode and not badout.exists() and 'JSON_SHA_MISMATCH' in r.stderr
+          fixture.local_registered_source(append_migration=True,change_migration=True)
+          r=subprocess.run(update_args(version,badout,3),capture_output=True,text=True);assert r.returncode and not badout.exists() and 'ALREADY_APPLIED_MIGRATION_SQL_CHANGED' in r.stderr
+          fixture.local_registered_source(append_migration=True)
+          m=json.loads(policy.read_bytes());m['pre_update_backup_policy']['required']=False;policy.write_text(json.dumps(m))
+          r=subprocess.run(update_args(version,badout,3),capture_output=True,text=True);assert r.returncode and not badout.exists() and 'MAINTENANCE_BACKUP_POLICY' in r.stderr
+          contract=dict(schema='sokna-candidate-contract-v1',component='local',producer=dict(run_id='same_run',artifact='SOKNA-SYNTHETIC-POST-BUILD-CONTRACT-NOT-INSTALLABLE'),source_authority=dict(approved_checkpoint=cp,source_sha256=h(source.read_bytes())),packages=packages,supporting_files=supporting,production_authorized=False)
+          pathlib.Path('fake-producer/candidate-contract.json').write_text(json.dumps(contract))
+          fixture.tearDown()
+          print('PASS_LOCAL_TWO_TARGETS_EXACT_WEB_PAIR_APPEND_ONLY_MIGRATIONS_NEGATIVE_CONTROLS', [p['sha256'] for p in packages])
+          PY
       - name: Preserve original byte pair in current Actions run only
         uses: actions/upload-artifact@v4
         with:
@@ -156,9 +223,11 @@ jobs:
           assert d['track']=='registered-candidate'
           p=d['package_inputs']
           assert len(p)==4 and len({x['version'] for x in p})==2 and len({x['sha256'] for x in p})==4
-          assert all({x['kind'] for x in p if x['version']==v}=={'public-clean','public-update'} for v in {x['version'] for x in p})
+          component=d['component'] if 'component' in d else p[0]['kind'].split('-')[0]
+          assert component in ('local','public')
+          assert all({x['kind'] for x in p if x['version']==v}=={component+'-clean',component+'-update'} for v in {x['version'] for x in p})
           assert [x['sha256'] for x in p]==d['candidate_zip_sha256']
-          assert all(x['declared_update_contract']['baseline_qualification']=='NOT_PROVEN_BY_STATIC_AUDIT' and len(x['declared_update_contract']['declared_baseline_identities'])==2 for x in p if x['kind']=='public-update')
-          assert all(x['declared_update_contract'] is None for x in p if x['kind']=='public-clean')
+          assert all(x['declared_update_contract']['baseline_qualification']=='NOT_PROVEN_BY_STATIC_AUDIT' and len(x['declared_update_contract']['declared_baseline_identities'])==2 for x in p if x['kind'].endswith('-update'))
+          assert all(x['declared_update_contract'] is None for x in p if x['kind'].endswith('-clean'))
           print('PASS_TWO_TARGET_IDENTITIES_THROUGH_EXISTING_FACTORY_WITHOUT_HISTORICAL_REPLAY')
           PY

@@ -104,6 +104,39 @@ class ReleaseAudit(unittest.TestCase):
         active=self.dir/"active-source.json";active.write_bytes(j({"format":"sokna-release-active-source-v1","active_checkpoint":checkpoint,"components":{"public":{"file":source.name,"sha256":sha,"files":len(files),"migrations":count}}}))
         return source,checkpoint,active,register
 
+
+    def local_registered_source(self, append_migration=False, change_migration=False):
+        from source_gate import source_tree
+        src_version="3.0.0-g6.2-workspace.231jx-synthetic-source-qa"
+        ui=b"/* synthetic local UI */\n";ident="resources/release-identity-v1.json";prov="resources/build-provenance.json"
+        files={"VERSION.txt":(src_version+"\n").encode(),"bootstrap.php":b"<?php\n",
+               "public/index.php":b"<?php\n","public/setup/index.php":b"<?php\n","public/setup/api.php":b"<?php\n",
+               "public/assets/synthetic.css":ui,"database/migrations/0001_synthetic.sql":b"CREATE TABLE synthetic_qa(id INT);\n",
+               "resources/SHARED_STAFF_UI_MANIFEST.json":j({"schema":2,"contract":"shared-staff-ui-v2","artifact_sha256_algorithm":"shared-local-path-sha256-ledger-v2","runtime_dependency_on_local_assets":False,
+                 "artifact_sha256":a.sha(("public/assets/synthetic.css\0"+a.sha(ui)+"\n").encode()),"local_version":src_version,
+                 "files":[{"local_path":"public/assets/synthetic.css","public_path":"assets/synthetic.css","sha256":a.sha(ui),"size":len(ui)}],"host_exceptions":[]})}
+        if append_migration: files['database/migrations/0002_synthetic.sql']=b'CREATE TABLE synthetic_extra(id INT);\n'
+        if change_migration:files['database/migrations/0001_synthetic.sql']+=b'-- changed SQL\n'
+        inv="resources/local-managed-files-v1.json"
+        files[inv]=j({"format":"sokna-local-managed-files-v1","schema_version":1,"files":sorted(set(files)|{inv,ident,prov})})
+        source=self.save(zip_bytes(files),"synthetic-local-source.zip")
+        sha=a.sha(source.read_bytes());cp="SYNTHETIC_QA_ONLY_NO_REAL_SOURCE";count=1+int(append_migration)
+        entry={"file":source.name,"zip_sha256":sha,"source_tree_sha256":source_tree({k:(a.sha(v),len(v)) for k,v in files.items()}),"file_count":len(files),"original_version":src_version,"migration_count":count}
+        register=self.dir/"local-source-register.json";register.write_bytes(j({"format":"sokna-release-source-register-v1","checkpoints":{cp:{"status":"SOURCE_ONLY_NOT_INSTALLABLE","sources":{"local":entry}}}}))
+        active=self.dir/"local-active-source.json";active.write_bytes(j({"format":"sokna-release-active-source-v1","active_checkpoint":cp,"components":{"local":{"file":source.name,"sha256":sha,"files":len(files),"migrations":count}}}))
+        contract=self.dir/"identity-contract.json";contract.write_bytes(j({"format":"sokna-release-component-identity-v1","schema_version":1,"component":"local",
+            "source":{"digest_excludes":[ident,prov]},"contracts":{"maintenance_control_protocol":"1.0","maintenance_web_adapter":"sokna-maintenance-web-adapter-v1","local_public_contract":1,"authority_epoch":"sokna-authority-epoch-v1"}}))
+        policy=self.dir/"maintenance-contract.json";policy.write_bytes(j(dict(format="sokna-maintenance-release-set-v2.1",schema_version="2.1",release_type="local_only",
+            compatibility={"allowed_intermediate_pairs":[],"client_build_window":{},"max_stagger_seconds":0,"protocol_window":{}},dependency_graph=[],
+            requirements={"maintenance_supervisor_min":"0.3.29","update_engine_min":"0.3.29"},
+            install_plan=[dict(component="local-web",phase=p,mutation=m) for p,m in (("preflight",False),("stage",False),("activate",True))],
+            mutation_policy={"guest":"queue","local":"drain_then_block","staff_public":"queue"},
+            pre_update_backup_policy={"required":True,"system_recovery_snapshot_required":True,"on_failure":"reject_pre_mutation","recent_local_verified_max_age_seconds":86400,"require_remote_verified_before_db_boundary":False},
+            database={"local":{"rollback_after_boundary":"forbidden","forward_boundary_phase":"db_forward_boundary"}},
+            recovery={"business_backup_restore":"clean_target_only","post_db":"retain_target_updater_forward_recovery_only","pre_db":"rollback_or_discard_allowed",
+                      "disaster_restore":"authority_epoch_reenrollment_required","machine_identity":"fresh_reprovision_required","public_reenrollment":"credential_rotation_and_authority_epoch_required"})))
+        return source,cp,active,register,contract,policy
+
     def local(self, edit=None, files_edit=None):
         version = "3.0.0-g6.2-workspace.231zz-r258"
         files = {"VERSION.txt": (version + "\n").encode(),

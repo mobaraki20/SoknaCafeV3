@@ -80,7 +80,208 @@ def build(a):
     assert readzip(update)['artifacts/local/web.zip']==(a.out/cn).read_bytes()
     receipt={'status':'QA_PAIR_SOURCE_AND_BYTE_PARITY_PASS_NOT_INSTALL','production_authorized':False,'operator_install_allowed':False,'native_acceptance':'NOT_RUN','factory_workflow_executed':False,'version':VERSION,'source_parent_sha256':PARENT,'local_source_pins_sha256':LOCAL_PINS,'public_source_pins_sha256':PUBLIC_PINS,'managed_files':len(local),'migrations':len(mig(local)),'target_tree_sha256':tree(local),'canonical_source_tree_sha256':meta['source']['canonical_tree_sha256'],'shared_manifest_sha256':H(sharedbytes),'shared_manifest_ledger_sha256':shared['artifact_sha256'],'functional_changes':sorted(FUNCTIONAL),'metadata_changes':sorted(META),'all_remaining_parent_files_unchanged':True,'exact_clean_equals_update_inner_web':True,'supported_baselines':m['supported_baselines'],'packages':{cn:H(web),un:H(update)},'target':m['targets']['local'],'qualification':'PRIVATE_STATIC_QA_ONLY'}
     (a.out/'receipt.json').write_bytes(J(receipt));print(json.dumps(receipt,indent=2))
+
+def need(ok,why):
+    if not ok: raise ValueError(why)
+
+def pinned_json(path,digest):
+    need(path.is_file() and not path.is_symlink() and re.fullmatch(r'[a-f0-9]{64}',digest or ''),'JSON_PIN_REQUIRED')
+    raw=path.read_bytes();need(H(raw)==digest,'JSON_SHA_MISMATCH')
+    return json.loads(raw)
+
+def local_ledger(files):
+    from db_gate import migrations
+    sql={P(n).stem:digest for n,digest in migrations(files).items()}
+    need(bool(sql),'LOCAL_MIGRATIONS_REQUIRED')
+    return sorted(sql),'migration-ledger-sha256-v1:'+H(''.join(n+'\0'+sql[n]+'\n' for n in sorted(sql)).encode())
+
+def exact_local_identity(files):
+    i=json.loads(files['resources/release-identity-v1.json'])
+    ids,fp=local_ledger(files)
+    return dict(release_id=i['release_set_id'],version=i['version'],managed_tree_sha256=tree(files),managed_files=len(files),
+        schema_fingerprint=fp,migration_head=ids[-1],authority_epoch_policy='preserved')
+
+def registered_web(source,checkpoint,version,active,register,registry,identity_file,identity_sha,shared=None,shared_sha=None):
+    """Same existing Web format; no previous product, Clean or Update package."""
+    import sys,tempfile
+    sys.path.insert(0,str(P(__file__).resolve().parents[2]))
+    from audit import audit,short_version_code
+    from intake import inspect_active
+    need(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{3,119}',version) and short_version_code(version).startswith('231')
+         and re.search(r'(?:^|-)qa(?:-|$)',version,re.I),'LOCAL_QA_VERSION_REQUIRED')
+    r=inspect_active(source,'local','local-clean',active,register,registry,version,checkpoint)
+    need(r['source_status']=='PASS' and r['database_status']=='PASS' and r['source_verified'] is True and r['production_authorized'] is False,
+         'LOCAL_SOURCE_INTAKE_FAILED:'+','.join(r['errors']))
+    need(set(r['source_release_blockers'])<= {'LOCAL_MAINTENANCE_TARGET_INVENTORY_INCOMPLETE'},'LOCAL_SOURCE_RELEASE_BLOCKER')
+    raw=source.read_bytes();need(H(raw)==r['source_sha256'],'LOCAL_SOURCE_CHANGED')
+    f=readzip(raw)
+    generated={'resources/release-identity-v1.json','resources/build-provenance.json'}
+    inv=json.loads(f['resources/local-managed-files-v1.json'])
+    need(inv['format']=='sokna-local-managed-files-v1' and inv['schema_version']==1
+         and sorted(inv['files'])==sorted(set(f)|generated),'LOCAL_SOURCE_INVENTORY_SCOPE')
+    need(not any(n in f for n in ('config.php','install.lock','public/config.php','release-set.json','manifest.json')) and
+         not any(n.startswith(('storage/','var/','data/','.git/')) for n in f),'LOCAL_PRIVATE_STATE')
+    need(not any(re.search(rb'\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}|\$argon2(?:id|i)\
+    for k in ('parent','local','public','local-pins','public-pins','preview','out'):p.add_argument('--'+k,type=P,required=True)
+    build(p.parse_args())
+,v) for v in f.values()),'LOCAL_EMBEDDED_CREDENTIAL_HASH')
+    i=pinned_json(identity_file,identity_sha)
+    need(i['format']=='sokna-release-component-identity-v1' and i['schema_version']==1 and i['component']=='local'
+         and set(i['source']['digest_excludes'])==generated,'LOCAL_IDENTITY_CONTRACT')
+    contracts=i['contracts']
+    need(contracts.get('maintenance_control_protocol')=='1.0' and contracts.get('maintenance_web_adapter')=='sokna-maintenance-web-adapter-v1'
+         and contracts.get('local_public_contract')==1 and contracts.get('authority_epoch')=='sokna-authority-epoch-v1','LOCAL_OWNER_CONTRACT')
+    if 'resources/release-identity-v1.json' in f:
+        need(json.loads(f['resources/release-identity-v1.json'])['contracts']==contracts,'LOCAL_SOURCE_CONTRACT_DRIFT')
+    n='resources/SHARED_STAFF_UI_MANIFEST.json'
+    need((shared is None)==(shared_sha is None),'LOCAL_SHARED_PIN_REQUIRED')
+    sm=pinned_json(shared,shared_sha) if shared is not None else json.loads(f[n])
+    need(sm['schema']==2 and sm['contract']=='shared-staff-ui-v2' and sm['runtime_dependency_on_local_assets'] is False and
+         sm['artifact_sha256_algorithm']=='shared-local-path-sha256-ledger-v2','LOCAL_SHARED_FORMAT')
+    common=sm['files'];exceptions=sm['host_exceptions']
+    need(bool(common) and len({x['local_path'] for x in common+exceptions})==len(common+exceptions),'LOCAL_SHARED_ROWS')
+    for row in common:
+        v=f[row['local_path']];need(H(v)==row['sha256'] and len(v)==row['size'],'LOCAL_SHARED_FILE_DRIFT')
+    for row in exceptions:
+        v=f[row['local_path']];need(H(v)==row['local_sha256'] and len(v)==row['local_size_bytes'],'LOCAL_SHARED_EXCEPTION_DRIFT')
+    need(H(''.join(x['local_path']+'\0'+x['sha256']+'\n' for x in sorted(common,key=lambda x:x['local_path'])).encode())==sm['artifact_sha256'],'LOCAL_SHARED_LEDGER_DRIFT')
+    before=dict(f);rid='sokna-qa-only-'+version
+    sm['local_version']=version;f[n]=(json.dumps(sm,ensure_ascii=False,sort_keys=True,indent=2)+'\n').encode()
+    f['VERSION.txt']=(version+'\n').encode()
+    canonical={n:v for n,v in f.items() if n not in generated}
+    ident=dict(format='sokna-release-component-identity-v1',schema_version=1,component='local',version=version,release_set_id=rid,
+        contracts=contracts,baseline={'mode':'exact_compatible_allowlist','source_versions':[]},
+        qualification={'tier':'QUARANTINED_EXACT_CANDIDATE','claim_rule':'QA only; NOT INSTALL'},
+        source=dict(canonical_file_count=len(canonical),managed_file_count=len(set(f)|generated),canonical_tree_sha256=tree(canonical,True),
+                    digest_excludes=sorted(generated),digest_algorithm='sha256(path\\0size\\0file_sha256\\n), lexical path order',
+                    source_ref='Exact cumulative QA source SHA256:'+H(raw)))
+    f['resources/release-identity-v1.json']=J(ident)
+    f['resources/build-provenance.json']=J(dict(format='sokna-build-provenance-v1',version=version,release_set_id=rid,
+        classification='QUARANTINED_EXACT_CANDIDATE',consolidated_source_sha256=H(raw),identity_contract_sha256=identity_sha,
+        scope='Registered cumulative Local Web QA only',operator_warning='NOT INSTALL; native and field acceptance NOT RUN',
+        production_host_install_verified=False,target_host_install_verified=False,installed_host_accepted=False,full_business_acceptance=False,
+        staff_accounts_included=False,production_authorized=False))
+    allowed=generated|{n,'VERSION.txt'}
+    need(set(f)==set(inv['files']) and all(f[n]==v for n,v in before.items() if n not in allowed),'LOCAL_FUNCTIONAL_SOURCE_DRIFT')
+    ids,fp=local_ledger(f);need(len(ids)==r['migration_count'],'LOCAL_MIGRATION_COUNT')
+    web=zipbytes(f);name='LOCAL-'+short_version_code(version).upper()+'-CLEAN-WEB-QA-NOT-INSTALL.zip'
+    with tempfile.TemporaryDirectory() as td:
+        p=P(td)/name;p.write_bytes(web);checked=audit(p,expected_kind='local-clean',expected_sha=H(web),registry=registry)
+        need(checked['static']=='PASS' and checked['version']==version and checked['release_authorized'] is False,'LOCAL_WEB_AUDIT_FAILED:'+','.join(checked['errors']))
+    proof=dict(status='REGISTERED_SOURCE_LOCAL_WEB_QA_ONLY',checkpoint=checkpoint,source_sha256=H(raw),version=version,
+        web_file=name,web_sha256=H(web),target=exact_local_identity(f),migrations=len(ids),migration_manifest_sha256=r['migration_manifest_sha256'],
+        identity_contract_sha256=identity_sha,shared_manifest_sha256=H(f[n]),functional_source_drift=0,previous_package_inputs=[],
+        native_acceptance='NOT_RUN',production_authorized=False,operator_authorized=False)
+    return f,web,proof
+
+def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_sha,policy_path,policy_sha,sequence,created,expires):
+    """Construct the existing v2.1 release-set envelope; no historical target ZIP."""
+    import tempfile
+    from audit import audit,short_version_code
+    from db_gate import analyze
+    from datetime import datetime
+    def date(v):
+        need(re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z',v or ''),'RELEASE_TIMESTAMP')
+        return datetime.fromisoformat(v.replace('Z','+00:00'))
+    need(isinstance(sequence,int) and sequence>0 and date(created)<date(expires),'RELEASE_SEQUENCE_OR_EXPIRY')
+    cat=pinned_json(catalog,catalog_sha);policy=pinned_json(policy_path,policy_sha)
+    need(policy['format']=='sokna-maintenance-release-set-v2.1' and str(policy['schema_version'])=='2.1' and policy['release_type']=='local_only','MAINTENANCE_CONTRACT_FORMAT')
+    need(policy['pre_update_backup_policy']['required'] is True and policy['pre_update_backup_policy']['system_recovery_snapshot_required'] is True
+         and policy['pre_update_backup_policy']['on_failure']=='reject_pre_mutation','MAINTENANCE_BACKUP_POLICY')
+    need(policy['database']['local']['rollback_after_boundary']=='forbidden' and policy['database']['local']['forward_boundary_phase']=='db_forward_boundary'
+         and policy['recovery']['post_db']=='retain_target_updater_forward_recovery_only'
+         and policy['recovery']['business_backup_restore']=='clean_target_only','MAINTENANCE_RECOVERY_POLICY')
+    need(policy['install_plan']==[dict(component='local-web',mutation=False,phase='preflight'),dict(component='local-web',mutation=False,phase='stage'),dict(component='local-web',mutation=True,phase='activate')],'MAINTENANCE_INSTALL_PLAN')
+    req=policy['requirements'];need(set(req)=={'maintenance_supervisor_min','update_engine_min'} and all(re.fullmatch(r'\d+\.\d+\.\d+',v) for v in req.values()),'MAINTENANCE_MINIMUMS')
+    synthetic=proof['checkpoint']=='SYNTHETIC_QA_ONLY_NO_REAL_SOURCE'
+    need(cat.get('synthetic_only') is synthetic and cat.get('production_authorized') is False and 0<len(cat['entries'])<=32,'LOCAL_ORIGIN_SCOPE')
+    def item(row):
+        n=row['file'];pin=row['sha256']
+        need(re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',n) and n not in ('.','..'),'LOCAL_ORIGIN_NAME')
+        p=catalog.parent/n;need(p.is_file() and not p.is_symlink() and re.fullmatch(r'[a-f0-9]{64}',pin),'LOCAL_ORIGIN_PIN')
+        buf=p.read_bytes();need(H(buf)==pin,'LOCAL_ORIGIN_SHA');return p,buf
+    bases=[];evidence=[];added=set()
+    for row in cat['entries']:
+        need(row['origin'] in ('full','delta','adoption') and row['source_archive_sha256']==row['sha256'],'LOCAL_ORIGIN_PROVENANCE')
+        p,buf=item(row);a=audit(p,expected_kind='local-clean',expected_sha=row['sha256'],registry=registry)
+        need(a['static']=='PASS' and a['release_authorized'] is False,'LOCAL_ORIGIN_WEB_AUDIT_FAILED')
+        old=readzip(buf);identity=exact_local_identity(old);need(row['identity']==identity and identity['version']!=proof['version'],'LOCAL_ORIGIN_IDENTITY')
+        db=analyze(source,'local',proof['checkpoint'],register,p,'source',row['sha256'])
+        need(db['static']=='PASS','LOCAL_ORIGIN_SQL_LINEAGE_FAILED:'+','.join(db['errors']))
+        pins=[];pair=None
+        if synthetic:
+            need(not row.get('evidence'),'SYNTHETIC_ORIGIN_MUST_NOT_CLAIM_NATIVE')
+        else:
+            ev=row['evidence'];need(set(ev)=={'normal_bridge','maintenance_source'},'LOCAL_ORIGIN_EVIDENCE_REQUIRED')
+            br=json.loads(item(ev['normal_bridge'])[1]);pr=json.loads(item(ev['maintenance_source'])[1])
+            need(br.get('status')=='PASS' and br.get('origin_tree_sha256')==identity['managed_tree_sha256']
+                 and br.get('fault')=='none' and br.get('phase')=='COMMITTED' and br.get('disposable_only') is True
+                 and br.get('independent_restore') is True and br.get('account_rows_unchanged') is True
+                 and br.get('restored_account_rows_unchanged') is True and br.get('distribution_authorized') is False,
+                 'LOCAL_ORIGIN_BRIDGE_EVIDENCE_MISMATCH')
+            need(pr.get('fixed_pair_input_verified') is True and pr.get('published_exe_binary_tested') is True
+                 and pr.get('exact_source_bytes') is True and pr.get('distribution_authorized') is False
+                 and re.fullmatch(r'\d+\.\d+\.\d+',pr.get('maintenance_version',''))
+                 and all(re.fullmatch(r'[a-f0-9]{64}',pr.get(k,'')) for k in ('fixed_engine_sha256','fixed_supervisor_sha256')),
+                 'LOCAL_MAINTENANCE_PAIR_EVIDENCE_MISMATCH')
+            ver=tuple(map(int,pr['maintenance_version'].split('.')))
+            need(all(ver>=tuple(map(int,v.split('.'))) for v in req.values()),'LOCAL_PAIR_BELOW_MINIMUM')
+            pair={k:pr[k] for k in ('maintenance_version','fixed_engine_sha256','fixed_supervisor_sha256')}
+            pins=[ev[x]['sha256'] for x in sorted(ev)]
+        bases.append({'local':identity})
+        evidence.append(dict(identity=identity,source_archive_sha256=row['sha256'],evidence_sha256=pins,exact_pair=pair,
+            capability_scope='SYNTHETIC_NO_NATIVE_CLAIM' if synthetic else 'PINNED_NORMAL_BRIDGE_ORIGIN_ONLY',
+            target_fault_qualification='NOT_RUN',new_migrations=db['new_migrations']))
+        added.update(P(n).stem for n in db['new_migrations'])
+    need(len({x['local']['managed_tree_sha256'] for x in bases})==len(bases),'LOCAL_ORIGIN_DUPLICATE')
+    # Carry only stable contract fields; never inherit a historical target, qualification or version.
+    m={k:copy.deepcopy(policy[k]) for k in ('format','schema_version','release_type','compatibility','dependency_graph','requirements','install_plan','mutation_policy','pre_update_backup_policy','recovery')}
+    need(m['dependency_graph']==[] and m['mutation_policy']=={'guest':'queue','local':'drain_then_block','staff_public':'queue'},'LOCAL_MUTATION_POLICY')
+    m.update(release_set_id=proof['target']['release_id'],sequence=sequence,created_at=created,expires_at=expires,
+         for_install=False,production_pass=False,status='QA_ONLY_NOT_INSTALL',signature=None,
+         targets={'local':proof['target']},supported_baselines=bases,artifacts={'local-web':dict(path='artifacts/local/web.zip',sha256=H(web),size_bytes=len(web))},
+         database={'local':dict(forward_boundary_phase='db_forward_boundary',rollback_after_boundary='forbidden',migration_dag=sorted(added)),
+                   'public':dict(forward_boundary_phase='db_forward_boundary',rollback_after_boundary='forbidden',migration_dag=[])},
+         qualification={k:False for k in ('business_backup_consistency_real_mariadb','canary','real_mariadb','real_windows','recovery_console_web_down','real_public_host','clean_machine_remote_restore','remote_vault_real_host')},
+         qa_notes=dict(scope='QA_ONLY_NOT_INSTALL',operator_install_allowed=False,cafe_production_approved=False,field_install_verified=False,
+                       current_web_sha256=H(web),source_sha256=proof['source_sha256'],maintenance_contract_sha256=policy_sha,
+                       installation='NOT INSTALL',qualification_scope='Exact target Windows/panel/fault acceptance NOT RUN'))
+    update=zipbytes({'release-set.json':J(m),'artifacts/local/web.zip':web})
+    name='LOCAL-'+short_version_code(proof['version']).upper()+'-UPDATE-QA-NOT-INSTALL.zip'
+    with tempfile.TemporaryDirectory() as td:
+        p=P(td)/name;p.write_bytes(update);q=audit(p,expected_kind='local-update',expected_sha=H(update),registry=registry,baseline_catalog=catalog)
+        need(q['static']=='PASS' and q['release_authorized'] is False and readzip(update)['artifacts/local/web.zip']==web,'LOCAL_UPDATE_AUDIT_FAILED:'+','.join(q['errors']))
+    result=dict(proof,status='REGISTERED_SOURCE_LOCAL_UPDATE_QA_ONLY',update_file=name,update_sha256=H(update),
+        origin_catalog_sha256=catalog_sha,maintenance_contract_sha256=policy_sha,origins=evidence,requirements=req,
+        previous_package_inputs=[r['source_archive_sha256'] for r in evidence],exact_maintenance_pair_qualification='NOT_RUN',
+        native_acceptance='NOT_RUN',operator_authorized=False,production_authorized=False)
+    return name,update,result
+
+def registered_main(argv,update=False):
+    import sys
+    p=argparse.ArgumentParser(description='Existing Local Web/Release Set QA from registered source; NOT INSTALL')
+    for n in ('source','out','identity-contract'):p.add_argument('--'+n,type=P,required=True)
+    for n in ('checkpoint','version','identity-contract-sha256'):p.add_argument('--'+n,required=True)
+    root=P(__file__).resolve().parents[2]
+    p.add_argument('--active',type=P,default=root/'active-source.json')
+    p.add_argument('--register',type=P,default=root/'source-register.json')
+    p.add_argument('--version-registry',type=P,default=root/'version-registry.json')
+    p.add_argument('--shared-manifest',type=P);p.add_argument('--shared-manifest-sha256')
+    if update:
+        for n in ('origin-catalog','maintenance-contract'):p.add_argument('--'+n,type=P,required=True)
+        for n in ('origin-catalog-sha256','maintenance-contract-sha256','created-at','expires-at'):p.add_argument('--'+n,required=True)
+        p.add_argument('--sequence',type=int,required=True)
+    a=p.parse_args(argv)
+    f,web,proof=registered_web(a.source,a.checkpoint,a.version,a.active,a.register,a.version_registry,a.identity_contract,a.identity_contract_sha256,a.shared_manifest,a.shared_manifest_sha256)
+    if update:
+        name,raw,proof=local_update_from_web(f,web,proof,a.source,a.register,a.version_registry,a.origin_catalog,a.origin_catalog_sha256,a.maintenance_contract,a.maintenance_contract_sha256,a.sequence,a.created_at,a.expires_at)
+    else:name,raw=proof['web_file'],web
+    a.out.mkdir(exist_ok=False);(a.out/name).write_bytes(raw);(a.out/'factory-build-receipt.json').write_bytes(J(proof));print(json.dumps(proof,indent=2))
+
 if __name__=='__main__':
+    import sys
+    if sys.argv[1:2] in (['--clean-from-source'],['--update-from-source']):
+        registered_main(sys.argv[2:],update=sys.argv[1]=='--update-from-source');sys.exit(0)
     p=argparse.ArgumentParser();
     for k in ('parent','local','public','local-pins','public-pins','preview','out'):p.add_argument('--'+k,type=P,required=True)
     build(p.parse_args())
