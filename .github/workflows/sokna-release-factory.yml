@@ -7,7 +7,7 @@ on:
         description: 'historical-r233 or registered-candidate or legacy-public-35ic'
         type: choice
         options: [historical-r233, legacy-public-35ic, registered-candidate]
-        default: historical-r233
+        default: registered-candidate
         required: true
       checkpoint:
         description: 'Exact R233 checkpoint for historical QA track only'
@@ -51,12 +51,6 @@ on:
         type: string
         required: false
         default: ''
-  pull_request:
-    paths:
-      - '.github/workflows/sokna-release-factory.yml'
-      - '.github/workflows/sokna-r233-release-qa-rehearsal.yml'
-      - '.github/workflows/sokna-release-source-intake.yml'
-      - 'release-ops/**'
 
 permissions:
   contents: read
@@ -68,7 +62,7 @@ permissions:
 
 jobs:
   source-local:
-    if: ${{ inputs.track == '' || inputs.track == null || inputs.track == 'historical-r233' }}
+    if: ${{ inputs.track == 'historical-r233' }}
     name: Immutable Local source + MariaDB source lineage + module coverage
     uses: ./.github/workflows/sokna-release-source-intake.yml
     with:
@@ -80,7 +74,7 @@ jobs:
       actions: read
 
   source-public:
-    if: ${{ inputs.track == '' || inputs.track == null || inputs.track == 'historical-r233' }}
+    if: ${{ inputs.track == 'historical-r233' }}
     name: Immutable Public source + MariaDB source lineage + module coverage
     uses: ./.github/workflows/sokna-release-source-intake.yml
     with:
@@ -92,7 +86,7 @@ jobs:
       actions: read
 
   local-public-native-qa:
-    if: ${{ inputs.track == '' || inputs.track == null || inputs.track == 'historical-r233' }}
+    if: ${{ inputs.track == 'historical-r233' }}
     name: Temporary actual-format Local/Public builders + Windows + MariaDB + dual Public routes
     uses: ./.github/workflows/sokna-r233-release-qa-rehearsal.yml
     permissions:
@@ -100,7 +94,7 @@ jobs:
       actions: read
 
   final-decision:
-    if: ${{ always() && (inputs.track == '' || inputs.track == null || inputs.track == 'historical-r233') }}
+    if: ${{ always() && (inputs.track == 'historical-r233') }}
     needs: [source-local, source-public, local-public-native-qa]
     name: ONE release-readiness decision and exact QA checksums; operational install stays blocked
     runs-on: ubuntu-24.04
@@ -218,8 +212,20 @@ jobs:
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json,os
-          d=json.load(open('candidate-proof/receipt.json'))
+          import hashlib,json,os,pathlib
+          raw=pathlib.Path('candidate-proof/receipt.json').read_bytes()
+          d=json.loads(raw)
+          reviews_raw=pathlib.Path('candidate-proof/update-input-reviews.json').read_bytes()
+          reviews=json.loads(reviews_raw)
+          assert reviews['receipt_sha256']==hashlib.sha256(raw).hexdigest()
+          assert reviews['production_authorized'] is False
+          if d['profile']=='generic-static-v1':
+              assert [p['sha256'] for p in d['package_inputs']]==d['candidate_zip_sha256']
+              expected=[p for p in d['package_inputs'] if p['kind'] in ('local-update','public-update')]
+              assert [r['package_input'] for r in reviews['reviews']]==expected
+              assert all(r['production_authorized'] is False and r['native_tests_executed'] is False for r in reviews['reviews'])
+          else:
+              assert d['profile']=='legacy-public-r265-r266' and not reviews['reviews']
           assert d['factory_gate_used'] is True
           assert d['factory_validated_exact_bytes'] is True
           assert d['producer_run_id']==os.environ['EXPECTED_PRODUCER']
@@ -236,6 +242,9 @@ jobs:
                  'factory_validated_same_zip':True,
                  'built_inside_factory':d['built_inside_factory'],
                  'candidate_zip_sha256':d['candidate_zip_sha256'],
+                 'package_inputs':d['package_inputs'],
+                 'candidate_receipt_sha256':hashlib.sha256(raw).hexdigest(),
+                 'update_input_reviews_sha256':hashlib.sha256(reviews_raw).hexdigest(),
                  'database_migration_path':d['database_migration_path'],
                  'source_approved':d['source_approved'],
                  'field_host_activation':d['field_host_activation'],

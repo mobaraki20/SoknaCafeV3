@@ -1,6 +1,10 @@
 name: SOKNA Release Factory End-to-End Contract QA - SYNTHETIC ONLY
 
 on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths:
+      - '.github/workflows/sokna-release-factory-contract-qa.yml'
   pull_request:
     paths:
       - 'release-ops/candidate_admission.py'
@@ -31,10 +35,13 @@ jobs:
           sys.path.insert(0,'release-ops/tests')
           from test_audit import ReleaseAudit
           fixture=ReleaseAudit();fixture.setUp()
-          p=fixture.public(version='3.0.0-g3.6-workspace.35zz-synthetic-contract-qa')
-          dest=pathlib.Path('fake-producer/SOKNA-SYNTHETIC-NOT-FOR-INSTALL.zip')
-          shutil.copyfile(p,dest)
-          sha=hashlib.sha256(dest.read_bytes()).hexdigest()
+          packages=[]
+          for code in ('35zq','35zr'):
+              version=f'3.0.0-g3.6-workspace.{code}-synthetic-contract-qa'
+              p=fixture.public(version=version)
+              dest=pathlib.Path(f'fake-producer/SOKNA-SYNTHETIC-{code}-NOT-FOR-INSTALL.zip')
+              shutil.copyfile(p,dest)
+              packages.append({'file':dest.name,'sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'kind':'public-update','component':'public','version':version})
           contract={
             'schema':'sokna-candidate-contract-v1',
             'component':'public',
@@ -42,13 +49,12 @@ jobs:
                         'artifact':'SOKNA-SYNTHETIC-POST-BUILD-CONTRACT-NOT-INSTALLABLE'},
             'source_authority':{'approved_checkpoint':'SYNTHETIC_QA_ONLY_NO_REAL_SOURCE',
                                 'source_sha256':'a'*64},
-            'packages':[{'file':dest.name,'sha256':sha,'kind':'public-update',
-                         'component':'public','version':'3.0.0-g3.6-workspace.35zz-synthetic-contract-qa'}],
+            'packages':packages,
             'production_authorized':False
           }
           pathlib.Path('fake-producer/candidate-contract.json').write_text(json.dumps(contract,sort_keys=True,indent=2)+'\n')
           fixture.tearDown()
-          print('PASS_CREATED_SYNTHETIC_PACKAGE_WITH_TRUE_POST_BUILD_SHA_NOT_FOR_INSTALL',sha)
+          print('PASS_CREATED_TWO_DISTINCT_SYNTHETIC_TARGETS_NOT_FOR_INSTALL', [p['sha256'] for p in packages])
           PY
       - name: Preserve original byte pair in current Actions run only
         uses: actions/upload-artifact@v4
@@ -70,3 +76,27 @@ jobs:
     permissions:
       contents: read
       actions: read
+
+  verify-synthetic-decision:
+    needs: [centralized-same-run-admission]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          path: decision
+      - name: Verify two distinct exact target inputs, no release authorization
+        run: |
+          python3 - <<'PY'
+          import json
+          d=json.load(open('decision/release-decision.json'))
+          assert d['factory_validated_same_zip'] is True and d['built_inside_factory'] is True
+          assert d['production_authorized'] is False and d['operator_package_created'] is False
+          assert d['track']=='registered-candidate'
+          p=d['package_inputs']
+          assert len(p)==2 and len({x['version'] for x in p})==len({x['sha256'] for x in p})==2
+          assert [x['sha256'] for x in p]==d['candidate_zip_sha256']
+          assert all(x['declared_update_contract']['baseline_qualification']=='NOT_PROVEN_BY_STATIC_AUDIT' for x in p)
+          print('PASS_TWO_TARGET_IDENTITIES_THROUGH_EXISTING_FACTORY_WITHOUT_HISTORICAL_REPLAY')
+          PY

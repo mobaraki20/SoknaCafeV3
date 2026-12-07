@@ -39,8 +39,8 @@ jobs:
       - name: Checkout immutable reviewed factory-tools (NOT old producer branch)
         uses: actions/checkout@v4
         with:
-          # QA branch only: exact cumulative source SHA grammar; 110 regression tests passed in 47168945872.
-          ref: 72736365c9cd857bb8e6d0a40b89ec5433bf30a0
+          # Owner-reviewed v86; immutable audit, candidate admission and input review (119 tests).
+          ref: 11d92bcc2632ad83d9200e351737eb6c532a4eff
           path: factory-tools
           persist-credentials: false
       - name: Check committed producer contract before selecting artifact
@@ -131,8 +131,22 @@ jobs:
             --factory-run-id "$GITHUB_RUN_ID" \
             --report candidate-receipt/receipt.json
           python3 - <<'PY'
-          import json
-          d=json.load(open('candidate-receipt/receipt.json'))
+          import hashlib,json,pathlib,subprocess,sys
+          receipt=pathlib.Path('candidate-receipt/receipt.json')
+          raw=receipt.read_bytes()
+          d=json.loads(raw)
+          reviews=[]
+          if d['profile']=='generic-static-v1':
+              assert [p['sha256'] for p in d['package_inputs']]==d['candidate_zip_sha256']
+              for p in d['package_inputs']:
+                  if p['kind'] not in ('local-update','public-update'):
+                      continue
+                  cmd=[sys.executable,'factory-tools/release-ops/qa-local-public-field-ux-20261202/native-qa-plan/check_native_qa_plan.py','review-update-input',str(pathlib.Path('actual-candidate')/p['file']),p['sha256'],p['kind'],'--candidate-receipt',str(receipt),'--receipt-sha256',hashlib.sha256(raw).hexdigest()]
+                  review=json.loads(subprocess.check_output(cmd,text=True))
+                  assert review['package_input']==p and review['production_authorized'] is False
+                  assert review['native_tests_executed'] is False
+                  reviews.append(review)
+          pathlib.Path('candidate-receipt/update-input-reviews.json').write_text(json.dumps({'receipt_sha256':hashlib.sha256(raw).hexdigest(),'reviews':reviews,'production_authorized':False},indent=2,sort_keys=True)+'\n')
           assert d['factory_gate_used'] is True
           assert d['factory_validated_exact_bytes'] is True
           assert d['production_authorized'] is False
@@ -162,6 +176,7 @@ jobs:
           name: SOKNA-FACTORY-SHARED-CANDIDATE-RECEIPT-ONLY
           path: |
             candidate-receipt/receipt.json
+            candidate-receipt/update-input-reviews.json
             candidate-receipt/README-FA.md
           if-no-files-found: ignore
           retention-days: 90
