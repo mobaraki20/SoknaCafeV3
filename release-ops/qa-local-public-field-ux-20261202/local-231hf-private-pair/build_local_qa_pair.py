@@ -121,10 +121,7 @@ def registered_web(source,checkpoint,version,active,register,registry,identity_f
          and sorted(inv['files'])==sorted(set(f)|generated),'LOCAL_SOURCE_INVENTORY_SCOPE')
     need(not any(n in f for n in ('config.php','install.lock','public/config.php','release-set.json','manifest.json')) and
          not any(n.startswith(('storage/','var/','data/','.git/')) for n in f),'LOCAL_PRIVATE_STATE')
-    need(not any(re.search(rb'\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}|\$argon2(?:id|i)\
-    for k in ('parent','local','public','local-pins','public-pins','preview','out'):p.add_argument('--'+k,type=P,required=True)
-    build(p.parse_args())
-,v) for v in f.values()),'LOCAL_EMBEDDED_CREDENTIAL_HASH')
+    need(not any(re.search(rb'\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}|\$argon2(?:id|i)\$',v) for v in f.values()),'LOCAL_EMBEDDED_CREDENTIAL_HASH')
     i=pinned_json(identity_file,identity_sha)
     need(i['format']=='sokna-release-component-identity-v1' and i['schema_version']==1 and i['component']=='local'
          and set(i['source']['digest_excludes'])==generated,'LOCAL_IDENTITY_CONTRACT')
@@ -192,6 +189,8 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
          and policy['recovery']['post_db']=='retain_target_updater_forward_recovery_only'
          and policy['recovery']['business_backup_restore']=='clean_target_only','MAINTENANCE_RECOVERY_POLICY')
     need(policy['install_plan']==[dict(component='local-web',mutation=False,phase='preflight'),dict(component='local-web',mutation=False,phase='stage'),dict(component='local-web',mutation=True,phase='activate')],'MAINTENANCE_INSTALL_PLAN')
+    q=policy['qualification']
+    need(isinstance(q['failure_matrix_cases_required'],int) and q['failure_matrix_cases_required']>0 and bool(q['failure_matrix_id']),'MAINTENANCE_FAILURE_MATRIX_CONTRACT_REQUIRED')
     req=policy['requirements'];need(set(req)=={'maintenance_supervisor_min','update_engine_min'} and all(re.fullmatch(r'\d+\.\d+\.\d+',v) for v in req.values()),'MAINTENANCE_MINIMUMS')
     synthetic=proof['checkpoint']=='SYNTHETIC_QA_ONLY_NO_REAL_SOURCE'
     need(cat.get('synthetic_only') is synthetic and cat.get('production_authorized') is False and 0<len(cat['entries'])<=32,'LOCAL_ORIGIN_SCOPE')
@@ -246,6 +245,7 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
          qa_notes=dict(scope='QA_ONLY_NOT_INSTALL',operator_install_allowed=False,cafe_production_approved=False,field_install_verified=False,
                        current_web_sha256=H(web),source_sha256=proof['source_sha256'],maintenance_contract_sha256=policy_sha,
                        installation='NOT INSTALL',qualification_scope='Exact target Windows/panel/fault acceptance NOT RUN'))
+    m['qualification'].update(failure_matrix_cases_required=q['failure_matrix_cases_required'],failure_matrix_id=q['failure_matrix_id'])
     update=zipbytes({'release-set.json':J(m),'artifacts/local/web.zip':web})
     name='LOCAL-'+short_version_code(proof['version']).upper()+'-UPDATE-QA-NOT-INSTALL.zip'
     with tempfile.TemporaryDirectory() as td:
@@ -257,6 +257,81 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
         native_acceptance='NOT_RUN',operator_authorized=False,production_authorized=False)
     return name,update,result
 
+
+def compose_clean(web,proof,inventory,inventory_sha,out):
+    """Reuse the existing split Clean delivery inventory, not any old Web ZIP.
+    Copy only original independent component files; no binary build or execution.
+    """
+    import shutil
+    d=pinned_json(inventory,inventory_sha)
+    synthetic=proof['checkpoint']=='SYNTHETIC_QA_ONLY_NO_REAL_SOURCE'
+    need(d['format']=='sokna-clean-delivery-inventory-v1' and d['component_rebuild'] is False
+         and d['operator_authorized'] is False and d['production_approved'] is False
+         and d.get('synthetic_only',False) is synthetic,'CLEAN_COMPONENT_INVENTORY_SCOPE')
+    def filehash(p):
+        h=hashlib.sha256()
+        with p.open('rb') as f:
+            for buf in iter(lambda:f.read(1024*1024),b''):h.update(buf)
+        return h.hexdigest()
+    files={}
+    for row in d['components']:
+        rel=row['path'];parts=P(rel).parts
+        need(re.fullmatch(r'[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+',rel) and '..' not in parts
+             and parts[0] in ('01-Prerequisites','03-Windows-Services','Evidence') and rel not in files,'CLEAN_COMPONENT_PATH')
+        p=inventory.parent/rel
+        need(p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(inventory.parent.resolve())
+             and filehash(p)==row['sha256'] and p.stat().st_size==row['size'],'CLEAN_COMPONENT_SHA_MISMATCH')
+        files[rel]=p
+    def doc(n):
+        return json.loads(files[n].read_bytes())
+    pre=doc('Evidence/prerequisites-artifact-index.json')
+    lock=doc('01-Prerequisites/QA-release-lock.json')
+    build=doc('Evidence/INSTALLER_BUILD.json')
+    shell=doc('Evidence/payload-manifest.json')
+    service=doc('Evidence/windows-services-component-manifest-v2.json')
+    need(pre['format']=='sokna-prerequisites-artifact-v1' and pre['schema_version']==1
+         and lock['format']=='sokna-windows-prerequisite-lock-v1' and lock['release_frozen'] is True,'CLEAN_PREREQUISITE_CONTRACT')
+    need(build['format']=='sokna-windows-services-installer-v4-build' and shell['format']=='sokna-windows-services-shell-v3'
+         and service['format']=='sokna-windows-component-manifest-v2'
+         and build['package_version']==shell['package_version']==service['package_version'],'CLEAN_SERVICES_CONTRACT')
+    pe='01-Prerequisites/'+pre['file'];se='03-Windows-Services/'+build['distributable']
+    need(pe in files and se in files and filehash(files[pe])==pre['sha256']
+         and filehash(files[se])==build['distributable_sha256'] and files[se].stat().st_size==build['distributable_size_bytes']
+         and filehash(files['Evidence/payload-manifest.json'])==build['shell_manifest_sha256'],'CLEAN_INDEPENDENT_EXECUTABLE_IDENTITY')
+    need({n for n in files if n.lower().endswith('.exe')}=={pe,se},'CLEAN_UNDECLARED_EXECUTABLE')
+    required={'runtime','print-agent','maintenance','maintenance-update-engine','maintenance-recovery-console'}
+    cm={x['component_id']:x for x in service['components']};sm={x['component_id']:x for x in shell['components']}
+    payload={x['path']:x for x in shell['files']}
+    need(set(cm)==set(sm)==required and len(cm)==len(service['components']) and len(sm)==len(shell['components']),'CLEAN_REQUIRED_COMPONENTS')
+    for k in required:
+        x=cm[k];y=sm[k];path=x['payload_primary']
+        need(x['required'] is True and x['version']==y['version'] and path==y['primary_path']
+             and payload[path]['sha256']==y['primary_sha256'] and re.fullmatch(r'[a-f0-9]{64}',y['primary_sha256']),'CLEAN_COMPONENT_VERSION_OR_SHA')
+    for x in cm.values():
+        for dep in x.get('dependencies',[]):
+            need(cm[dep['component_id']]['version']==dep['version'],'CLEAN_COMPONENT_DEPENDENCY')
+    if not synthetic:
+        identity=doc('Evidence/prerequisites-stable-identity-receipt.json')
+        need(identity['status']=='PASS_IDENTITY_ONLY' and identity['version']==pre['version']
+             and identity['stable_exe_sha256']==pre['sha256'] and identity['dependency_lock_sha256']==filehash(files['01-Prerequisites/QA-release-lock.json']),
+             'CLEAN_PREREQUISITE_IDENTITY_RECEIPT')
+        for p in (files[pe],files[se]):
+            with p.open('rb') as q:need(q.read(2)==b'MZ','CLEAN_EXECUTABLE_FORMAT')
+    need(H(web)==proof['web_sha256'],'CLEAN_COMPOSITION_WEB_SHA')
+    out.mkdir(exist_ok=False)
+    for rel,p in files.items():
+        dest=out/rel;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(p,dest)
+        need(filehash(dest)==filehash(p),'CLEAN_COMPONENT_COPY_DRIFT')
+    w='02-Web/'+proof['web_file'];(out/'02-Web').mkdir();(out/w).write_bytes(web)
+    result=dict(format='sokna-clean-delivery-inventory-v1',scope='SYNTHETIC_COMPOSITION_ONLY' if synthetic else 'REGISTERED_SOURCE_EXACT_COMPOSITION_QA_NOT_OPERATIONAL',
+        component_rebuild=False,package_acceptance='NOT_RUN',operator_authorized=False,production_approved=False,
+        synthetic_only=synthetic,web_sha256=proof['web_sha256'],component_input_inventory_sha256=inventory_sha,
+        prerequisite_version=pre['version'],windows_services_version=build['package_version'],
+        exact_component_identities={k:{'version':v['version'],'sha256':v['primary_sha256']} for k,v in sorted(sm.items())},
+        vendor_dependencies=lock['artifacts'],components=d['components']+[dict(path=w,sha256=H(web),size=len(web))])
+    (out/'DELIVERY-MANIFEST.json').write_bytes(J(result))
+    return H(J(result))
+
 def registered_main(argv,update=False):
     import sys
     p=argparse.ArgumentParser(description='Existing Local Web/Release Set QA from registered source; NOT INSTALL')
@@ -267,6 +342,8 @@ def registered_main(argv,update=False):
     p.add_argument('--register',type=P,default=root/'source-register.json')
     p.add_argument('--version-registry',type=P,default=root/'version-registry.json')
     p.add_argument('--shared-manifest',type=P);p.add_argument('--shared-manifest-sha256')
+    if not update:
+        p.add_argument('--component-inventory',type=P);p.add_argument('--component-inventory-sha256');p.add_argument('--composition-out',type=P)
     if update:
         for n in ('origin-catalog','maintenance-contract'):p.add_argument('--'+n,type=P,required=True)
         for n in ('origin-catalog-sha256','maintenance-contract-sha256','created-at','expires-at'):p.add_argument('--'+n,required=True)
@@ -275,7 +352,13 @@ def registered_main(argv,update=False):
     f,web,proof=registered_web(a.source,a.checkpoint,a.version,a.active,a.register,a.version_registry,a.identity_contract,a.identity_contract_sha256,a.shared_manifest,a.shared_manifest_sha256)
     if update:
         name,raw,proof=local_update_from_web(f,web,proof,a.source,a.register,a.version_registry,a.origin_catalog,a.origin_catalog_sha256,a.maintenance_contract,a.maintenance_contract_sha256,a.sequence,a.created_at,a.expires_at)
-    else:name,raw=proof['web_file'],web
+    else:
+        name,raw=proof['web_file'],web
+        pins=(a.component_inventory,a.component_inventory_sha256,a.composition_out)
+        need(all(pins) or not any(pins),'CLEAN_COMPONENT_INPUTS_REQUIRED_TOGETHER')
+        if all(pins):
+            proof['composition_manifest_sha256']=compose_clean(web,proof,*pins)
+            proof['composition_native_acceptance']='NOT_RUN'
     a.out.mkdir(exist_ok=False);(a.out/name).write_bytes(raw);(a.out/'factory-build-receipt.json').write_bytes(J(proof));print(json.dumps(proof,indent=2))
 
 if __name__=='__main__':

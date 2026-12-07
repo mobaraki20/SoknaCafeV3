@@ -154,13 +154,20 @@ jobs:
           def update_args(version,out,seq):
               return args('--update-from-source',version,out)+['--origin-catalog',str(catalog),'--origin-catalog-sha256',pin,'--maintenance-contract',str(policy),'--maintenance-contract-sha256',h(policy.read_bytes()),'--sequence',str(seq),'--created-at','2026-12-07T00:00:00Z','--expires-at','2031-12-07T00:00:00Z']
           packages=[];supporting=[]
+          inventory=fixture.local_independent_components()
           for seq,code in enumerate(('231zq','231zr'),1):
               version=f'3.0.0-g6.2-workspace.{code}-synthetic-contract-qa'
               out=fixture.dir/code;up=fixture.dir/('update-'+code)
-              subprocess.run(args('--clean-from-source',version,out),check=True)
+              composition=fixture.dir/('composition-'+code)
+              subprocess.run(args('--clean-from-source',version,out)+['--component-inventory',str(inventory),'--component-inventory-sha256',h(inventory.read_bytes()),'--composition-out',str(composition)],check=True)
               subprocess.run(update_args(version,up,seq),check=True)
               w=json.loads((out/'factory-build-receipt.json').read_bytes());u=json.loads((up/'factory-build-receipt.json').read_bytes())
               assert w['previous_package_inputs']==[] and w['native_acceptance']=='NOT_RUN'
+              dr=(composition/'DELIVERY-MANIFEST.json').read_bytes();d=json.loads(dr)
+              assert h(dr)==w['composition_manifest_sha256'] and d['component_rebuild'] is False and d['package_acceptance']=='NOT_RUN'
+              assert all(h((composition/x['path']).read_bytes())==x['sha256'] for x in d['components'])
+              assert d['web_sha256']==w['web_sha256']
+              p=pathlib.Path('fake-producer')/f'{code}-composition-receipt.json';p.write_bytes(dr);supporting.append(dict(file=p.name,sha256=h(dr)))
               assert len(u['origins'])==2 and all(r['new_migrations']==['database/migrations/0002_synthetic.sql'] for r in u['origins'])
               assert u['exact_maintenance_pair_qualification']=='NOT_RUN' and w['target']==u['target']
               with zipfile.ZipFile(up/u['update_file']) as z:

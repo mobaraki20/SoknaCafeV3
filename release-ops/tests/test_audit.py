@@ -132,10 +132,30 @@ class ReleaseAudit(unittest.TestCase):
             install_plan=[dict(component="local-web",phase=p,mutation=m) for p,m in (("preflight",False),("stage",False),("activate",True))],
             mutation_policy={"guest":"queue","local":"drain_then_block","staff_public":"queue"},
             pre_update_backup_policy={"required":True,"system_recovery_snapshot_required":True,"on_failure":"reject_pre_mutation","recent_local_verified_max_age_seconds":86400,"require_remote_verified_before_db_boundary":False},
+            qualification={"failure_matrix_cases_required":1,"failure_matrix_id":"SYNTHETIC_ONLY_NO_NATIVE"},
             database={"local":{"rollback_after_boundary":"forbidden","forward_boundary_phase":"db_forward_boundary"}},
             recovery={"business_backup_restore":"clean_target_only","post_db":"retain_target_updater_forward_recovery_only","pre_db":"rollback_or_discard_allowed",
                       "disaster_restore":"authority_epoch_reenrollment_required","machine_identity":"fresh_reprovision_required","public_reenrollment":"credential_rotation_and_authority_epoch_required"})))
         return source,cp,active,register,contract,policy
+
+
+    def local_independent_components(self):
+        # Non-executable bytes: an assembly fixture, not Windows services or QA identity claims.
+        root=self.dir/'independent-components';root.mkdir()
+        pe='01-Prerequisites/SYNTHETIC-prerequisites.exe';se='03-Windows-Services/SYNTHETIC-services.exe'
+        pre=b'NOT AN EXECUTABLE, synthetic prerequisite';svc=b'NOT AN EXECUTABLE, synthetic services'
+        ids=('runtime','print-agent','maintenance','maintenance-update-engine','maintenance-recovery-console')
+        shell={"format":"sokna-windows-services-shell-v3","package_version":"0.0.1","components":[dict(component_id=k,version="0.0.1",primary_path="fixture/"+k,primary_sha256=a.sha(k.encode())) for k in ids],"files":[dict(path="fixture/"+k,sha256=a.sha(k.encode()),size=len(k)) for k in ids]}
+        sb=j(shell)
+        cm={"format":"sokna-windows-component-manifest-v2","package_version":"0.0.1","components":[dict(component_id=k,version="0.0.1",required=True,payload_primary="fixture/"+k,dependencies=[]) for k in ids]}
+        files={pe:pre,se:svc,"Evidence/prerequisites-artifact-index.json":j(dict(format="sokna-prerequisites-artifact-v1",schema_version=1,version="0.0.2",file=pathlib.Path(pe).name,sha256=a.sha(pre))),
+            "01-Prerequisites/QA-release-lock.json":j(dict(format="sokna-windows-prerequisite-lock-v1",release_frozen=True,artifacts=[])),
+            "Evidence/INSTALLER_BUILD.json":j(dict(format="sokna-windows-services-installer-v4-build",package_version="0.0.1",distributable=pathlib.Path(se).name,distributable_sha256=a.sha(svc),distributable_size_bytes=len(svc),shell_manifest_sha256=a.sha(sb))),
+            "Evidence/payload-manifest.json":sb,"Evidence/windows-services-component-manifest-v2.json":j(cm)}
+        for n,b in files.items():
+            p=root/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
+        inv=root/'components.json';inv.write_bytes(j(dict(format="sokna-clean-delivery-inventory-v1",component_rebuild=False,operator_authorized=False,production_approved=False,synthetic_only=True,components=rows(files))))
+        return inv
 
     def local(self, edit=None, files_edit=None):
         version = "3.0.0-g6.2-workspace.231zz-r258"
