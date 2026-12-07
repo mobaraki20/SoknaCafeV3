@@ -120,7 +120,70 @@ def controlled_handoff(source_raw,clean_raw,update_raw):
  return cl,up,receipt
 
 
-def clean_from_source(source, checkpoint, version, out, active, register, registry, shared=None, shared_sha=None):
+
+def pinned_public_origins(catalog, digest, source, checkpoint, register, registry, original, version):
+ """Existing baseline catalog, with pinned original archive and route receipts.
+ Prior guarded-owner evidence is origin capability evidence, not acceptance of
+ a new target. Legacy origins lacking that capability must qualify separately.
+ """
+ import re
+ from audit import audit
+ from db_gate import analyze
+ def need(ok,msg):
+  if not ok: raise ValueError(msg)
+ raw=catalog.read_bytes()
+ need(re.fullmatch(r'[a-f0-9]{64}',digest or '') and H(raw)==digest,'ORIGIN_CATALOG_SHA_MISMATCH')
+ cat=json.loads(raw);entries=cat['entries']
+ need(isinstance(entries,list) and 0<len(entries)<=32,'ORIGIN_CATALOG_EMPTY_OR_TOO_LARGE')
+ synthetic=checkpoint=='SYNTHETIC_QA_ONLY_NO_REAL_SOURCE'
+ need(cat.get('production_authorized') is False and cat.get('synthetic_only') is synthetic,'ORIGIN_CATALOG_SCOPE')
+ def read_pinned(row):
+  name=row['file'];pin=row['sha256']
+  need(isinstance(name,str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',name) and name not in ('.','..'),'ORIGIN_FILE_NAME')
+  p=catalog.parent/name
+  need(p.is_file() and not p.is_symlink() and re.fullmatch(r'[a-f0-9]{64}',pin or ''),'ORIGIN_FILE_PIN')
+  buf=p.read_bytes();need(H(buf)==pin,'ORIGIN_FILE_SHA_MISMATCH')
+  return p,buf
+ result=[]
+ for row in entries:
+  need(row.get('origin') in ('full','delta','adoption'),'ORIGIN_LINEAGE_REQUIRED')
+  need(row['source_archive_sha256']==row['sha256'],'ORIGIN_ARCHIVE_PIN_MISMATCH')
+  p,buf=read_pinned(row)
+  checked=audit(p,expected_kind='public-clean',expected_sha=row['sha256'],registry=registry)
+  need(checked['static']=='PASS' and checked['release_authorized'] is False,'ORIGIN_CLEAN_AUDIT_FAILED')
+  old=readzip(buf);identity=json.loads(old['tools/clean-install-identity-v1.json'])
+  actual={'version':checked['version'],'managed_tree_sha256':TREE(managed(old))}
+  need(actual==row['identity'] and actual['version']!=version and identity['managed_tree_sha256']==actual['managed_tree_sha256'],'ORIGIN_IDENTITY_MISMATCH')
+  need({n:v for n,v in original.items() if stable(n)}=={n:v for n,v in old.items() if stable(n)},'ORIGIN_PROTECTED_FILE_DRIFT')
+  need({n:v for n,v in original.items() if recovery(n)}=={n:v for n,v in old.items() if recovery(n)},'ORIGIN_RECOVERY_FILE_DRIFT')
+  db=analyze(source,'public',checkpoint,register,p,'source',row['sha256'])
+  need(db['static']=='PASS','ORIGIN_SQL_LINEAGE_FAILED:'+','.join(db['errors']))
+  ev=row.get('evidence',[]);pins=[];routes=set();witness=set()
+  if synthetic:
+   need(not ev,'SYNTHETIC_ORIGIN_MUST_NOT_CLAIM_NATIVE_EVIDENCE')
+  else:
+   need(isinstance(ev,list) and len(ev)==2,'ORIGIN_TWO_ROUTE_EVIDENCE_REQUIRED')
+   for e in ev:
+    _,proofraw=read_pinned(e);proof=json.loads(proofraw)
+    need(proof.get('scope')=='GUARDED_CURRENT_OWNER_FIXTURE_ONLY'
+         and proof.get('native_acceptance')=='PASS_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY'
+         and proof.get('origin')==actual and proof.get('origin_zip_sha256')==row['sha256']
+         and proof.get('production_authorized') is False and proof.get('automatic_guarded_owner_backup_restore') is True
+         and proof.get('guarded_origin_backup_required') is True and proof.get('business_tables_preserved') is True
+         and proof.get('exact_update_committed') is True and proof.get('restart_before_commit') is True
+         and proof.get('route') in ('routine','emergency') and proof['route'] not in routes
+         and re.fullmatch(r'[a-f0-9]{64}',proof.get('target_sha256',''))
+         and re.fullmatch(r'[a-f0-9]{64}',proof.get('backup_sha256','')),'ORIGIN_CAPABILITY_EVIDENCE_MISMATCH')
+    routes.add(proof['route']);witness.add(proof['target_sha256']);pins.append(e['sha256'])
+   need(routes=={'routine','emergency'} and len(witness)==1,'ORIGIN_TWO_ROUTE_SAME_BYTES_REQUIRED')
+  result.append({'identity':actual,'origin':row['origin'],'source_archive_sha256':row['sha256'],
+       'capability_evidence_sha256':pins,'capability_evidence_scope':'SYNTHETIC_NO_NATIVE_CLAIM' if synthetic else 'PINNED_PRIOR_GUARDED_ORIGIN_ONLY',
+       'baseline_migration_count':db['baseline_migration_count'],'new_migrations':db['new_migrations'],
+       'target_transition_qualification':'NOT_RUN'})
+ need(len({(r['identity']['version'],r['identity']['managed_tree_sha256']) for r in result})==len(result),'DUPLICATE_ORIGIN_IDENTITY')
+ return result
+
+def clean_from_source(source, checkpoint, version, out, active, register, registry, shared=None, shared_sha=None, origin_catalog=None, origin_catalog_sha=None):
  """Current, registered-source Public Clean QA. No historical package input.
  Source/metadata pins are external; the output is always a new QA candidate,
  never a source approval, installed origin qualification or delivery receipt.
@@ -136,7 +199,10 @@ def clean_from_source(source, checkpoint, version, out, active, register, regist
       and short_version_code(version).startswith('35') and public_runtime_policy_required(version)
       and re.search(r'(?:^|-)qa(?:-|$)',version,re.I) is not None,'NEW_PUBLIC_QA_VERSION_REQUIRED')
  need((shared is None)==(shared_sha is None),'SHARED_MANIFEST_PIN_REQUIRED')
- report=inspect_active(source,'public','public-clean',active,register,registry,version,checkpoint)
+ need((origin_catalog is None)==(origin_catalog_sha is None),'ORIGIN_CATALOG_PIN_REQUIRED')
+ update=origin_catalog is not None
+ kind='public-update' if update else 'public-clean'
+ report=inspect_active(source,'public',kind,active,register,registry,version,checkpoint)
  need(report['source_status']=='PASS' and report['database_status']=='PASS'
       and report['source_verified'] is True and report['production_authorized'] is False,
       'SOURCE_INTAKE_FAILED:'+','.join(report['errors']))
@@ -144,6 +210,7 @@ def clean_from_source(source, checkpoint, version, out, active, register, regist
       'SOURCE_RELEASE_BLOCKER')
  raw=source.read_bytes();need(H(raw)==report['source_sha256'],'SOURCE_CHANGED_AFTER_INTAKE')
  original=readzip(raw)
+ origins=pinned_public_origins(origin_catalog,origin_catalog_sha,source,checkpoint,register,registry,original,version) if update else []
  need(not any(excluded(n) for n in original),'SOURCE_CONTAINS_EXCLUDED_STATE_OR_NONPRODUCT_FILES')
  meta='resources/SHARED_STAFF_UI_MANIFEST.json'
  owner='src/Update/emergency-owner-v1.json'
@@ -183,11 +250,12 @@ def clean_from_source(source, checkpoint, version, out, active, register, regist
  need(ex=={ident,provenance,'manifest.json'},'SOURCE_DIGEST_EXCLUSIONS_CHANGED')
  rid='sokna-qa-only-'+version
  i.update(version=version,release_set_id=rid,qualification={'tier':'QUARANTINED_EXACT_CANDIDATE','claim_rule':'QA only; NOT INSTALL; no native or operator acceptance'})
- # Clean declares no supported installed origin; an Update must supply its own exact allowlist.
+ # Target product bytes must be identical across Clean and Update. Exact
+ # origin allowlist is in the outer Update manifest, not target metadata.
  i['baseline']={'mode':'exact_compatible_allowlist','source_versions':[]}
  i['contracts']['public_managed_tree_policy']=POLICY
  v.update(version=version,release_set_id=rid,classification='QUARANTINED_EXACT_CANDIDATE',
-          consolidated_source_sha256=H(raw),scope='Registered cumulative source Public Clean QA only',
+          consolidated_source_sha256=H(raw),scope='Registered cumulative source Public QA only',
           operator_warning='NOT INSTALL; native and operator acceptance NOT RUN',
           production_host_install_verified=False,target_host_install_verified=False,
           installed_host_accepted=False,full_business_acceptance=False,
@@ -205,24 +273,36 @@ def clean_from_source(source, checkpoint, version, out, active, register, regist
  identity=dict(format='sokna-public-clean-install-identity-v1',component='public-edge',
       managed_tree_policy=POLICY,version=version,managed_tree_sha256=TREE(m),files=rows(m),protected_files=rows(protected))
  generated='tools/clean-install-identity-v1.json'
- clean=pack(d|{generated:J(identity)})
- name='PUBLIC-'+short_version_code(version).upper()+'-CLEAN-QA-NOT-INSTALL.zip'
+ if update:
+  manifest=dict(format='sokna-component-package-v1',schema_version=1,component='public-edge',version=version,
+      contracts=dict(local_public_contract=1,public_managed_tree_policy=POLICY),
+      compatibility=dict(supported_baselines=[r['identity'] for r in origins]),target_managed_tree_sha256=TREE(m),files=rows(m),qualification='QA_ONLY_NOT_INSTALL')
+  clean=pack({'manifest.json':J(manifest),**{'payload/'+n:b for n,b in m.items()}})
+ else:
+  clean=pack(d|{generated:J(identity)})
+ name='PUBLIC-'+short_version_code(version).upper()+'-'+('UPDATE' if update else 'CLEAN')+'-QA-NOT-INSTALL.zip'
  with tempfile.TemporaryDirectory() as td:
   p=P(td)/name;p.write_bytes(clean)
-  checked=audit(p,expected_kind='public-clean',expected_sha=H(clean),registry=registry)
+  checked=audit(p,expected_kind=kind,expected_sha=H(clean),registry=registry,baseline_catalog=origin_catalog if update else None)
   need(checked['static']=='PASS' and checked['release_authorized'] is False and checked['version']==version,
        'CLEAN_STATIC_AUDIT_FAILED:'+','.join(checked['errors']))
- proof=dict(status='REGISTERED_SOURCE_CLEAN_QA_ONLY',checkpoint=checkpoint,source_sha256=H(raw),
+ proof=dict(status='REGISTERED_SOURCE_UPDATE_QA_ONLY' if update else 'REGISTERED_SOURCE_CLEAN_QA_ONLY',checkpoint=checkpoint,source_sha256=H(raw),
        target=version,clean_file=name,clean_sha256=H(clean),tree=TREE(m),migrations=len(sql),
        migration_manifest_sha256=report['migration_manifest_sha256'],shared_manifest_sha256=H(sm),
        source_to_candidate_metadata={n:H(d[n]) for n in sorted({meta,ident,provenance})},
        generated_clean_identity_sha256=H(J(identity)),protected_files={n:H(b) for n,b in sorted(protected.items())},
        functional_source_drift=0,previous_package_inputs=[],update_baselines_required=False,
        native_acceptance='NOT_RUN',source_approved_for_release=False,delivery_authorized=False,production_authorized=False)
+ if update:
+  proof['update_file']=proof.pop('clean_file');proof['update_sha256']=proof.pop('clean_sha256')
+  proof.pop('generated_clean_identity_sha256')
+  proof.update(origin_catalog_sha256=origin_catalog_sha,origins=origins,update_baselines_required=True,
+     previous_package_inputs=[r['source_archive_sha256'] for r in origins],same_package_for_routes=['routine','emergency'],
+     target_transition_qualification='NOT_RUN',capability_evidence_independently_authenticated=False)
  out.mkdir(exist_ok=False);(out/name).write_bytes(clean);(out/'factory-build-receipt.json').write_bytes(J(proof))
  return proof
 
-def clean_from_source_main(argv):
+def clean_from_source_main(argv, update=False):
  import sys
  p=argparse.ArgumentParser(description='Build independent registered-source Public Clean QA; NOT INSTALL')
  p.add_argument('--source',type=P,required=True);p.add_argument('--checkpoint',required=True)
@@ -232,12 +312,15 @@ def clean_from_source_main(argv):
  p.add_argument('--register',type=P,default=root/'source-register.json')
  p.add_argument('--version-registry',type=P,default=root/'version-registry.json')
  p.add_argument('--shared-manifest',type=P);p.add_argument('--shared-manifest-sha256')
+ if update:
+  p.add_argument('--origin-catalog',type=P,required=True);p.add_argument('--origin-catalog-sha256',required=True)
  a=p.parse_args(argv)
- print(json.dumps(clean_from_source(a.source,a.checkpoint,a.version,a.out,a.active,a.register,a.version_registry,a.shared_manifest,a.shared_manifest_sha256),indent=2))
+ print(json.dumps(clean_from_source(a.source,a.checkpoint,a.version,a.out,a.active,a.register,a.version_registry,a.shared_manifest,a.shared_manifest_sha256,getattr(a,'origin_catalog',None),getattr(a,'origin_catalog_sha256',None)),indent=2))
 
 if __name__=='__main__':
  import sys
  if sys.argv[1:2]==['--clean-from-source']:clean_from_source_main(sys.argv[2:])
+ elif sys.argv[1:2]==['--update-from-source']:clean_from_source_main(sys.argv[2:],update=True)
  elif len(sys.argv)==6 and sys.argv[1]=='--controlled-handoff':
   source,clean,update,out=map(P,sys.argv[2:])
   cl,up,r=controlled_handoff(source.read_bytes(),clean.read_bytes(),update.read_bytes())

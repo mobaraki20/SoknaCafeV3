@@ -65,7 +65,7 @@ class ReleaseAudit(unittest.TestCase):
         return self.save(blob)
 
 
-    def public_registered_clean_source(self):
+    def public_registered_clean_source(self, append_migration=False, change_migration=False, change_protected=False):
         # Synthetic PHP and SQL strings ONLY; no actual product or account data.
         from source_gate import source_tree
         src_version="3.0.0-g3.6-workspace.35jx-synthetic-source-qa"
@@ -86,11 +86,22 @@ class ReleaseAudit(unittest.TestCase):
             ident:j({"format":"sokna-release-component-identity-v1","component":"public-edge","contracts":{},"source":{"digest_excludes":[ident,prov,"manifest.json"]}}),
             prov:j({"format":"sokna-build-provenance-v1"}),
         }
+        if append_migration:
+            files['database/migrations/0002_synthetic.sql']=b'CREATE TABLE synthetic_extra(id INT);\n'
+        if change_migration:
+            files['database/migrations/0001_synthetic.sql']+=b'-- changed previous SQL\n'
+        if change_protected:
+            files['emergency.php']+=b'// changed protected owner\n'
+        profile=json.loads(files['resources/public-db-backup-profile-v1.json'])
+        profile['sql_sha256']={pathlib.Path(n).stem:a.sha(b) for n,b in files.items() if n.startswith('database/migrations/')}
+        if append_migration: profile['tables'].append('synthetic_extra')
+        files['resources/public-db-backup-profile-v1.json']=j(profile)
+        count=len(profile['sql_sha256'])
         source=self.save(zip_bytes(files),"synthetic-source.zip")
         sha=a.sha(source.read_bytes());checkpoint="SYNTHETIC_QA_ONLY_NO_REAL_SOURCE"
-        entry={"file":source.name,"zip_sha256":sha,"source_tree_sha256":source_tree({k:(a.sha(v),len(v)) for k,v in files.items()}),"file_count":len(files),"original_version":src_version,"migration_count":1}
+        entry={"file":source.name,"zip_sha256":sha,"source_tree_sha256":source_tree({k:(a.sha(v),len(v)) for k,v in files.items()}),"file_count":len(files),"original_version":src_version,"migration_count":count}
         register=self.dir/"source-register.json";register.write_bytes(j({"format":"sokna-release-source-register-v1","checkpoints":{checkpoint:{"status":"SOURCE_ONLY_NOT_INSTALLABLE","sources":{"public":entry}}}}))
-        active=self.dir/"active-source.json";active.write_bytes(j({"format":"sokna-release-active-source-v1","active_checkpoint":checkpoint,"components":{"public":{"file":source.name,"sha256":sha,"files":len(files),"migrations":1}}}))
+        active=self.dir/"active-source.json";active.write_bytes(j({"format":"sokna-release-active-source-v1","active_checkpoint":checkpoint,"components":{"public":{"file":source.name,"sha256":sha,"files":len(files),"migrations":count}}}))
         return source,checkpoint,active,register
 
     def local(self, edit=None, files_edit=None):

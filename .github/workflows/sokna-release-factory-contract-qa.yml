@@ -40,16 +40,35 @@ jobs:
           packages=[];supporting=[]
           source,checkpoint,active,register=fixture.public_registered_clean_source()
           builder='release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py'
+          entries=[]
+          for code in ('35za','35zb'):
+              version=f'3.0.0-g3.6-workspace.{code}-synthetic-origin-qa'
+              out=fixture.dir/code
+              subprocess.run([sys.executable,builder,'--clean-from-source','--source',str(source),'--checkpoint',checkpoint,'--version',version,'--out',str(out),'--active',str(active),'--register',str(register)],check=True)
+              r=json.loads((out/'factory-build-receipt.json').read_bytes())
+              p=fixture.dir/r['clean_file'];shutil.copyfile(out/r['clean_file'],p)
+              entries.append(dict(file=p.name,sha256=r['clean_sha256'],source_archive_sha256=r['clean_sha256'],origin='full',identity=dict(version=version,managed_tree_sha256=r['tree']),evidence=[]))
+          catalog=fixture.dir/'origins.json';catalog.write_text(json.dumps(dict(entries=entries,synthetic_only=True,production_authorized=False)))
+          pin=hashlib.sha256(catalog.read_bytes()).hexdigest()
+          source,checkpoint,active,register=fixture.public_registered_clean_source(append_migration=True)
           for code in ('35zq','35zr'):
               version=f'3.0.0-g3.6-workspace.{code}-synthetic-contract-qa'
-              def edit(m, files): m['contracts']={'public_managed_tree_policy':PUBLIC_RUNTIME_POLICY}
-              p=fixture.public(version=version,edit=edit)
-              dest=pathlib.Path(f'fake-producer/SOKNA-SYNTHETIC-{code}-NOT-FOR-INSTALL.zip')
-              shutil.copyfile(p,dest)
-              packages.append({'file':dest.name,'sha256':hashlib.sha256(dest.read_bytes()).hexdigest(),'kind':'public-update','component':'public','version':version})
+              out=fixture.dir/('update-'+code)
+              subprocess.run([sys.executable,builder,'--update-from-source','--source',str(source),'--checkpoint',checkpoint,'--version',version,'--out',str(out),'--active',str(active),'--register',str(register),'--origin-catalog',str(catalog),'--origin-catalog-sha256',pin],check=True)
+              u=json.loads((out/'factory-build-receipt.json').read_bytes())
+              assert len(u['origins'])==2 and u['same_package_for_routes']==['routine','emergency'] and u['target_transition_qualification']=='NOT_RUN'
+              assert all(x['baseline_migration_count']==1 and x['new_migrations']==['database/migrations/0002_synthetic.sql'] for x in u['origins'])
+              dest=pathlib.Path('fake-producer')/u['update_file'];shutil.copyfile(out/u['update_file'],dest)
+              packages.append(dict(file=dest.name,sha256=u['update_sha256'],kind='public-update',component='public',version=version))
+              proof=pathlib.Path('fake-producer')/f'update-{code}-build-receipt.json';shutil.copyfile(out/'factory-build-receipt.json',proof)
+              supporting.append(dict(file=proof.name,sha256=hashlib.sha256(proof.read_bytes()).hexdigest()))
               out=fixture.dir/code
               subprocess.run([sys.executable,builder,'--clean-from-source','--source',str(source),'--checkpoint',checkpoint,'--version',version,'--out',str(out),'--active',str(active),'--register',str(register)],check=True)
               r=json.loads((out/'factory-build-receipt.json').read_bytes());assert r['previous_package_inputs']==[] and r['native_acceptance']=='NOT_RUN'
+              assert r['tree']==u['tree'] and r['migrations']==u['migrations']==2
+              from audit import audit
+              paired=audit(out/r['clean_file'],expected_kind='public-clean',paired=dest)
+              assert paired['static']=='PASS',paired
               dest=pathlib.Path('fake-producer')/r['clean_file'];shutil.copyfile(out/r['clean_file'],dest)
               packages.append({'file':dest.name,'sha256':r['clean_sha256'],'kind':'public-clean','component':'public','version':version})
               proof=pathlib.Path('fake-producer')/f'clean-{code}-build-receipt.json';shutil.copyfile(out/'factory-build-receipt.json',proof)
@@ -79,6 +98,21 @@ jobs:
           badout=fixture.dir/'bad'
           rejected=subprocess.run([sys.executable,builder,'--clean-from-source','--source',str(source),'--checkpoint','UNREGISTERED','--version',version,'--out',str(badout),'--active',str(active),'--register',str(register)],capture_output=True)
           assert rejected.returncode!=0 and not badout.exists()
+          # Wrong origin pin/identity, historical SQL change and protected owner drift.
+          badout=fixture.dir/'bad-update'
+          args=[sys.executable,builder,'--update-from-source','--source',str(source),'--checkpoint',checkpoint,'--version',version,'--out',str(badout),'--active',str(active),'--register',str(register),'--origin-catalog',str(catalog),'--origin-catalog-sha256']
+          def reject(digest,code):
+              rejected=subprocess.run(args+[digest],capture_output=True,text=True)
+              assert rejected.returncode!=0 and not badout.exists() and code in rejected.stderr,rejected.stderr
+          reject('0'*64,'ORIGIN_CATALOG_SHA_MISMATCH')
+          raw=catalog.read_bytes();bad=json.loads(raw);bad['entries'][0]['identity']['managed_tree_sha256']='0'*64
+          catalog.write_text(json.dumps(bad))
+          reject(hashlib.sha256(catalog.read_bytes()).hexdigest(),'ORIGIN_IDENTITY_MISMATCH')
+          catalog.write_bytes(raw)
+          fixture.public_registered_clean_source(append_migration=True,change_migration=True)
+          reject(pin,'ALREADY_APPLIED_MIGRATION_SQL_CHANGED')
+          fixture.public_registered_clean_source(append_migration=True,change_protected=True)
+          reject(pin,'ORIGIN_PROTECTED_FILE_DRIFT')
           fixture.tearDown()
           print('PASS_TWO_TARGETS_AND_CLEAN_WITHOUT_HISTORICAL_INPUTS_AND_NEGATIVE_CONTROLS', [p['sha256'] for p in packages])
           PY
@@ -124,7 +158,7 @@ jobs:
           assert len(p)==4 and len({x['version'] for x in p})==2 and len({x['sha256'] for x in p})==4
           assert all({x['kind'] for x in p if x['version']==v}=={'public-clean','public-update'} for v in {x['version'] for x in p})
           assert [x['sha256'] for x in p]==d['candidate_zip_sha256']
-          assert all(x['declared_update_contract']['baseline_qualification']=='NOT_PROVEN_BY_STATIC_AUDIT' for x in p if x['kind']=='public-update')
+          assert all(x['declared_update_contract']['baseline_qualification']=='NOT_PROVEN_BY_STATIC_AUDIT' and len(x['declared_update_contract']['declared_baseline_identities'])==2 for x in p if x['kind']=='public-update')
           assert all(x['declared_update_contract'] is None for x in p if x['kind']=='public-clean')
           print('PASS_TWO_TARGET_IDENTITIES_THROUGH_EXISTING_FACTORY_WITHOUT_HISTORICAL_REPLAY')
           PY
