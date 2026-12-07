@@ -1,7 +1,7 @@
 {
   "scope": "DISPOSABLE_QA_ONLY",
   "production_authorized": false,
-  "mode": "qualify-and-test",
+  "mode": "accept-existing",
   "checkpoint": "231hg-35jv-recovered-joint-qa-20261205",
   "source_run_id": "47440773253",
   "source_artifact": "SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE",
@@ -53,6 +53,13 @@
       "evidence": []
     }
   ],
-  "qa_attempt": 2,
-  "qa_attempt_reason": "Run 47812709299 failed before activation in both routes due to SQL collation vs byte-order comparison; keep exact set equality and correct ordering only."
+  "qa_attempt": 3,
+  "qa_attempt_reason": "Reuse successful original producer and both guarded origin receipts from 47813060870; only the previously skipped registered Native matrix is required. No rebuilding and no origin qualification rerun.",
+  "prior": {
+    "run_id": "47813060870",
+    "target_sha256": "3948d4d7261608a1b453425f93c4d1121905182276621d295d80fcfb25119891",
+    "build_receipt_sha256": "df75df2f37eec4e0a0bc697d26139e13576f607599c1355b3d6f88bed62165e4",
+    "gate_receipt_sha256": "2132a9f7ec4696f937dda275f8ec8ac6345ceed7ac876371e54b9491979b4b5e",
+    "origin_catalog_sha256": "7d49dede39b2908f7d8ab1f52957d309d67b305ab554df4f5a4ab4734d73ec50"
+  }
 }

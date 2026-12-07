@@ -55,6 +55,7 @@ jobs:
       second_update: ${{ steps.select.outputs.second_update }}
       second_update_sha: ${{ steps.select.outputs.second_update_sha }}
       prior_run: ${{ steps.select.outputs.prior_run }}
+      evidence_run: ${{ steps.select.outputs.evidence_run }}
       target_sha: ${{ steps.select.outputs.target_sha }}
       build_sha: ${{ steps.select.outputs.build_sha }}
       gate_sha: ${{ steps.select.outputs.gate_sha }}
@@ -71,7 +72,7 @@ jobs:
           import json,re,os,pathlib
           d=json.loads(pathlib.Path('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())
           assert d['scope']=='DISPOSABLE_QA_ONLY' and d['production_authorized'] is False
-          mode=d['mode'];assert mode in ('qualify-and-test','reuse','no-run')
+          mode=d['mode'];assert mode in ('qualify-and-test','accept-existing','reuse','no-run')
           values=dict(mode=mode)
           def rid(x):assert re.fullmatch(r'[1-9][0-9]{0,18}',x);return x
           def pin(x):assert re.fullmatch(r'[a-f0-9]{64}',x);return x
@@ -84,8 +85,9 @@ jobs:
               values.update(source_run=rid(d['source_run_id']),source_artifact=name(d['source_artifact']),
                   first_run=rid(x['run_id']),first_artifact=name(x['artifact']),second_run=rid(y['run_id']),second_artifact=name(y['artifact']),
                   second_clean=name(y['clean_file']),second_clean_sha=pin(y['clean_sha256']),second_update=name(y['update_file']),second_update_sha=pin(y['update_sha256']))
-          elif mode=='reuse':
+          elif mode in ('accept-existing','reuse'):
               q=d['prior'];values.update(prior_run=rid(q['run_id']),target_sha=pin(q['target_sha256']),build_sha=pin(q['build_receipt_sha256']),gate_sha=pin(q['gate_receipt_sha256']),catalog_sha=pin(q['origin_catalog_sha256']))
+              if mode=='reuse':values['evidence_run']=rid(q['native_run_id'])
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               for k,v in values.items():f.write(f'{k}={v}\n')
           PY
@@ -603,7 +605,7 @@ jobs:
 
   qa-factory-pins:
     needs: [qa-inputs, source-producer, existing-factory]
-    if: github.event_name == 'push'
+    if: ${{ always() && github.event_name == 'push' && needs.qa-inputs.result == 'success' && needs.source-producer.result == 'success' && needs.existing-factory.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -635,7 +637,7 @@ jobs:
           PY
   qa-registered-transition:
     needs: [qa-inputs, source-producer, qa-factory-pins]
-    if: github.event_name == 'push'
+    if: ${{ always() && github.event_name == 'push' && needs.qa-inputs.result == 'success' && needs.source-producer.result == 'success' && needs.qa-factory-pins.result == 'success' }}
     uses: ./.github/workflows/sokna-public-backup-integrated-http-qa.yml
     permissions:
       contents: read
@@ -651,7 +653,7 @@ jobs:
       origin_catalog_sha256: ${{ needs.qa-inputs.outputs.catalog_sha }}
   qa-reuse:
     needs: qa-input-selection
-    if: needs.qa-input-selection.outputs.mode == 'reuse'
+    if: needs.qa-input-selection.outputs.mode == 'reuse' || needs.qa-input-selection.outputs.mode == 'accept-existing'
     uses: ./.github/workflows/sokna-public-backup-integrated-http-qa.yml
     permissions:
       contents: read
@@ -665,4 +667,4 @@ jobs:
       origin_run_id: ${{ needs.qa-input-selection.outputs.prior_run }}
       origin_artifact: SOKNA-CREL-PUBLIC-EXACT-ORIGINS-AND-SOURCE-FIXTURE-QA-ONLY
       origin_catalog_sha256: ${{ needs.qa-input-selection.outputs.catalog_sha }}
-      prior_run_id: ${{ needs.qa-input-selection.outputs.prior_run }}
+      prior_run_id: ${{ needs.qa-input-selection.outputs.evidence_run }}
