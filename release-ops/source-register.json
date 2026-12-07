@@ -198,6 +198,44 @@
           }
         }
       }
+    },
+    "231hh-35jx-n06-correction-qa-20261207": {
+      "status": "SOURCE_ONLY_NOT_INSTALLABLE",
+      "authority": "Exact owner-authorized bounded N06 source revision. 2026-12-07 owner approved the corrected Public source and exact 35jx candidate for continuation of the formal controlled Public Clean handoff under the accepted v97 Method A and v99 evidence. Scope does not extend to Local operator delivery, installed baseline qualification, production source approval, destination installation, public/stable release, or bypass of any admission control. Original source producer Run 47892289451 Artifact 16092707338; durable corrected joint source Library libfile_a2813df7e8c48191be6534e1c3f2bca8, joint ZIP SHA256 d25ca15376062d7c9734e604c5c8a2011b4c4301eca4b5647eb0b83764fb0792. Source register only; active-source pointer not changed; existing update evidence remains separately pinned.",
+      "source_approved": false,
+      "owner_approval_for_release": false,
+      "sources": {
+        "local": {
+          "file": "SOKNA-LOCAL-N06-CORRECTED-CUMULATIVE-SOURCE-QA-ONLY.zip",
+          "zip_sha256": "c50d52cda6d0cf3ab5c988d776771a30f0d1f6a3d4c3357b542bee1ba6096084",
+          "source_tree_sha256": "c980fcc979478047725898fff2891605378785a165cc265fd647c4a9166ecc25",
+          "file_count": 627,
+          "original_version": "3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204",
+          "migration_count": 94
+        },
+        "public": {
+          "file": "SOKNA-PUBLIC-N06-CORRECTED-CUMULATIVE-SOURCE-QA-ONLY.zip",
+          "zip_sha256": "80016b553e7ca226d099d919e516669845d055f47195b0b7f1132ad54b3bdbfa",
+          "source_tree_sha256": "936e7d484bcc9f85f2f661314cc18dd448c06fac20c5060e82c5b21376850bcf",
+          "file_count": 267,
+          "original_version": "3.0.0-g3.6-workspace.35ju-ui-only-qa",
+          "migration_count": 13,
+          "qa_candidate_metadata": {
+            "public-root-clean": {
+              "package_sha256": "080d62d0288afa345754bd891a0f356b437bf8839bd1c1949a2b7cebc5756cae",
+              "version": "3.0.0-g3.6-workspace.35jx-n06-correction-qa-20261207",
+              "restamped": {
+                "resources/SHARED_STAFF_UI_MANIFEST.json": "4107139dbadaf457f71b726495077c67dea40ccc1e68801d93156c4ba6e8dbf5",
+                "resources/build-provenance.json": "40ea7469282ab4a2ccaade79d120a6736b3798ca1217dd40ca4b42ec95c18d1f",
+                "resources/release-identity-v1.json": "9c17392c6c40295fbdd2118d0a72326cc86a570595e4deb4ad5ae026d7dc449b"
+              },
+              "generated": {
+                "tools/clean-install-identity-v1.json": "14a5035cefc222c1f33e3508a9d4b15cceef62b06bb40e83f0b49456c44a4b89"
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
