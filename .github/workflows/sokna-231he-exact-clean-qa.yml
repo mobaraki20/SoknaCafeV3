@@ -1,5 +1,9 @@
 name: Registered Local source producer and original exact Clean acceptance
 on:
+  push:
+    branches: [qa/local-public-field-ux-20261202]
+    paths:
+      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-local-clean-composition.json'
   workflow_dispatch:
     inputs:
       profile:
@@ -40,6 +44,69 @@ permissions:
   contents: read
   actions: read
 jobs:
+
+  registered-clean-inputs:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run_required: ${{ steps.select.outputs.run_required }}
+      clean_plan: ${{ steps.select.outputs.clean_plan }}
+      prerequisite_run_id: ${{ steps.select.outputs.prerequisite_run_id }}
+      prerequisite_artifact: ${{ steps.select.outputs.prerequisite_artifact }}
+      services_run_id: ${{ steps.select.outputs.services_run_id }}
+      services_artifact: ${{ steps.select.outputs.services_artifact }}
+      web_run_id: ${{ steps.select.outputs.web_run_id }}
+      web_artifact: ${{ steps.select.outputs.web_artifact }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read explicit original composition selection, no package construction
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import os,json,pathlib,re,subprocess
+          p=pathlib.Path('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-local-clean-composition.json')
+          d=json.loads(p.read_bytes())
+          assert d['scope']=='DISPOSABLE_QA_ONLY' and d['production_authorized'] is False
+          assert d['mode'] in ('registered-clean-integration','no-run')
+          values=dict(run_required='false')
+          if d['mode']=='registered-clean-integration':
+              assert all(re.fullmatch(r'[a-f0-9]{64}',d[k]) for k in ('composition_archive_sha256','composition_manifest_sha256'))
+              assert len(d['members'])==9
+              for key,source in d['sources'].items():
+                  assert key in ('prerequisites','services','web')
+                  assert re.fullmatch(r'[1-9][0-9]{0,18}',source['run_id']) and re.fullmatch(r'[1-9][0-9]{0,18}',source['artifact_id'])
+                  assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',source['artifact'])
+                  repo=os.environ['GITHUB_REPOSITORY']
+                  meta=json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/actions/artifacts/'+source['artifact_id']],timeout=45))
+                  assert meta['name']==source['artifact'] and str(meta['workflow_run']['id'])==source['run_id'] and meta['expired'] is False
+                  prefix='prerequisite' if key=='prerequisites' else key
+                  values[prefix+'_run_id']=source['run_id'];values[prefix+'_artifact']=source['artifact']
+              assert set(d['sources'])=={'prerequisites','services','web'}
+              values.update(run_required='true',clean_plan=json.dumps(d,separators=(',',':')))
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              for k,v in values.items():f.write(f'{k}={v}\n')
+          PY
+  registered-clean-native:
+    needs: registered-clean-inputs
+    if: needs.registered-clean-inputs.outputs.run_required == 'true'
+    uses: ./.github/workflows/sokna-231hf-exact-private-replay-qa.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      profile: registered-clean-integration
+      clean_plan: ${{ needs.registered-clean-inputs.outputs.clean_plan }}
+      prerequisite_run_id: ${{ needs.registered-clean-inputs.outputs.prerequisite_run_id }}
+      prerequisite_artifact: ${{ needs.registered-clean-inputs.outputs.prerequisite_artifact }}
+      services_run_id: ${{ needs.registered-clean-inputs.outputs.services_run_id }}
+      services_artifact: ${{ needs.registered-clean-inputs.outputs.services_artifact }}
+      web_run_id: ${{ needs.registered-clean-inputs.outputs.web_run_id }}
+      web_artifact: ${{ needs.registered-clean-inputs.outputs.web_artifact }}
   source-producer:
     if: inputs.profile == 'source-clean' || inputs.profile == 'source-update'
     runs-on: ubuntu-24.04

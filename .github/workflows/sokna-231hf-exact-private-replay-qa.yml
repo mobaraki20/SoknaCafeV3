@@ -3,7 +3,6 @@ on:
   push:
     branches: [qa/local-public-field-ux-20261202]
     paths:
-      - '.github/workflows/sokna-231hf-exact-private-replay-qa.yml'
       - 'release-ops/qa-local-public-field-ux-20261202/prerequisites-114/**'
       - 'release-ops/qa-local-public-field-ux-20261202/prerequisites-115/**'
       - 'release-ops/qa-local-public-field-ux-20261202/prerequisites-116/**'
@@ -24,6 +23,32 @@ on:
         type: choice
         options: [windows-clean, static-audit, all]
         default: windows-clean
+        required: true
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+      clean_plan:
+        type: string
+        required: true
+      prerequisite_run_id:
+        type: string
+        required: true
+      prerequisite_artifact:
+        type: string
+        required: true
+      services_run_id:
+        type: string
+        required: true
+      services_artifact:
+        type: string
+        required: true
+      web_run_id:
+        type: string
+        required: true
+      web_artifact:
+        type: string
         required: true
 permissions:
   contents: read
@@ -75,7 +100,7 @@ jobs:
           path: receipts/*.json
           if-no-files-found: error
   windows-clean:
-    if: ${{ !contains(github.event.head_commit.message, '[prerequisite-wfp-readonly-plan]') && !contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
+    if: ${{ inputs.profile != 'registered-clean-integration' && !contains(github.event.head_commit.message, '[prerequisite-wfp-readonly-plan]') && !contains(github.event.head_commit.message, '[prerequisite-117-mariadb-only]') && !contains(github.event.head_commit.message, '[prerequisites-admission-117]') && !contains(github.event.head_commit.message, '[prerequisites-scope-116]') && !contains(github.event.head_commit.message, '[prerequisites-field-115]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-repair]') && !contains(github.event.head_commit.message, '[prerequisite-114-fullweb-readonly]') && !contains(github.event.head_commit.message, '[prerequisite-114-readonly-discovery]') && !contains(github.event.head_commit.message, '[prerequisites-ux-114]') && !contains(github.event.head_commit.message, '[prerequisite-110-mariadb-native]') && !contains(github.event.head_commit.message, '[prerequisites-db-bind-110]') && !contains(github.event.head_commit.message, '[prerequisite-mariadb-listener-diagnosis]') && !contains(github.event.head_commit.message, '[prerequisite-109-loopback-upgrade]') && !contains(github.event.head_commit.message, '[prerequisites-lan-build-109]') && !contains(github.event.head_commit.message, '[local-user-seed-intake]') && !contains(github.event.head_commit.message, '[local-user-seed-native-retry]') && !contains(github.event.head_commit.message, '[local-user-seed-ledger-only]') && !contains(github.event.head_commit.message, '[local-seed-retirement-contract]') && !contains(github.event.head_commit.message, '[local-clean-prerequisite-acceptance]') && !contains(github.event.head_commit.message, '[maintenance-independence-build]') && !contains(github.event.head_commit.message, '[local-clean-recovery-fix]') && !contains(github.event.head_commit.message, '[maintenance-0329-standard-install]') && !contains(github.event.head_commit.message, '[local-clean-exact-shell]') && !contains(github.event.head_commit.message, '[local-clean-integration]') && !contains(github.event.head_commit.message, '[local-clean-integration-retry]') && !contains(github.event.head_commit.message, '[local-clean-diagnose]') && !contains(github.event.head_commit.message, '[local-clean-web-compatibility]') && !contains(github.event.head_commit.message, '[maintenance-0329-service-retry]') && !contains(github.event.head_commit.message, '[maintenance-0329-universal]') && !(contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain]') || contains(github.event.head_commit.message, '[maintenance-fixed-runtime-chain-retry]')) && inputs.profile != 'static-audit' }}
     runs-on: windows-latest
     timeout-minutes: 25
     env:
@@ -1654,9 +1679,10 @@ jobs:
           retention-days: 30
 
   local-clean-integration:
-    if: ${{ contains(github.event.head_commit.message, '[local-clean-integration-retry]') }}
+    if: ${{ inputs.profile == 'registered-clean-integration' || contains(github.event.head_commit.message, '[local-clean-integration-retry]') }}
     env:
-      SOKNA_CLEAN_117: ${{ contains(github.event.head_commit.message, '[local-clean-prerequisite-117]') && 'YES' || 'NO' }}
+      SOKNA_CLEAN_REGISTERED: ${{ inputs.profile == 'registered-clean-integration' && 'YES' || 'NO' }}
+      SOKNA_CLEAN_FRESH_ADMISSION: ${{ (inputs.profile == 'registered-clean-integration' || contains(github.event.head_commit.message, '[local-clean-prerequisite-117]')) && 'YES' || 'NO' }}
       SOKNA_CLEAN_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[local-clean-shell-diagnostic]') && 'YES' || 'NO' }}
       SOKNA_FIRST_PROVISION_DIAGNOSTIC: ${{ contains(github.event.head_commit.message, '[local-clean-first-provision-diagnostic]') && 'YES' || 'NO' }}
     runs-on: windows-latest
@@ -1671,23 +1697,79 @@ jobs:
       - uses: actions/download-artifact@v4
         if: env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
-          name: ${{ env.SOKNA_CLEAN_117 == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-CANDIDATE' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
-          run-id: ${{ env.SOKNA_CLEAN_117 == 'YES' && 47519044806 || 47309002298 }}
+          name: ${{ inputs.profile == 'registered-clean-integration' && inputs.prerequisite_artifact || env.SOKNA_CLEAN_FRESH_ADMISSION == 'YES' && 'SOKNA-PREREQUISITES-117-ADMISSION-QA2-CANDIDATE' || 'SOKNA-PREREQUISITES-108-WEB-COMPAT-QA-NOT-INSTALL' }}
+          run-id: ${{ inputs.profile == 'registered-clean-integration' && inputs.prerequisite_run_id || env.SOKNA_CLEAN_FRESH_ADMISSION == 'YES' && 47519044806 || 47309002298 }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/helper
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-WINDOWS-SERVICES-1129-INITIAL-HASH-COMPAT-QA-NOT-INSTALL
-          run-id: 47321358113
+          name: ${{ inputs.profile == 'registered-clean-integration' && inputs.services_artifact || 'SOKNA-WINDOWS-SERVICES-1129-INITIAL-HASH-COMPAT-QA-NOT-INSTALL' }}
+          run-id: ${{ inputs.profile == 'registered-clean-integration' && inputs.services_run_id || 47321358113 }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/services
       - uses: actions/download-artifact@v4
         if: env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
-          name: SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL
-          run-id: 47280534122
+          name: ${{ inputs.profile == 'registered-clean-integration' && inputs.web_artifact || 'SOKNA-231HG-USER-SEED-FREE-EXACT-LOCAL-QA-NOT-INSTALL' }}
+          run-id: ${{ inputs.profile == 'registered-clean-integration' && inputs.web_run_id || 47280534122 }}
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/web-package
+      - name: Match original composition members to existing independent artifacts
+        if: env.SOKNA_CLEAN_REGISTERED == 'YES'
+        shell: pwsh
+        env:
+          CLEAN_PLAN: ${{ inputs.clean_plan }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $p=Join-Path $env:RUNNER_TEMP 'registered-clean-input-check.py'
+          @'
+          import hashlib,json,os,pathlib,re,zipfile
+          P=pathlib.Path
+          root=P(os.environ['RUNNER_TEMP']);d=json.loads(os.environ['CLEAN_PLAN'])
+          assert d['mode']=='registered-clean-integration' and d['scope']=='DISPOSABLE_QA_ONLY' and d['production_authorized'] is False
+          def h(p):
+              with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+          for k in ('composition_archive_sha256','composition_manifest_sha256'):
+              assert re.fullmatch(r'[a-f0-9]{64}',d[k])
+          dirs=dict(prerequisites=root/'helper',services=root/'services',web=root/'web-package')
+          rows=d['members'];assert len(rows)==9 and len({(x[0],x[2]) for x in rows})==9
+          verified=[]
+          for group,name,pin,size in rows:
+              assert group in dirs and re.fullmatch(r'[a-f0-9]{64}',pin) and type(size) is int and size>0
+              if name is not None:
+                  assert re.fullmatch(r'[A-Za-z0-9_.-]+',name)
+                  candidates=[dirs[group]/name]
+              else:candidates=[p for p in dirs[group].iterdir() if p.is_file() and p.stat().st_size==size]
+              found=[p for p in candidates if p.is_file() and not p.is_symlink() and p.stat().st_size==size and h(p)==pin]
+              assert len(found)==1,(group,name,'ORIGINAL_MEMBER_PIN_MISMATCH')
+              verified.append(dict(group=group,file=found[0].name,sha256=pin,size=size))
+          index=json.loads((dirs['prerequisites']/'artifact-index.json').read_text(encoding='utf-8-sig'))
+          build=json.loads((dirs['services']/'INSTALLER_BUILD.json').read_bytes())
+          pre=[x for x in verified if x['group']=='prerequisites' and x['file']==index['file']]
+          svc=[x for x in verified if x['group']=='services' and x['file']==build['distributable']]
+          web=[x for x in verified if x['group']=='web' and x['file'].endswith('.zip')]
+          assert len(pre)==len(svc)==len(web)==1 and pre[0]['sha256']==index['sha256'] and svc[0]['sha256']==build['distributable_sha256']
+          with zipfile.ZipFile(dirs['web']/web[0]['file']) as z:
+              version=z.read('VERSION.txt').decode().strip()
+              count=sum(n.startswith('database/migrations/') and n.endswith('.sql') for n in z.namelist())
+          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{3,119}',version) and count>0
+          shell=json.loads((dirs['services']/'payload-manifest.json').read_bytes())
+          ids={x['component_id']:dict(version=x['version'],sha256=x['primary_sha256']) for x in shell['components']}
+          assert ids==d['component_identities']
+          result=dict(scope='ORIGINAL_COMPOSITION_MEMBER_IDENTITY_ONLY',production_authorized=False,
+               composition_archive_sha256=d['composition_archive_sha256'],composition_manifest_sha256=d['composition_manifest_sha256'],
+               outer_archive_read_in_runner=False,original_members=verified,exact_component_identities=ids,
+               target_version=version,migration_count=count,prerequisite_version=index['version'])
+          (root/'registered-clean-inputs.json').write_text(json.dumps(result,indent=2))
+          env=dict(SOKNA_CLEAN_HELPER_SHA=pre[0]['sha256'],SOKNA_CLEAN_WEB_FILE=web[0]['file'],SOKNA_CLEAN_WEB_SHA=web[0]['sha256'],
+              SOKNA_CLEAN_SHELL_FILE=svc[0]['file'],SOKNA_CLEAN_SHELL_SHA=svc[0]['sha256'],SOKNA_CLEAN_TARGET_VERSION=version,SOKNA_CLEAN_MIGRATIONS=str(count))
+          with open(os.environ['GITHUB_ENV'],'a',encoding='utf-8') as f:
+              for k,v in env.items():f.write(k+'='+v+'\n')
+          print('PASS exact original composition members 9/9; no rebuild',flush=True)
+          '@|Set-Content $p -Encoding utf8NoBOM
+          python $p
+          if($LASTEXITCODE-ne0){throw 'REGISTERED_CLEAN_INPUTS_REJECTED'}
+
       - name: Inspect exact Windows Services candidate without repeating infrastructure or Web acceptance
         if: env.SOKNA_CLEAN_DIAGNOSTIC == 'YES'
         shell: pwsh
@@ -1813,7 +1895,7 @@ jobs:
           $dir=Join-Path $env:RUNNER_TEMP 'helper'
           $index=Get-Content "$dir/artifact-index.json" -Raw|ConvertFrom-Json
           $setup=Join-Path $dir $index.file
-          $helperPin=if($env:SOKNA_CLEAN_117 -eq 'YES'){'5304c397e3b2d2324dd94574e4ce569ab4a2c37e987e7fbd54fe771e51e52a2c'}else{'e2d865fd7a4679b38710b4a658eb9ae005b6af6ba9ebfeb95a26c55b7b0f31bd'}
+          $helperPin=if($env:SOKNA_CLEAN_REGISTERED -eq 'YES'){$env:SOKNA_CLEAN_HELPER_SHA}elseif($env:SOKNA_CLEAN_FRESH_ADMISSION -eq 'YES'){'5304c397e3b2d2324dd94574e4ce569ab4a2c37e987e7fbd54fe771e51e52a2c'}else{'e2d865fd7a4679b38710b4a658eb9ae005b6af6ba9ebfeb95a26c55b7b0f31bd'}
           if($index.sha256 -cne $helperPin){throw 'HELPER_PIN_MISMATCH'}
           if((Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant() -cne $index.sha256){throw 'HELPER_HASH_MISMATCH'}
           $lock=Get-Content "$dir/QA-release-lock.json" -Raw|ConvertFrom-Json
@@ -1871,7 +1953,7 @@ jobs:
             roots=[w for w in browse.parent().children() if is_edit(w) and not (w.style() & 0x20) and row.top <= (w.rectangle().top+w.rectangle().bottom)//2 <= row.bottom]
             assert len(roots)==1,'ROOT_SIBLING_COUNT='+str(len(roots))
             root_edit=EditWrapper(roots[0].handle)
-            if os.environ.get('SOKNA_CLEAN_117')=='YES':
+            if os.environ.get('SOKNA_CLEAN_FRESH_ADMISSION')=='YES':
              until=time.monotonic()+80
              while time.monotonic()<until and not root_edit.is_enabled():time.sleep(.5)
              assert root_edit.is_enabled(),'INITIAL_DISCOVERY_NOT_READY'
@@ -1883,7 +1965,7 @@ jobs:
           $newUi=$newUi.Replace("`r`n","`n")
           if(([regex]::Matches($s,[regex]::Escape($oldUi))).Count-ne1){throw 'INFRA_ROOT_HARNESS_ANCHOR_DRIFT'}
           $s=$s.Replace($oldUi,$newUi)
-          if($env:SOKNA_CLEAN_117 -eq 'YES'){
+          if($env:SOKNA_CLEAN_FRESH_ADMISSION -eq 'YES'){
             $oldStart=@'
             if mode=='install':
              pw=[w for w in fields if w.style() & 0x20]
@@ -1956,10 +2038,14 @@ jobs:
           def sha(p):
            with open(p,'rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
           temp=Path(os.environ['RUNNER_TEMP'])
-          web_zip=temp/'web-package'/'LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip'
-          shell=temp/'services'/'SOKNA-Windows-Services-Setup-1.1.29.exe'
-          assert sha(web_zip)=='246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59'
-          assert sha(shell)=='68474463891078bb7c73130890279ab1be9bddaa492ec22e1a7d49f0ea1d9326'
+          registered=os.environ.get('SOKNA_CLEAN_REGISTERED')=='YES'
+          inputs=json.loads((temp/'registered-clean-inputs.json').read_bytes()) if registered else None
+          web_zip=temp/'web-package'/os.environ.get('SOKNA_CLEAN_WEB_FILE','LOCAL-231HG-CLEAN-WEB-QA-NOT-INSTALL.zip')
+          shell=temp/'services'/os.environ.get('SOKNA_CLEAN_SHELL_FILE','SOKNA-Windows-Services-Setup-1.1.29.exe')
+          assert sha(web_zip)==os.environ.get('SOKNA_CLEAN_WEB_SHA','246ee20bc2e6e9ef9263056b10c87a89be70a34005432736323e9a37d7588b59')
+          assert sha(shell)==os.environ.get('SOKNA_CLEAN_SHELL_SHA','68474463891078bb7c73130890279ab1be9bddaa492ec22e1a7d49f0ea1d9326')
+          expected_version=os.environ.get('SOKNA_CLEAN_TARGET_VERSION','3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204')
+          migration_count=int(os.environ.get('SOKNA_CLEAN_MIGRATIONS','94'))
           web=root/'Web'
           with zipfile.ZipFile(web_zip) as z:
            for n in z.namelist():
@@ -1967,7 +2053,7 @@ jobs:
            z.extractall(web)
           port=int(d['endpoints']['local_web']['port'])
           origin=f'http://127.0.0.1:{port}'
-          replacement117=os.environ.get('SOKNA_CLEAN_117')=='YES'
+          replacement117=os.environ.get('SOKNA_CLEAN_FRESH_ADMISSION')=='YES'
           def verify_loopback():
            assert query("SHOW GLOBAL VARIABLES LIKE 'bind_address'").split('\t')[-1]=='127.0.0.1'
            for p in (3306,port):
@@ -1991,7 +2077,7 @@ jobs:
           admin=secrets.token_urlsafe(24)
           body=dict(csrf=status['csrf'],data_dir=str(root/'Data'),db=dict(host='127.0.0.1',port='3306',name='sokna_ci_integrated_windows',user='root',password=password,**{'pass':password}),create_database=True,admin_user='ci-admin',admin_password=admin,cafe_name='DISPOSABLE CI',table_count=5)
           res=api('install_new',body)
-          assert res['success'] and res['state']=='installed' and res['health']['migrations_applied']==94,'INTEGRATION_WEB_SETUP'
+          assert res['success'] and res['state']=='installed' and res['health']['migrations_applied']==migration_count,'INTEGRATION_WEB_SETUP'
           status=api('status')
           assert status['setup']['installed'] and status['setup']['binding_current']
           print('INTEGRATION_WEB_PASS',flush=True)
@@ -2087,7 +2173,7 @@ jobs:
           assert actions=={x:'INSTALL' for x in ('runtime','print-agent','maintenance','maintenance-update-engine','maintenance-recovery-console')},'NOT_ALL_FIRST_INSTALL'
           initial=[e for e in events if e.get('event_name')=='recovery_initial_provision_completed' and e.get('result')=='completed']
           assert len(initial)==1 and initial[0]['data']['existing_recovery_mutation'] is False,'FIRST_RECOVERY_PROVISION_UNVERIFIED'
-          assert initial[0]['data']['after_sha256']=='6d3f6af078b8b7c484d03b32c5376891216c06f9ec038b12939ae26691508f69'
+          assert initial[0]['data']['after_sha256']==(inputs['exact_component_identities']['maintenance-recovery-console']['sha256'] if registered else '6d3f6af078b8b7c484d03b32c5376891216c06f9ec038b12939ae26691508f69')
           # Independent readback of registered service paths and installed bytes.
           srv=json.loads(ps("Get-CimInstance Win32_Service | Where-Object { $_.Name -in @('SoknaRuntime','SoknaPrintWorker','SoknaMaintenanceSupervisor') } | Select-Object Name,State,PathName | ConvertTo-Json -Compress"))
           assert len(srv)==3,'INTEGRATED_SERVICE_COUNT'
@@ -2098,20 +2184,22 @@ jobs:
            if x.startswith('"'):return Path(x.split('"')[1])
            return Path(re.match(r'^.*?\\.exe',x,re.I).group(0))
           sup=binary('SoknaMaintenanceSupervisor')
-          assert sha(sup)=='5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad'
-          assert sha(sup.with_name('SoknaMaintenanceUpdateEngine.exe'))=='2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660'
-          assert sha(sup.parent.parent/'Recovery'/'SoknaMaintenanceRecoveryConsole.exe')=='6d3f6af078b8b7c484d03b32c5376891216c06f9ec038b12939ae26691508f69'
-          assert sha(binary('SoknaRuntime'))=='514772f637aaee832c4f1e03ce3ecbf5dabad7c0e041863ed4d5da9f95ad28ca'
-          assert sha(binary('SoknaPrintWorker'))=='48b9e78c1d4786843625d9cb1e80e2377b76d7a2c2ae92b3db48809d959bb08e'
+          assert sha(sup)==(inputs['exact_component_identities']['maintenance']['sha256'] if registered else '5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad')
+          assert sha(sup.with_name('SoknaMaintenanceUpdateEngine.exe'))==(inputs['exact_component_identities']['maintenance-update-engine']['sha256'] if registered else '2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660')
+          assert sha(sup.parent.parent/'Recovery'/'SoknaMaintenanceRecoveryConsole.exe')==(inputs['exact_component_identities']['maintenance-recovery-console']['sha256'] if registered else '6d3f6af078b8b7c484d03b32c5376891216c06f9ec038b12939ae26691508f69')
+          assert sha(binary('SoknaRuntime'))==(inputs['exact_component_identities']['runtime']['sha256'] if registered else '514772f637aaee832c4f1e03ce3ecbf5dabad7c0e041863ed4d5da9f95ad28ca')
+          assert sha(binary('SoknaPrintWorker'))==(inputs['exact_component_identities']['print-agent']['sha256'] if registered else '48b9e78c1d4786843625d9cb1e80e2377b76d7a2c2ae92b3db48809d959bb08e')
           assert by['SoknaMaintenanceSupervisor']['State']=='Running' and by['SoknaPrintWorker']['State']=='Running'
           # Unpaired Runtime is allowed by its shipped policy.
           with session.open(origin+'/login.php',timeout=30) as resp:
-           assert resp.status==200 and resp.headers['X-Sokna-Build']=='3.0.0-g6.2-workspace.231hg-user-seed-free-qa-20261204'
-          assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.schema_migrations')=='94'
+           assert resp.status==200 and resp.headers['X-Sokna-Build']==expected_version
+          assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.schema_migrations')==str(migration_count)
           assert query('SELECT COUNT(*) FROM sokna_ci_integrated_windows.users')=='1'
           if replacement117:verify_loopback()
           evidence.mkdir(parents=True,exist_ok=True)
-          (evidence/'clean-integration.json').write_text(json.dumps(dict(status='PASS',prerequisite_sha256=json.loads((temp/'helper'/'artifact-index.json').read_text(encoding='utf-8-sig'))['sha256'],rewrite_module_loaded=True,php_zip_loaded=True,shell_sha256=sha(shell),web_sha256=sha(web_zip),actual_bootstrap_dashboard_setuphost=True,initial_recovery_provision_verified=True,all_five_initial_actions_verified=True,service_file_hashes_verified=True,maintenance_running=True,print_running=True,runtime_state=by['SoknaRuntime']['State'],pairing_tested=False,web_http_setup=True,migrations=94,admin_only=True,operator_authorized=False,production_approved=False,replacement_prerequisite_scope='EXACT_117_FRESH_INTEGRATION' if replacement117 else 'ORIGINAL_108',db_and_apache_loopback_before_after=True if replacement117 else None,lan_activation=False),indent=2))
+          (evidence/'clean-integration.json').write_text(json.dumps(dict(status='PASS',prerequisite_sha256=json.loads((temp/'helper'/'artifact-index.json').read_text(encoding='utf-8-sig'))['sha256'],rewrite_module_loaded=True,php_zip_loaded=True,shell_sha256=sha(shell),web_sha256=sha(web_zip),actual_bootstrap_dashboard_setuphost=True,initial_recovery_provision_verified=True,all_five_initial_actions_verified=True,service_file_hashes_verified=True,maintenance_running=True,print_running=True,runtime_state=by['SoknaRuntime']['State'],pairing_tested=False,web_http_setup=True,migrations=migration_count,admin_only=True,operator_authorized=False,production_approved=False,replacement_prerequisite_scope='REGISTERED_EXACT_COMPOSITION_MEMBERS' if registered else 'EXACT_117_FRESH_INTEGRATION' if replacement117 else 'ORIGINAL_108',db_and_apache_loopback_before_after=True if replacement117 else None,lan_activation=False),indent=2))
+          if registered:
+           q=evidence/'clean-integration.json';receipt=json.loads(q.read_bytes());receipt['registered_inputs']=inputs;receipt['production_approved']=False;receipt['operator_authorized']=False;q.write_text(json.dumps(receipt,indent=2))
           print('PASS INTEGRATED CLEAN INSTALLED EXACT COMPONENTS',flush=True)
           '@
           $s+=[Environment]::NewLine+$extra
@@ -2125,14 +2213,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: success() && env.SOKNA_CLEAN_DIAGNOSTIC == 'NO'
         with:
-          name: ${{ env.SOKNA_CLEAN_117 == 'YES' && 'SOKNA-231HG-117-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' || 'SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' }}
+          name: ${{ env.SOKNA_CLEAN_REGISTERED == 'YES' && 'SOKNA-REGISTERED-LOCAL-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' || env.SOKNA_CLEAN_FRESH_ADMISSION == 'YES' && 'SOKNA-231HG-117-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' || 'SOKNA-231HG-1129-0329-CLEAN-INTEGRATION-QA-RECEIPT-ONLY' }}
           path: ${{ runner.temp }}/clean-integration/*.json
           if-no-files-found: error
           retention-days: 30
       - uses: actions/upload-artifact@v4
-        if: failure() && env.SOKNA_CLEAN_117 == 'YES'
+        if: failure() && env.SOKNA_CLEAN_FRESH_ADMISSION == 'YES'
         with:
-          name: SOKNA-231HG-117-FRESH-ADMISSION-INCOMPLETE-EVIDENCE
+          name: ${{ env.SOKNA_CLEAN_REGISTERED == 'YES' && 'SOKNA-REGISTERED-LOCAL-CLEAN-INCOMPLETE-EVIDENCE' || 'SOKNA-231HG-117-FRESH-ADMISSION-INCOMPLETE-EVIDENCE' }}
           path: ${{ runner.temp }}/clean-integration/
           if-no-files-found: warn
           retention-days: 30
