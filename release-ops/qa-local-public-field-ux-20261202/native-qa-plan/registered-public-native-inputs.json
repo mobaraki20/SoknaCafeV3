@@ -1,0 +1,56 @@
+{
+  "scope": "DISPOSABLE_QA_ONLY",
+  "production_authorized": false,
+  "mode": "qualify-and-test",
+  "checkpoint": "231hg-35jv-recovered-joint-qa-20261205",
+  "source_run_id": "47440773253",
+  "source_artifact": "SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE",
+  "public_source_file": "SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip",
+  "public_source_sha256": "61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d",
+  "local_source_file": "SOKNA-LOCAL-231HG-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip",
+  "local_source_sha256": "13d089067eff12902f0c880f3af0a4fed29493cb97edb764597d3adc3394ce61",
+  "shared_manifest_sha256": "26de6a6b7c51ef68df5c48f44f0d4ee394664b3813563f5f7e8ed1c4f2210fc3",
+  "target_version": "3.0.0-g3.6-workspace.35zx-crel-disposable-qa-20261207",
+  "fixture_checkpoint": "C-REL-SIMPLIFY-01-REAL-SOURCE-APPEND-FIXTURE-ONLY",
+  "fixture_source_file": "SOKNA-PUBLIC-CREL-DISPOSABLE-APPEND-SOURCE-NOT-INSTALL.zip",
+  "fixture_migration": "0014_crel_native_qa_only",
+  "fixture_table": "crel_native_qa_marker",
+  "origins": [
+    {
+      "run_id": "47235651965",
+      "artifact": "SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL",
+      "clean_file": "PUBLIC-35JV-CLEAN-QA-NOT-INSTALL.zip",
+      "clean_sha256": "8c924c9a05126068c695cfff9dd4ea33e999cefc998a8b263b204073f8a4b4d9",
+      "identity": {
+        "version": "3.0.0-g3.6-workspace.35jv-cumulative-qa-20261204",
+        "managed_tree_sha256": "601cf4a71b015955bcd97208cf4dea6fc8eb6320708c576137d9395d97629a07"
+      },
+      "prior_run_id": "47219451795",
+      "evidence": [
+        {
+          "route": "routine",
+          "artifact_id": "15779489683",
+          "sha256": "c4420e5851083cc7749bc9c5b8b7ea6a2b397e607797b240b8e01a07fac4589e"
+        },
+        {
+          "route": "emergency",
+          "artifact_id": "15779284880",
+          "sha256": "39ff8b767825078f4b1f787a1449a793c4ca8ee7dc84ecb71c74696a851a5cac"
+        }
+      ]
+    },
+    {
+      "run_id": "47444206301",
+      "artifact": "SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL",
+      "clean_file": "PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip",
+      "clean_sha256": "5ef2a8395aae5a1529008a1bfd8edb502dcc8e7b6138d794b140a83d75a5fc3b",
+      "update_file": "PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip",
+      "update_sha256": "6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9",
+      "identity": {
+        "version": "3.0.0-g3.6-workspace.35jw-controlled-operator-20261205",
+        "managed_tree_sha256": "f751412868236e0ac34af8585811cfb12034c383646f2aeaacb21654492f5426"
+      },
+      "evidence": []
+    }
+  ]
+}
