@@ -140,6 +140,35 @@ class CandidateIntakeTest(unittest.TestCase):
             self.assertEqual(registered_cases(plan,[dict(receipt=gate,original_actions_artifact_verified=True)])['required_cases'],selection['required_cases'])
         finally:f.tearDown()
 
+
+    def test_local_dossier_rejects_case_plan_for_different_target_before_evidence(self):
+        from test_audit import ReleaseAudit
+        from qa_candidate import review_local_dossier
+        f=ReleaseAudit();f.setUp()
+        try:
+            def files_edit(files):
+                files['database/migrations/0001_test.sql']=b'CREATE TABLE x(id INT);'
+                inventory=json.loads(files['resources/local-managed-files-v1.json'])
+                inventory['files']=sorted(files);files['resources/local-managed-files-v1.json']=enc(inventory)
+            def edit(m):
+                m['targets']['local']['migration_head']='0001_test'
+                m['status']='QA_ONLY_NOT_INSTALL';m['signature']=None
+            p=f.local(edit=edit,files_edit=files_edit)
+            candidate=p.read_bytes()
+            with zipfile.ZipFile(io.BytesIO(candidate)) as z:web=z.read('artifacts/local/web.zip')
+            members={'candidate/fixture.zip':candidate,'review/evidence-index.json':enc([])}
+            manifest=dict(format='sokna-QA-delivery-inventory-v1',component='local-update',operator_package_created=False,
+                 production_authorized=False,actual_panel_activation_tested=False,candidate_sha256=sha(candidate),web_sha256=sha(web),
+                 files={k:{'sha256':sha(v),'bytes':len(v)} for k,v in members.items()})
+            raw=zip_bytes(members|{'DELIVERY-MANIFEST.json':enc(manifest)})
+            plan=enc(dict(schema='sokna-native-qa-plan-v1',production_authorized=False,execution_scope='DISPOSABLE_QA_ONLY',
+                 repository='mobaraki20/SoknaCafeV3',local=dict(candidate=dict(update_sha256='0'*64))))
+            with self.assertRaisesRegex(ValueError,'REVIEW_CASE_PLAN_SHA'):
+                review_local_dossier(raw,sha(raw),'0.3.29','a'*64,'b'*64,plan,'0'*64)
+            with self.assertRaisesRegex(ValueError,'REVIEW_PLAN_TARGET'):
+                review_local_dossier(raw,sha(raw),'0.3.29','a'*64,'b'*64,plan,sha(plan))
+        finally:f.tearDown()
+
     def test_valid_generic_candidate_is_only_static_qa_and_host_blocked(self):
         r=self.check()
         self.assertEqual(r["status"],"QA_EXACT_BYTES_PASS_FIELD_AND_SOURCE_APPROVAL_BLOCKED",r)
