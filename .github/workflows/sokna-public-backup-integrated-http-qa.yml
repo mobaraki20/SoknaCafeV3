@@ -4,12 +4,10 @@ on:
     inputs:
       profile:
         type: choice
-        options: [guarded-current, exact-transition, integrated-fixture]
-        default: guarded-current
+        description: 'Historical qualification only by explicit selection; no automatic replay'
+        options: [no-run, guarded-current, exact-transition, historical-35jw-exact, integrated-fixture]
+        default: no-run
         required: true
-  push:
-    branches: [qa/local-public-field-ux-20261202]
-    paths: ['.github/workflows/sokna-public-backup-integrated-http-qa.yml']
 permissions:
   contents: read
   actions: read
@@ -269,7 +267,7 @@ jobs:
             ${{ runner.temp }}/clean-server.log
           if-no-files-found: warn
   exact-transition:
-    if: ${{ inputs.profile != 'integrated-fixture' }}
+    if: ${{ inputs.profile == 'guarded-current' || inputs.profile == 'exact-transition' || inputs.profile == 'historical-35jw-exact' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -279,8 +277,8 @@ jobs:
     env:
       SOKNA_DB_BACKUP_QA: 'YES'
       QA_ROUTE: ${{ matrix.route }}
-      QA_PROFILE: ${{ github.event_name == 'push' && 'exact-transition' || inputs.profile || 'guarded-current' }}
-      QA_CONTROLLED_TARGET: ${{ github.event_name == 'push' }}
+      QA_PROFILE: ${{ inputs.profile == 'historical-35jw-exact' && 'exact-transition' || inputs.profile }}
+      QA_CONTROLLED_TARGET: ${{ inputs.profile == 'historical-35jw-exact' }}
     services:
       db:
         image: mariadb:11.4.12
@@ -298,26 +296,43 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13.5'
-      - name: Validate registered Public input
+      - name: Validate pinned target identity and only necessary origin inputs
         id: params
-        run: python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/replay_public_pair.py --github-output "$GITHUB_OUTPUT"
+        run: |
+          set -euo pipefail
+          BASE=release-ops/qa-local-public-field-ux-20261202
+          if test "$QA_PROFILE" = guarded-current; then
+            python "$BASE/native-qa-plan/qa_candidate.py" public "$BASE/native-qa-plan/current-native-qa-plan.json" "$BASE/native-qa-plan/current-public-receipt.json" --github-output "$GITHUB_OUTPUT"
+          else
+            # Historical transition needs the exact parent and bridge for its origin, not for rebuilding the target.
+            python "$BASE/public-exact-ci/replay_public_pair.py" --github-output "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v4
+        if: inputs.profile != 'guarded-current'
         with:
           name: ${{ steps.params.outputs.parent_artifact }}
           run-id: ${{ steps.params.outputs.parent_run_id }}
           github-token: ${{ github.token }}
           path: parent
       - uses: actions/download-artifact@v4
+        if: inputs.profile != 'guarded-current'
         with:
           name: ${{ steps.params.outputs.bridge_artifact }}
           run-id: ${{ steps.params.outputs.bridge_run_id }}
           github-token: ${{ github.token }}
           path: bridge
       - uses: actions/download-artifact@v4
-        if: github.event_name == 'push'
+        if: inputs.profile == 'historical-35jw-exact'
         with:
           name: SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL
           run-id: 47444206301
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        if: inputs.profile != 'historical-35jw-exact'
+        with:
+          name: SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL
+          run-id: 47235651965
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/exact-public
       - name: Native fixture dependencies
@@ -325,7 +340,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring mariadb-client
-      - name: Reproduce exact QA bytes and historical origin only inside runner
+      - name: Reuse original exact target and prepare only necessary historical origin fixture
         env:
           PARENT_FILE: ${{ steps.params.outputs.parent_file }}
           BRIDGE_FILE: ${{ steps.params.outputs.bridge_file }}
@@ -336,7 +351,7 @@ jobs:
             cp "$RUNNER_TEMP/exact-public/factory-build-receipt.json" "$RUNNER_TEMP/exact-public/receipt.json"
             python "$BASE/prepare_transition_origin.py" "parent/$PARENT_FILE" "bridge/$BRIDGE_FILE" "$RUNNER_TEMP/exact-public" "$RUNNER_TEMP/origin-fixture" --controlled
           else
-            python "$BASE/replay_public_pair.py" "parent/$PARENT_FILE" "bridge/$BRIDGE_FILE" "$RUNNER_TEMP/exact-public"
+            python "$(dirname "$BASE")/native-qa-plan/qa_candidate.py" public "$(dirname "$BASE")/native-qa-plan/current-native-qa-plan.json" "$RUNNER_TEMP/exact-public/receipt.json" --catalog "$(dirname "$BASE")/continuity-audit/public-source-pins.json" --packages "$RUNNER_TEMP/exact-public"
             if test "$QA_PROFILE" = guarded-current; then
               python "$BASE/prepare_guarded_fixture.py" "$RUNNER_TEMP/exact-public" "$RUNNER_TEMP/origin-fixture"
             else
@@ -345,12 +360,12 @@ jobs:
           fi
       - name: Registered transition or exact guarded-owner backup, restart and restore
         env:
-          UPDATE_FILE: ${{ github.event_name == 'push' && 'PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip' || steps.params.outputs.update_file }}
-          UPDATE_SHA: ${{ github.event_name == 'push' && '6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9' || steps.params.outputs.update_sha256 }}
+          UPDATE_FILE: ${{ inputs.profile == 'historical-35jw-exact' && 'PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip' || steps.params.outputs.update_file }}
+          UPDATE_SHA: ${{ inputs.profile == 'historical-35jw-exact' && '6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9' || steps.params.outputs.update_sha256 }}
         run: python release-ops/qa-local-public-field-ux-20261202/public-exact-ci/test_first_transition.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SOKNA-PUBLIC-${{ github.event_name == 'push' && '35jw-exact-transition' || inputs.profile || 'guarded-current' }}-${{ matrix.route }}-RECEIPT-ONLY
+          name: SOKNA-PUBLIC-${{ inputs.profile == 'historical-35jw-exact' && '35jw-exact-transition' || inputs.profile || 'guarded-current' }}-${{ matrix.route }}-RECEIPT-ONLY
           path: ${{ runner.temp }}/transition-receipt.json
           if-no-files-found: warn
