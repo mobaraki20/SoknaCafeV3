@@ -39,21 +39,23 @@ jobs:
       - name: Checkout immutable reviewed factory-tools (NOT old producer branch)
         uses: actions/checkout@v4
         with:
-          # Owner-reviewed v86; immutable audit, candidate admission and input review (119 tests).
-          ref: 11d92bcc2632ad83d9200e351737eb6c532a4eff
+          # Exact reviewed shared admission implementation; historical and same-run routes retained.
+          ref: 949ac725d0d237d26f3941d7906de4032cb6580a
           path: factory-tools
           persist-credentials: false
       - name: Check committed producer contract before selecting artifact
+        id: contract_guard
         if: ${{ inputs.contract_path != 'artifact:candidate-contract.json' }}
         shell: bash
         env:
           CONTRACT: ${{ inputs.contract_path }}
           SOURCE_RUN: ${{ inputs.producer_run_id }}
           SOURCE_ARTIFACT: ${{ inputs.producer_artifact }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json,os,pathlib,re
+          import hashlib,json,os,pathlib,re,urllib.request
           contract=os.environ['CONTRACT']
           assert re.fullmatch(r'release-ops/[A-Za-z0-9_./-]+\.json',contract)
           assert '..' not in pathlib.PurePosixPath(contract).parts
@@ -61,11 +63,32 @@ jobs:
           assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',os.environ['SOURCE_ARTIFACT'])
           p=pathlib.Path('producer-checkout')/contract
           assert p.is_file() and p.resolve().is_relative_to((pathlib.Path('producer-checkout')/'release-ops').resolve())
-          d=json.loads(p.read_text(encoding='utf-8'))
-          assert d['producer']['run_id']==int(os.environ['SOURCE_RUN'])
-          assert d['producer']['artifact']==os.environ['SOURCE_ARTIFACT']
+          raw=p.read_bytes()
+          d=json.loads(raw)
           assert d['production_authorized'] is False
-          print('PASS_CANDIDATE_PRODUCER_CONTRACT_PINNED_BEFORE_DOWNLOAD')
+          if d['producer'].get('kind')=='workspace':
+              assert d['schema']=='sokna-candidate-contract-v1' and d['component']=='local'
+              assert not p.is_symlink() and d['producer']['run_id'] is None and d['producer']['artifact'] is None
+              t=d['transport']
+              assert type(t['run_id']) is int and t['run_id']==int(os.environ['SOURCE_RUN'])
+              assert t['artifact']==os.environ['SOURCE_ARTIFACT']
+              aid=t['artifact_id']
+              assert type(aid) is int and re.fullmatch(r'[1-9][0-9]{0,18}',str(aid))
+              url=os.environ['GITHUB_API_URL'].rstrip('/')+'/repos/'+os.environ['GITHUB_REPOSITORY']+'/actions/artifacts/'+str(aid)
+              req=urllib.request.Request(url,headers={'Accept':'application/vnd.github+json',
+                  'Authorization':'Bearer '+os.environ['GH_TOKEN'],'X-GitHub-Api-Version':'2022-11-28'})
+              with urllib.request.urlopen(req,timeout=20) as res:
+                  a=json.load(res)
+              assert a['id']==aid and a['name']==t['artifact'] and a['expired'] is False
+              assert a['workflow_run']['id']==t['run_id'], 'WORKSPACE_TRANSPORT_RUN_MISMATCH'
+              with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as f:
+                  f.write('workspace_contract_sha256='+hashlib.sha256(raw).hexdigest()+'\n')
+                  f.write('transport_artifact_id='+str(aid)+'\n')
+              print('PASS_WORKSPACE_ORIGIN_AND_ACTUAL_ACTIONS_TRANSPORT_ID_PINNED')
+          else:
+              assert d['producer']['run_id']==int(os.environ['SOURCE_RUN'])
+              assert d['producer']['artifact']==os.environ['SOURCE_ARTIFACT']
+              print('PASS_CANDIDATE_PRODUCER_CONTRACT_PINNED_BEFORE_DOWNLOAD')
           PY
       - name: Guard same-run generated manifest before selecting producer artifact
         if: ${{ inputs.contract_path == 'artifact:candidate-contract.json' }}
@@ -83,9 +106,18 @@ jobs:
           print('PASS_SAME_RUN_GENERATED_CONTRACT_GUARD')
           PY
       - name: Retrieve the original producer Actions artifact - never rebuild the ZIP
+        if: ${{ steps.contract_guard.outputs.transport_artifact_id == '' }}
         uses: actions/download-artifact@v4
         with:
           name: ${{ inputs.producer_artifact }}
+          run-id: ${{ inputs.producer_run_id }}
+          github-token: ${{ github.token }}
+          path: actual-candidate
+      - name: Retrieve the separately verified Workspace transport artifact by exact ID
+        if: ${{ steps.contract_guard.outputs.transport_artifact_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ steps.contract_guard.outputs.transport_artifact_id }}
           run-id: ${{ inputs.producer_run_id }}
           github-token: ${{ github.token }}
           path: actual-candidate
@@ -114,6 +146,8 @@ jobs:
           CONTRACT: ${{ inputs.contract_path }}
           SOURCE_RUN: ${{ inputs.producer_run_id }}
           SOURCE_ARTIFACT: ${{ inputs.producer_artifact }}
+          WORKSPACE_CONTRACT_SHA: ${{ steps.contract_guard.outputs.workspace_contract_sha256 }}
+          TRANSPORT_ARTIFACT_ID: ${{ steps.contract_guard.outputs.transport_artifact_id }}
         run: |
           set -euo pipefail
           mkdir -p candidate-receipt
@@ -123,13 +157,18 @@ jobs:
             CONTRACT="producer-checkout/$CONTRACT"
           fi
           echo "FACTORY_TOOLS_COMMIT=$(git -C factory-tools rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          workspace_args=()
+          if [[ -n "$WORKSPACE_CONTRACT_SHA" || -n "$TRANSPORT_ARTIFACT_ID" ]]; then
+            [[ -n "$WORKSPACE_CONTRACT_SHA" && -n "$TRANSPORT_ARTIFACT_ID" ]]
+            workspace_args+=(--workspace-contract-sha256 "$WORKSPACE_CONTRACT_SHA" --transport-artifact-id "$TRANSPORT_ARTIFACT_ID")
+          fi
           python3 factory-tools/release-ops/candidate_admission.py \
             --contract "$CONTRACT" \
             --artifact-dir actual-candidate \
             --producer-run-id "$SOURCE_RUN" \
             --artifact-name "$SOURCE_ARTIFACT" \
             --factory-run-id "$GITHUB_RUN_ID" \
-            --report candidate-receipt/receipt.json
+            --report candidate-receipt/receipt.json "${workspace_args[@]}"
           python3 - <<'PY'
           import hashlib,json,pathlib,subprocess,sys
           receipt=pathlib.Path('candidate-receipt/receipt.json')
@@ -155,7 +194,11 @@ jobs:
               f.write('# رسید مشترک کارخانه انتشار سکنا\n\n')
               f.write('**بررسی همان ZIP در گیت مرکزی: بله (YES)**\n\n')
               f.write('**تولید بسته داخل همان اجرای کارخانه: '+('بله' if d['built_inside_factory'] else 'خیر')+'**\n\n')
-              f.write('شناسه سازنده: '+str(d['producer_run_id'])+'\n\n')
+              if d.get('producer_kind')=='workspace':
+                  f.write('منشأ ساخت: Workspace؛ commit '+d['workspace_origin']['build_commit']+'\n\n')
+                  f.write('شناسه انتقال مستقل: '+str(d['transport_run_id'])+' / Artifact '+str(d['transport_artifact_id'])+'\n\n')
+              else:
+                  f.write('شناسه سازنده: '+str(d['producer_run_id'])+'\n\n')
               f.write('شناسه کنترل کارخانه: '+str(d['factory_gate_run_id'])+'\n\n')
               f.write('SHA فایل‌ها: '+', '.join(d['candidate_zip_sha256'])+'\n\n')
               f.write('**مجوز نصب عملیاتی: ندارد — BLOCKED**\n')
@@ -165,8 +208,8 @@ jobs:
           echo 'exact_zip_verified=true' >> "$GITHUB_OUTPUT"
           cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
           ### Shared factory candidate intake
-          Original producer artifact downloaded and verified without rebuilding the ZIP.
-          **FACTORY GATE USED: YES**. **BUILT BY FACTORY: depends on whether producer run matches this run.**
+          Original candidate bytes downloaded and verified without rebuilding the ZIP.
+          **FACTORY GATE USED: YES**. The receipt distinguishes original build from a separate Workspace transport.
           **Production release: BLOCKED (no host acceptance)**.
           EOF
       - name: Only receipt JSON and guide, never ZIP archives

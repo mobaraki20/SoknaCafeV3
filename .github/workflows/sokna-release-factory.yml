@@ -20,12 +20,12 @@ on:
         required: false
         default: ''
       candidate_run_id:
-        description: 'Producer Actions run containing original ZIPs'
+        description: 'Original producer Actions run, or registered Workspace transport run'
         type: string
         required: false
         default: ''
       candidate_artifact:
-        description: 'Exact producer artifact; no rebuild permitted'
+        description: 'Exact producer/Workspace transport artifact; no rebuild permitted'
         type: string
         required: false
         default: ''
@@ -228,8 +228,18 @@ jobs:
               assert d['profile']=='legacy-public-r265-r266' and not reviews['reviews']
           assert d['factory_gate_used'] is True
           assert d['factory_validated_exact_bytes'] is True
-          assert d['producer_run_id']==os.environ['EXPECTED_PRODUCER']
-          assert d['producer_artifact']==os.environ['EXPECTED_ARTIFACT']
+          workspace=d.get('producer_kind')=='workspace'
+          if workspace:
+              assert os.environ['TRACK']=='registered-candidate' and d['component']=='local'
+              assert d['producer_run_id'] is None and d['producer_artifact'] is None
+              assert d['built_inside_factory'] is False and d['workspace_builder_evidence_matches'] is True
+              assert d['workspace_gate_validated_exact_bytes'] is False
+              assert d['transport_run_id']==os.environ['EXPECTED_PRODUCER']
+              assert d['transport_artifact']==os.environ['EXPECTED_ARTIFACT']
+              assert type(d['transport_artifact_id']) is int and d['transport_artifact_id']>0
+          else:
+              assert d['producer_run_id']==os.environ['EXPECTED_PRODUCER']
+              assert d['producer_artifact']==os.environ['EXPECTED_ARTIFACT']
           assert str(d['factory_gate_run_id'])==str(os.environ['GITHUB_RUN_ID'])
           assert len(d['candidate_zip_sha256'])>=1
           assert d['production_authorized'] is False and d['operator_release_authorized'] is False
@@ -252,6 +262,11 @@ jobs:
                  'production_authorized':False,
                  'operator_package_created':False,
                  'status':status}
+          if workspace:
+              final.update(producer_kind='workspace',workspace_origin=d['workspace_origin'],
+                           workspace_contract_sha256=d['workspace_contract_sha256'],
+                           transport_run_id=d['transport_run_id'],transport_artifact=d['transport_artifact'],
+                           transport_artifact_id=d['transport_artifact_id'])
           with open('final-proof/release-decision.json','w') as f:
               json.dump(final,f,ensure_ascii=False,sort_keys=True,indent=2)
               f.write('\n')
@@ -259,7 +274,10 @@ jobs:
               f.write('### SOKNA Unified Factory: candidate '+os.environ['TRACK']+'\n')
               f.write('**FACTORY GATE USED: YES — ORIGINAL ZIP BYTES VERIFIED**\n\n')
               f.write('**BUILT INSIDE FACTORY:** '+('YES' if final['built_inside_factory'] else 'NO - external producer')+'\n\n')
-              f.write('**Producer run:** '+d['producer_run_id']+'; **Factory run:** '+d['factory_gate_run_id']+'\n\n')
+              if workspace:
+                  f.write('**Original build:** Workspace '+d['workspace_origin']['build_commit']+'; **Transport run:** '+d['transport_run_id']+'; **Artifact ID:** '+str(d['transport_artifact_id'])+'; **Factory run:** '+d['factory_gate_run_id']+'\n\n')
+              else:
+                  f.write('**Producer run:** '+d['producer_run_id']+'; **Factory run:** '+d['factory_gate_run_id']+'\n\n')
               for digest in final['candidate_zip_sha256']:
                   f.write('- Original ZIP SHA256: '+digest+'\n')
               f.write('\n**Production:** BLOCKED. Source authority/real host backup & install not proven.\n')
