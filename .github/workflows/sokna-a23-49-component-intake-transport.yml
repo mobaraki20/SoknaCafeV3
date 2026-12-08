@@ -1,13 +1,16 @@
-name: A23-49 immutable component artifact transport for central factory
+name: Immutable component and Workspace artifact transport for central factory
 on:
   push:
-    branches: [qa/a23-49-factory-intake-20261130]
-    paths: ['.github/workflows/sokna-a23-49-component-intake-transport.yml']
+    branches: [qa/a23-49-factory-intake-20261130, qa/local-public-field-ux-20261202]
+    paths:
+      - '.github/workflows/sokna-a23-49-component-intake-transport.yml'
+      - 'release-ops/workspace-transport/request.json'
 permissions:
   contents: read
   actions: read
 jobs:
   copy:
+    if: github.ref == 'refs/heads/qa/a23-49-factory-intake-20261130'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -66,3 +69,89 @@ jobs:
           path: transport/receipt.json
           retention-days: 90
           if-no-files-found: error
+
+  workspace-request:
+    if: github.repository == 'mobaraki20/SoknaCafeV3' && github.ref == 'refs/heads/qa/local-public-field-ux-20261202'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.resolve.outputs.mode }}
+      contract_path: ${{ steps.resolve.outputs.contract_path }}
+      run_id: ${{ steps.resolve.outputs.run_id }}
+      artifact: ${{ steps.resolve.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Resolve only an explicitly changed Workspace transfer request
+        id: resolve
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          REQUEST=release-ops/workspace-transport/request.json
+          if [[ ! -f "$REQUEST" ]]; then
+            echo 'mode=none' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "$BEFORE^{commit}"
+          if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- "$REQUEST"; then
+            echo 'mode=none' >> "$GITHUB_OUTPUT"
+            exit 0
+          else
+            test "$?" -eq 1
+          fi
+          python3 release-ops/workspace_transport.py resolve
+
+  workspace-transfer:
+    needs: workspace-request
+    if: needs.workspace-request.outputs.mode == 'transport'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Draft visibility requires push access. Scope to this trusted branch job,
+    # never a PR; the token is used only for pinned GET requests.
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve exact Draft assets; copy only contract-pinned QA package and evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 release-ops/workspace_transport.py transfer --out "$RUNNER_TEMP/workspace-exact"
+      - name: Upload exact transferred files (no build and no extra files)
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-WORKSPACE-EXACT-LOCAL-UPDATE-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/workspace-exact/*
+          if-no-files-found: error
+          retention-days: 90
+      - name: Record actual Actions transport identity
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          set -euo pipefail
+          [[ "$ARTIFACT_ID" =~ ^[1-9][0-9]{0,18}$ ]]
+          printf 'Workspace transport run: %s\nArtifact ID: %s\nArtifact URL: %s\nBuilt inside factory: NO\nAcceptance: NOT_RUN\n' "$GITHUB_RUN_ID" "$ARTIFACT_ID" "$ARTIFACT_URL" >> "$GITHUB_STEP_SUMMARY"
+
+  workspace-admit:
+    needs: workspace-request
+    if: needs.workspace-request.outputs.mode == 'admit'
+    uses: ./.github/workflows/sokna-release-factory.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      track: registered-candidate
+      candidate_contract_path: ${{ needs.workspace-request.outputs.contract_path }}
+      candidate_run_id: ${{ needs.workspace-request.outputs.run_id }}
+      candidate_artifact: ${{ needs.workspace-request.outputs.artifact }}
