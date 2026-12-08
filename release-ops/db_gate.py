@@ -93,9 +93,51 @@ def remove_sql_comments(value: str) -> str:
     return re.sub(r"/\*.*?\*/|--[^\n]*|#[^\n]*", "", value, flags=re.DOTALL)
 
 
+def frozen_local_lineage(old: dict[str, str], new: dict[str, str]) -> dict | None:
+    """Verify the existing Maintenance 0.3.29 frozen legacy retirement, not a new exception."""
+    path = (pathlib.Path(__file__).parent / 'qa-local-public-field-ux-20261202'
+            / 'maintenance-0329' / 'frozen-historical-lineage.json')
+    raw = path.read_bytes()
+    if sha(raw) != 'e2207a7334f708687b66de618c884d3be430ef24bb4edb6c6ab96b50acd59817':
+        raise ValueError('FROZEN_LOCAL_LINEAGE_RESOURCE_SHA')
+    policy = json.loads(raw)
+    if policy['Format'] != 'sokna-frozen-migration-lineage-v1':
+        raise ValueError('FROZEN_LOCAL_LINEAGE_RESOURCE_FORMAT')
+
+    def ids(rows):
+        result = {pathlib.PurePosixPath(n).stem: v for n, v in rows.items()}
+        if len(result) != len(rows):
+            raise ValueError('FROZEN_LOCAL_LINEAGE_DUPLICATE_ID')
+        return result
+
+    def fingerprint(rows):
+        return 'migration-ledger-sha256-v1:' + sha(
+            ''.join(n + '\0' + v + '\n' for n, v in sorted(rows.items())).encode())
+
+    anchor_count = policy['AnchorCount']
+    old_ids, new_ids = ids(old), ids(new)
+    anchor = dict(sorted(new_ids.items())[:anchor_count])
+    if (fingerprint(old_ids) not in policy['SourceFingerprints']
+            or len(old) > anchor_count or len(anchor) != anchor_count
+            or fingerprint(anchor) != policy['AnchorFingerprint']
+            or list(new)[:len(old)] != list(old)):
+        return None
+    retired = {row['Id']: (row['OldSha256'], row['NewSha256'])
+               for row in policy['Retired']}
+    changed = {n: (old_ids[n], new_ids[n]) for n in old_ids
+               if n in new_ids and old_ids[n] != new_ids[n]}
+    if changed != retired or not set(old_ids) <= set(new_ids):
+        return None
+    return {'status': 'FROZEN_HISTORICAL_LINEAGE_VERIFIED_STATIC_ONLY',
+            'resource_sha256': sha(raw), 'source_fingerprint': fingerprint(old_ids),
+            'anchor_fingerprint': fingerprint(anchor), 'anchor_count': anchor_count,
+            'retired_ids': sorted(retired)}
+
+
 def analyze(source: pathlib.Path, component: str, checkpoint: str,
             register: pathlib.Path, baseline: pathlib.Path | None = None,
-            baseline_kind: str | None = None, baseline_sha256: str | None = None) -> dict:
+            baseline_kind: str | None = None, baseline_sha256: str | None = None,
+            *, registered_local_lineage: bool = False) -> dict:
     report = {
         "format": "sokna-database-migration-admission-v1",
         "component": component,
@@ -150,7 +192,12 @@ def analyze(source: pathlib.Path, component: str, checkpoint: str,
                 report["missing_previous_migrations"] = missing
                 report["new_migrations"] = added
                 if changed:
-                    issue(report, "ALREADY_APPLIED_MIGRATION_SQL_CHANGED")
+                    lineage = (frozen_local_lineage(old, new) if registered_local_lineage
+                               and component == "local" and baseline_kind == "source" else None)
+                    if lineage is None:
+                        issue(report, "ALREADY_APPLIED_MIGRATION_SQL_CHANGED")
+                    else:
+                        report["frozen_historical_lineage"] = lineage
                 if missing:
                     issue(report, "ALREADY_APPLIED_MIGRATION_REMOVED")
                 if list(new)[:len(old)] != list(old):
