@@ -1,4 +1,4 @@
-name: Connector write diagnostic (manual only)
+name: Connector write and update diagnostic (manual only)
 on:
   workflow_dispatch:
 permissions:
