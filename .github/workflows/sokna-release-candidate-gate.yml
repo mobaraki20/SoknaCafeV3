@@ -121,6 +121,8 @@ jobs:
           run-id: ${{ inputs.producer_run_id }}
           github-token: ${{ github.token }}
           path: actual-candidate
+          # A single ID download otherwise creates an artifact-name subdirectory.
+          merge-multiple: true
       - name: Verify producer-generated manifest contained in same original Actions artifact
         if: ${{ inputs.contract_path == 'artifact:candidate-contract.json' }}
         shell: bash
