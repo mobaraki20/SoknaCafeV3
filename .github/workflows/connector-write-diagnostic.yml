@@ -1,0 +1,12 @@
+name: Connector write diagnostic (manual only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Diagnostic message
+        run: echo 'Connector diagnostic only'
