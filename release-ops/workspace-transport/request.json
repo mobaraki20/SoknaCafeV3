@@ -1,0 +1,13 @@
+{
+  "mode": "transport",
+  "contract_path": "release-ops/workspace-transport/231hh-workspace.json",
+  "contract_sha256": "4ad6f34b0a05223ebcaceb910dfbc67c86406ad6aa3b8fde74dce8703876389b",
+  "software_only_approved": true,
+  "production_authorized": false,
+  "draft_id": 474113672,
+  "draft_tag": "sokna-workspace-candidate-231hh-qa",
+  "package_asset_id": 851584103,
+  "evidence_asset_id": 851583931,
+  "evidence_name": "LOCAL-231HH-COMMON-FACTORY-INPUTS-PENDING-QA.zip",
+  "evidence_sha256": "30fd13e21e1b324987fb7fef7e6ea968f11c453788cbfcb877b617367381a6b4"
+}
