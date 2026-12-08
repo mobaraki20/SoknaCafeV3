@@ -372,5 +372,142 @@ class CandidateIntakeTest(unittest.TestCase):
         self.assertFalse(r["production_authorized"])
 
 
+class WorkspaceCandidateIntakeTest(unittest.TestCase):
+    """Synthetic unit fixtures, never evidence of a real Actions run or host install."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.temp.name)
+        self.artifacts = self.root / "artifact"
+        self.artifacts.mkdir()
+        self.path = self.root / "candidate-contract.json"
+        self.version = "3.0.0-g6.2-workspace.231zz-synthetic-qa"
+        self.origin = dict(release_id="synthetic-old", version="synthetic-old", managed_tree_sha256="a"*64,
+                           schema_fingerprint="migration-ledger-sha256-v1:"+"b"*64,
+                           migration_head="0001_test", authority_epoch_policy="preserved", managed_files=3)
+        names = ["VERSION.txt", "resources/local-managed-files-v1.json", "database/migrations/0001_test.sql"]
+        files = {names[0]: (self.version+"\n").encode(), names[1]: enc({"files": names}),
+                 names[2]: b"SELECT 1;"}
+        web = zip_bytes(files)
+        self.target = dict(self.origin, release_id="synthetic-new", version=self.version,
+                           managed_tree_sha256=tree({k:(sha(v),len(v)) for k,v in files.items()}))
+        self.requirements = dict(maintenance_supervisor_min="0.3.29", update_engine_min="0.3.29")
+        self.manifest = dict(format="sokna-maintenance-release-set-v2.1", schema_version="2.1",
+            release_type="local_only", release_set_id=self.target["release_id"],
+            targets={"local":self.target}, supported_baselines=[{"local":self.origin}],
+            artifacts={"local-web":dict(path="artifacts/local/web.zip",sha256=sha(web),size_bytes=len(web))},
+            database={"local":{"rollback_after_boundary":"forbidden"}}, requirements=self.requirements,
+            install_plan=[dict(phase="preflight",mutation=False)],
+            pre_update_backup_policy=dict(required=True,on_failure="reject_pre_mutation",system_recovery_snapshot_required=True),
+            for_install=False,production_pass=False,status="QA_ONLY_NOT_INSTALL",signature=None)
+        self.package = self.artifacts / "local-synthetic.zip"
+        self.web = web
+        self.package.write_bytes(zip_bytes({"release-set.json":enc(self.manifest),"artifacts/local/web.zip":web}))
+        self.build = dict(status="REGISTERED_SOURCE_LOCAL_UPDATE_QA_ONLY", production_authorized=False,
+            operator_authorized=False,native_acceptance="NOT_RUN",exact_maintenance_pair_qualification="NOT_RUN",
+            checkpoint="synthetic-cp",source_sha256="c"*64,update_file=self.package.name,
+            update_sha256=sha(self.package.read_bytes()),version=self.version,target=self.target,
+            web_sha256=sha(web),migrations=1,requirements=self.requirements,origins=[{"identity":self.origin}])
+        self.index = dict(scope="QA_BUILD_EVIDENCE_ONLY_NOT_INSTALLABLE",head="d"*40,
+            package_sha256=self.build["update_sha256"],source_sha256=self.build["source_sha256"],
+            factory_used="NO_WORKSPACE_OFFICIAL_BUILDER_ONLY",factory_workflow_executed=False,
+            production_authorized=False,files={})
+        self.contract = dict(schema="sokna-candidate-contract-v1",component="local",production_authorized=False,
+            producer=dict(kind="workspace",run_id=None,artifact=None,build_commit=self.index["head"],
+                          library_file_id="libfile_"+"e"*32,build_receipt_sha256=""), transport=None,
+            source_authority=dict(approved_checkpoint=self.build["checkpoint"],source_sha256=self.build["source_sha256"],
+                                  source_approved_for_release=False),
+            packages=[dict(file=self.package.name,sha256=self.build["update_sha256"],component="local",
+                           kind="local-update",version=self.version)],supporting_files=[])
+        self.pin_evidence()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def pin_evidence(self):
+        b = self.artifacts / "factory-build-receipt.json"
+        e = self.artifacts / "evidence-index.json"
+        b.write_bytes(enc(self.build))
+        self.index["files"][b.name] = sha(b.read_bytes())
+        e.write_bytes(enc(self.index))
+        self.contract["producer"]["build_receipt_sha256"] = sha(b.read_bytes())
+        self.contract["supporting_files"] = [dict(file=p.name,sha256=sha(p.read_bytes())) for p in (b,e)]
+
+    def check(self, run="", artifact="", gate="", pin=True, artifact_id=None, embedded=False):
+        p = self.artifacts / "candidate-contract.json" if embedded else self.path
+        p.write_bytes(enc(self.contract))
+        return inspect(p,self.artifacts,run,artifact,gate,
+                       workspace_contract_sha256=sha(p.read_bytes()) if pin is True else pin,
+                       transport_artifact_id=artifact_id)
+
+    def rejected(self, result, code):
+        self.assertIn(code,result["errors"][0],result)
+        self.assertFalse(result["factory_validated_exact_bytes"])
+        self.assertFalse(result.get("workspace_gate_validated_exact_bytes",False))
+        self.assertFalse(result["production_authorized"])
+
+    def test_workspace_original_no_actions_claim(self):
+        r=self.check()
+        self.assertTrue(r["workspace_gate_validated_exact_bytes"],r)
+        self.assertFalse(r["factory_gate_used"])
+        self.assertFalse(r["factory_validated_exact_bytes"])
+        self.assertFalse(r["built_inside_factory"])
+        self.assertIsNone(r["producer_run_id"])
+        self.assertIsNone(r["transport_run_id"])
+        self.assertTrue(r["workspace_builder_evidence_matches"])
+        self.assertFalse(r["production_authorized"])
+
+    def test_workspace_external_pin_and_no_embedded_contract(self):
+        for pin in (None,"0"*64):
+            self.rejected(self.check(pin=pin),"WORKSPACE_CONTRACT_SHA_REQUIRED_OR_MISMATCH")
+        self.rejected(self.check(embedded=True),"WORKSPACE_CONTRACT_MUST_BE_EXTERNAL_PINNED_FILE")
+
+    def test_workspace_reject_fake_producer_or_unregistered_transport(self):
+        self.rejected(self.check(run="101",artifact="FIXTURE",gate="102"),"WORKSPACE_NO_ACTIONS_IDS_WITHOUT_TRANSPORT")
+        self.contract["producer"]["run_id"]=101
+        self.rejected(self.check(),"WORKSPACE_PRODUCER_IDENTITY")
+
+    def test_workspace_transport_is_separate_and_requires_verified_artifact_id(self):
+        self.contract["transport"]=dict(run_id=101,artifact="FIXTURE",artifact_id=103)
+        self.rejected(self.check(run="101",artifact="FIXTURE",gate="102"),"WORKSPACE_TRANSPORT_IDENTITY_MISMATCH")
+        self.rejected(self.check(run="101",artifact="FIXTURE",gate="102",artifact_id=104),"WORKSPACE_TRANSPORT_IDENTITY_MISMATCH")
+        r=self.check(run="101",artifact="FIXTURE",gate="102",artifact_id=103)
+        self.assertTrue(r["factory_validated_exact_bytes"],r)
+        self.assertFalse(r["built_inside_factory"])
+        self.assertIsNone(r["producer_run_id"])
+        self.assertEqual(r["transport_run_id"],"101")
+        self.assertEqual(r["transport_artifact_id"],103)
+        self.assertFalse(r["production_authorized"])
+
+    def test_workspace_reject_source_claim_and_wrong_builder(self):
+        self.contract["source_authority"]["source_approved_for_release"]=True
+        self.rejected(self.check(),"WORKSPACE_SOURCE_APPROVAL_MUST_REMAIN_UNPROVEN")
+        self.contract["source_authority"]["source_approved_for_release"]=False
+        self.build["source_sha256"]="f"*64
+        self.pin_evidence()
+        self.rejected(self.check(),"WORKSPACE_BUILDER_RECEIPT_MISMATCH")
+
+    def test_workspace_reject_evidence_index_and_tampered_sidecar(self):
+        self.index["head"]="f"*40
+        self.pin_evidence()
+        self.rejected(self.check(),"WORKSPACE_EVIDENCE_INDEX_MISMATCH")
+        (self.artifacts/"factory-build-receipt.json").write_text("{}")
+        self.rejected(self.check(),"SUPPORTING_FILE_SHA_MISMATCH")
+
+    def test_workspace_reject_nonquarantine_outer_even_with_rebound_pins(self):
+        self.manifest["status"]="OTHER"
+        self.package.write_bytes(zip_bytes({"release-set.json":enc(self.manifest),"artifacts/local/web.zip":self.web}))
+        digest=sha(self.package.read_bytes())
+        self.build["update_sha256"]=self.index["package_sha256"]=self.contract["packages"][0]["sha256"]=digest
+        self.pin_evidence()
+        self.rejected(self.check(),"WORKSPACE_QUARANTINE_REQUIRED")
+
+    def test_workspace_does_not_count_as_official_native_input_receipt(self):
+        r=self.check()
+        self.assertTrue(r["workspace_gate_validated_exact_bytes"],r)
+        raw=enc(r)
+        with self.assertRaisesRegex(ValueError,"UPDATE_INPUT_RECEIPT_SCOPE"):
+            review_update_input(self.package,sha(self.package.read_bytes()),"local-update",raw,sha(raw))
+
+
 if __name__=="__main__":
     unittest.main(verbosity=2)
