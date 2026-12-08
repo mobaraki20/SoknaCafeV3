@@ -205,9 +205,7 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
         p,buf=item(row);a=audit(p,expected_kind='local-clean',expected_sha=row['sha256'],registry=registry)
         need(a['static']=='PASS' and a['release_authorized'] is False,'LOCAL_ORIGIN_WEB_AUDIT_FAILED')
         old=readzip(buf);identity=exact_local_identity(old);need(row['identity']==identity and identity['version']!=proof['version'],'LOCAL_ORIGIN_IDENTITY')
-        db=analyze(source,'local',proof['checkpoint'],register,p,'source',row['sha256'])
-        need(db['static']=='PASS','LOCAL_ORIGIN_SQL_LINEAGE_FAILED:'+','.join(db['errors']))
-        pins=[];pair=None;artifact_ref=None
+        pins=[];pair=None;artifact_ref=None;registered_lineage=False
         if synthetic:
             need(not row.get('evidence'),'SYNTHETIC_ORIGIN_MUST_NOT_CLAIM_NATIVE')
         else:
@@ -232,10 +230,24 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
             need(all(ver>=tuple(map(int,v.split('.'))) for v in req.values()),'LOCAL_PAIR_BELOW_MINIMUM')
             pair={k:pr[k] for k in ('maintenance_version','fixed_engine_sha256','fixed_supervisor_sha256')}
             pins=[artifact_ref['matrix_receipt_sha256'],artifact_ref['maintenance_receipt_sha256']]
+            # The frozen HB/GF retirement is authorized only with evidence of
+            # the already accepted exact 0.3.29 pair containing that resource.
+            # A different pair requires its own lineage-capability evidence.
+            registered_lineage=(
+                pr.get('maintenance_version')=='0.3.29'
+                and pr.get('source_ref')=='d4bf92845de03dbf781510deb34d313fe7b09724'
+                and pr.get('overlay_ref')=='896c322666c1313b9bc0a2f1a4745166c16aacfc'
+                and pair['fixed_engine_sha256']=='2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660'
+                and pair['fixed_supervisor_sha256']=='5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad'
+                and all(tuple(map(int,v.split('.')))>=(0,3,29) for v in req.values()))
+        db=analyze(source,'local',proof['checkpoint'],register,p,'source',row['sha256'],
+                   registered_local_lineage=registered_lineage)
+        need(db['static']=='PASS','LOCAL_ORIGIN_SQL_LINEAGE_FAILED:'+','.join(db['errors']))
         bases.append({'local':identity})
         evidence.append(dict(identity=identity,source_archive_sha256=row['sha256'],evidence_sha256=pins,evidence_artifact=artifact_ref,exact_pair=pair,
             capability_scope='SYNTHETIC_NO_NATIVE_CLAIM' if synthetic else 'PINNED_NORMAL_BRIDGE_ORIGIN_ONLY',
-            target_fault_qualification='NOT_RUN',new_migrations=db['new_migrations']))
+            target_fault_qualification='NOT_RUN',new_migrations=db['new_migrations'],
+            frozen_historical_lineage=db.get('frozen_historical_lineage')))
         added.update(P(n).stem for n in db['new_migrations'])
     need(len({x['local']['managed_tree_sha256'] for x in bases})==len(bases),'LOCAL_ORIGIN_DUPLICATE')
     # Carry only stable contract fields; never inherit a historical target, qualification or version.
