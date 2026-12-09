@@ -173,6 +173,8 @@ def check_local_release(z, outer, result):
         else:
             issue(result, "LOCAL_MANAGED_INVENTORY_MISSING")
     artifact = m.get("artifacts", {}).get("local-web", {})
+    if artifact.get("component") != "local-web" or artifact.get("kind") != "web-tree-zip-v1":
+        issue(result, "LOCAL_WEB_ARTIFACT_IDENTITY_MISMATCH")
     if (artifact.get("path") != "artifacts/local/web.zip"
         or artifact.get("sha256") != outer["artifacts/local/web.zip"][0]
         or artifact.get("size_bytes") != outer["artifacts/local/web.zip"][1]):

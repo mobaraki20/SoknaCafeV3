@@ -193,6 +193,12 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
     need(isinstance(q['failure_matrix_cases_required'],int) and q['failure_matrix_cases_required']>0 and bool(q['failure_matrix_id']),'MAINTENANCE_FAILURE_MATRIX_CONTRACT_REQUIRED')
     req=policy['requirements'];need(set(req)=={'maintenance_supervisor_min','update_engine_min'} and all(re.fullmatch(r'\d+\.\d+\.\d+',v) for v in req.values()),'MAINTENANCE_MINIMUMS')
     synthetic=proof['checkpoint']=='SYNTHETIC_QA_ONLY_NO_REAL_SOURCE'
+    if not synthetic:
+        need(all(meets_maintenance_floor(v) for v in req.values()), 'LOCAL_MAINTENANCE_FLOOR_0329')
+        hb_tree = '55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0'
+        need(any(row['identity']['managed_tree_sha256'] == hb_tree
+                 and short_version_code(row['identity']['version']) == '231hb'
+                 for row in cat['entries']), 'LOCAL_HB_ORIGIN_REQUIRED')
     need(cat.get('synthetic_only') is synthetic and cat.get('production_authorized') is False and 0<len(cat['entries'])<=32,'LOCAL_ORIGIN_SCOPE')
     def item(row):
         n=row['file'];pin=row['sha256']
@@ -255,7 +261,7 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
     need(m['dependency_graph']==[] and m['mutation_policy']=={'guest':'queue','local':'drain_then_block','staff_public':'queue'},'LOCAL_MUTATION_POLICY')
     m.update(release_set_id=proof['target']['release_id'],sequence=sequence,created_at=created,expires_at=expires,
          for_install=False,production_pass=False,status='QA_ONLY_NOT_INSTALL',signature=None,
-         targets={'local':proof['target']},supported_baselines=bases,artifacts={'local-web':dict(path='artifacts/local/web.zip',sha256=H(web),size_bytes=len(web))},
+         targets={'local':proof['target']},supported_baselines=bases,artifacts={'local-web':dict(component='local-web',kind='web-tree-zip-v1',path='artifacts/local/web.zip',sha256=H(web),size_bytes=len(web))},
          database={'local':dict(forward_boundary_phase='db_forward_boundary',rollback_after_boundary='forbidden',migration_dag=sorted(added)),
                    'public':dict(forward_boundary_phase='db_forward_boundary',rollback_after_boundary='forbidden',migration_dag=[])},
          qualification={k:False for k in ('business_backup_consistency_real_mariadb','canary','real_mariadb','real_windows','recovery_console_web_down','real_public_host','clean_machine_remote_restore','remote_vault_real_host')},
@@ -273,6 +279,11 @@ def local_update_from_web(f,web,proof,source,register,registry,catalog,catalog_s
         previous_package_inputs=[r['source_archive_sha256'] for r in evidence],exact_maintenance_pair_qualification='NOT_RUN',
         native_acceptance='NOT_RUN',operator_authorized=False,production_authorized=False,capability_evidence_independently_authenticated=False)
     return name,update,result
+
+
+def meets_maintenance_floor(version):
+    return bool(isinstance(version, str) and re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', version)
+                and tuple(map(int, version.split('.'))) >= (0, 3, 29))
 
 
 def compose_clean(web,proof,inventory,inventory_sha,out):
@@ -328,6 +339,8 @@ def compose_clean(web,proof,inventory,inventory_sha,out):
         for dep in x.get('dependencies',[]):
             need(cm[dep['component_id']]['version']==dep['version'],'CLEAN_COMPONENT_DEPENDENCY')
     if not synthetic:
+        for component in ('maintenance', 'maintenance-update-engine'):
+            need(meets_maintenance_floor(cm[component]['version']), 'CLEAN_MAINTENANCE_FLOOR_0329')
         identity=doc('Evidence/prerequisites-stable-identity-receipt.json')
         need(identity['status']=='PASS_IDENTITY_ONLY' and identity['version']==pre['version']
              and identity['stable_exe_sha256']==pre['sha256'] and identity['dependency_lock_sha256']==filehash(files['01-Prerequisites/QA-release-lock.json']),

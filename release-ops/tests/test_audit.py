@@ -184,7 +184,7 @@ class ReleaseAudit(unittest.TestCase):
                              {"phase": "activate", "mutation": True}],
             "pre_update_backup_policy": {"required": True, "system_recovery_snapshot_required": True,
                                           "on_failure": "reject_pre_mutation"},
-            "artifacts": {"local-web": {"path": "artifacts/local/web.zip",
+            "artifacts": {"local-web": {"component": "local-web", "kind": "web-tree-zip-v1", "path": "artifacts/local/web.zip",
                                         "sha256": a.sha(inner), "size_bytes": len(inner)}}}
         if edit:
             edit(m)
@@ -203,6 +203,12 @@ class ReleaseAudit(unittest.TestCase):
         self.assertEqual(r["static"], "PASS", r)
         self.assertFalse(r["release_authorized"])
         self.assertIn("LOCAL_NOT_MARKED_INSTALL_QUALIFIED", r["not_proven"])
+
+    def test_local_artifact_requires_native_component_and_kind(self):
+        for field in ("component", "kind"):
+            with self.subTest(field=field):
+                package = self.local(edit=lambda m: m["artifacts"]["local-web"].pop(field))
+                self.assertIn("LOCAL_WEB_ARTIFACT_IDENTITY_MISMATCH", a.audit(package)["errors"])
 
     def test_manifest_projection_is_version_independent_and_not_qualification(self):
         def edit(m):
