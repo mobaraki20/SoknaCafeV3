@@ -1,0 +1,73 @@
+name: Local HB native Recovery Console without cafe web
+on:
+  workflow_dispatch:
+  push:
+    branches: [delivery/local-hb-maintenance-0329]
+    paths: ['.github/workflows/local-hb-recovery-console.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  console-without-web:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-MAINTENANCE-0329-FIXED-PAIR-PLAN-QA-NOT-INSTALL
+          run-id: 47295047184
+          github-token: ${{ github.token }}
+          path: pair
+      - uses: actions/download-artifact@v4
+        with:
+          name: exact-recovery-011-643841631
+          run-id: 42688606509
+          github-token: ${{ github.token }}
+          path: console
+      - name: Read recovery status with the frozen console and original Supervisor pair
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pins = @{
+            'pair/SoknaMaintenanceSupervisor.exe' = '5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad'
+            'pair/SoknaMaintenanceUpdateEngine.exe' = '2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660'
+            'console/SoknaMaintenanceRecoveryConsole.exe' = '368ea590a52b895d409d0bbc23926eebd58f512ac73a75dffac8163e5dc682dd'
+          }
+          foreach ($file in $pins.Keys) {
+            if ((Get-FileHash $file -Algorithm SHA256).Hash -ne $pins[$file]) { throw "Different component: $file" }
+          }
+          if (Get-Process httpd,php-cgi,SoknaMaintenanceSupervisor -ErrorAction SilentlyContinue) { throw 'Expected an unused Windows runner without Cafe web or Supervisor' }
+          $supervisor = (Resolve-Path 'pair/SoknaMaintenanceSupervisor.exe').Path
+          $console = (Resolve-Path 'console/SoknaMaintenanceRecoveryConsole.exe').Path
+          $data = Join-Path $env:RUNNER_TEMP ('sokna-console-' + [guid]::NewGuid().ToString('N'))
+          $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+          $listener.Start()
+          $port = $listener.LocalEndpoint.Port
+          $listener.Stop()
+          $process = Start-Process -FilePath $supervisor -ArgumentList "--data-root `"$data`" --port $port" -PassThru -WindowStyle Hidden
+          try {
+            $ready = Join-Path $data 'control-plane.json'
+            $end = [DateTime]::UtcNow.AddSeconds(50)
+            while (!(Test-Path -LiteralPath $ready) -and [DateTime]::UtcNow -lt $end) {
+              if ($process.HasExited) { throw "Supervisor did not start: $($process.ExitCode)" }
+              Start-Sleep -Milliseconds 400
+            }
+            if (!(Test-Path -LiteralPath $ready)) { throw 'Supervisor did not announce readiness' }
+            function Read-Console([string]$command) {
+              $answer = & $console $command --data-root $data
+              if ($LASTEXITCODE -ne 0) { throw "Console failed: $command" }
+              $result = ($answer -join "`n") | ConvertFrom-Json
+              if (!$result.ok -or $result.code -ne 'OK') { throw "Unexpected $command response: $($result.code)" }
+              return $result.data
+            }
+            $health = Read-Console 'health'
+            if ($health.process_id -ne $process.Id -or $health.supervisor_version -ne '0.3.29' -or !$health.loopback_only) { throw 'Console did not reach the isolated original Supervisor' }
+            $recovery = Read-Console 'recovery'
+            if ($recovery.web_required -ne $false -or $recovery.safe_actions -notcontains 'inspect_status') { throw 'Recovery without Local Web was not confirmed' }
+            $journal = Read-Console 'journal'
+            if ($journal.last_sequence -lt 1) { throw 'Supervisor journal was unavailable' }
+            if (Get-Process httpd,php-cgi -ErrorAction SilentlyContinue) { throw 'Unexpected Cafe web worker in offline case' }
+            Write-Output 'PASS: original Recovery Console 0.1.1 authenticated to the pinned 0.3.29 Supervisor, read its live health, recovery status and journal while Cafe Web was absent.'
+          } finally {
+            if (!$process.HasExited) { $process.Kill(); $process.WaitForExit(10000) | Out-Null }
+          }
