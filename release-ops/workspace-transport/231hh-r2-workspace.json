@@ -1,0 +1,58 @@
+{
+  "component": "local",
+  "packages": [
+    {
+      "component": "local",
+      "file": "LOCAL-231HH-UPDATE-QA-NOT-INSTALL.zip",
+      "kind": "local-update",
+      "sha256": "f666e8bebc90b6068a8743feba0a490f7e222e05cfa3a1dac3535a6656e12d64",
+      "version": "3.0.0-g6.2-workspace.231hh-n06-correction-qa-20261207"
+    }
+  ],
+  "producer": {
+    "artifact": null,
+    "build_commit": "e2aedc5f67db40f190211a40968101c17a2d0302",
+    "build_receipt_sha256": "73fd15714bf4dcfcaec7b2f10aa0ad6d0baf769129ec49e44098bc39767b8fda",
+    "kind": "workspace",
+    "library_file_id": "libfile_3fc0d35c315c819186f1c5a35835bd86",
+    "run_id": null
+  },
+  "production_authorized": false,
+  "schema": "sokna-candidate-contract-v1",
+  "source_authority": {
+    "approved_checkpoint": "231hh-35jx-n06-correction-qa-20261207",
+    "source_approved_for_release": false,
+    "source_sha256": "c50d52cda6d0cf3ab5c988d776771a30f0d1f6a3d4c3357b542bee1ba6096084"
+  },
+  "supporting_files": [
+    {
+      "file": "db-gate-integration.json",
+      "sha256": "5c0d75d40677814516bfc35855e32601c80ed22a9d93fd7d512fc0e1335aa264"
+    },
+    {
+      "file": "evidence-index.json",
+      "sha256": "bd84f20198b53a1521b8227fa78d02ed730b87a81775a00aad59df9d31845fc8"
+    },
+    {
+      "file": "factory-build-receipt.json",
+      "sha256": "73fd15714bf4dcfcaec7b2f10aa0ad6d0baf769129ec49e44098bc39767b8fda"
+    },
+    {
+      "file": "maintenance-contract-0329.json",
+      "sha256": "9f5040aa4078a1d7d53f5af9dc48c9eaae380536dfb54c422aa33b9df0a94f2b"
+    },
+    {
+      "file": "origins.json",
+      "sha256": "375a4b624385076ab5f9b8a97cc8cf2e30d55878c359bd2e8975e50a6889f478"
+    },
+    {
+      "file": "source-parity-readback.json",
+      "sha256": "b66c6a11a21a6fe0128dcf3da8c2ba1b099a2dec9aba2b77af8ad30d7f77e9c7"
+    },
+    {
+      "file": "static-audit.json",
+      "sha256": "db6bbcce327d679fec3b220f0df818cb3541df09a42e7525a3f6f8d0a96b3ab8"
+    }
+  ],
+  "transport": null
+}
