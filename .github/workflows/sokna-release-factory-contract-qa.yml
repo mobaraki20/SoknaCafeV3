@@ -37,6 +37,40 @@ jobs:
           ref: sokna-maintenance-v0.3.31-r1
           path: maintenance-0331
           persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run published Maintenance 0.3.31 source version-range gate with older and future versions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $project='maintenance-0331/windows/maintenance/src/Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj'
+          dotnet build $project -c Release -v quiet
+          if($LASTEXITCODE-ne0){throw 'PUBLISHED_MAINTENANCE_CORE_BUILD_FAILED'}
+          $dll='maintenance-0331/windows/maintenance/src/Sokna.Maintenance.Core/bin/Release/net8.0-windows/SoknaMaintenanceCore.dll'
+          $asm=[Reflection.Assembly]::LoadFrom((Resolve-Path $dll).Path)
+          $t=$asm.GetType('Sokna.Maintenance.Core.ReleaseSetVerifierStager',$true)
+          $method=$t.GetMethod('ValidateMinimumVersion',[Reflection.BindingFlags]::NonPublic -bor [Reflection.BindingFlags]::Static)
+          if(!$method){throw 'MINIMUM_VERSION_METHOD_MISSING'}
+          $cases=@(
+            @{ver='0.3.28';allow=$false},
+            @{ver='0.3.29';allow=$true},
+            @{ver='0.3.30';allow=$true},
+            @{ver='0.3.31-r1';allow=$true},
+            @{ver='0.3.32';allow=$true},
+            @{ver='0.3.33';allow=$true},
+            @{ver='0.3.34-r2';allow=$true},
+            @{ver='0.4.0';allow=$true},
+            @{ver='0.3.2';allow=$false}
+          )
+          foreach($case in $cases){
+            $success=$true
+            try{[void]$method.Invoke($null,[object[]]@($case.ver,'0.3.29','Maintenance Supervisor'))}
+            catch [Reflection.TargetInvocationException]{$success=$false}
+            if($success-ne$case.allow){throw ('VERSION_RANGE_WRONG_'+$case.ver)}
+            Write-Host ('VERSION_RANGE_VERIFIED_'+$case.ver+'_'+$success)
+          }
+          Write-Host 'PASS_HH_MAINTENANCE_NUMERIC_RANGE_NO_R1_R2_PIN__NOT_FUTURE_CAPABILITY_PROOF'
       - name: Verify trusted byte-for-byte Recovery source on real Windows checkout
         shell: pwsh
         run: |
