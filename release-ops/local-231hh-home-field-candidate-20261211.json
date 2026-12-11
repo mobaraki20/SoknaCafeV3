@@ -1,0 +1,22 @@
+{
+  "schema": "sokna-candidate-contract-v1",
+  "component": "local",
+  "producer": {
+    "run_id": 48754973765,
+    "artifact": "SOKNA-LOCAL-231HH-OWNER-HOME-UPDATE-ZIP"
+  },
+  "source_authority": {
+    "approved_checkpoint": "UNVERIFIED_HOME_HH_R2_FIELD_CANDIDATE_QA_ONLY",
+    "source_sha256": "c50d52cda6d0cf3ab5c988d776771a30f0d1f6a3d4c3357b542bee1ba6096084"
+  },
+  "packages": [
+    {
+      "file": "LOCAL-231HH-CONTROLLED-UPDATE.zip",
+      "sha256": "5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37",
+      "kind": "local-update",
+      "component": "local",
+      "version": "3.0.0-g6.2-workspace.231hh-n06-correction-qa-20261207"
+    }
+  ],
+  "production_authorized": false
+}
