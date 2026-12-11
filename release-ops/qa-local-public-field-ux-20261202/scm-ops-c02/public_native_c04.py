@@ -3,6 +3,7 @@ import hashlib,json,os,pathlib,shutil,sys,zipfile
 P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
 r=P(os.environ['RUNNER_TEMP']);base=P('release-ops/qa-local-public-field-ux-20261202/public-exact-ci')
 sys.path.insert(0,str(base.resolve()))
+sys.path.insert(0,str(P('release-ops').resolve()))
 from prepare_transition_origin import preservation_contract,b
 t=r/'exact-public';q=r/'origin-original';g=r/'gate'
 c=t/'PUBLIC-35JY-SCM-OPS-C03-CLEAN-QA-NOT-INSTALL.zip'
