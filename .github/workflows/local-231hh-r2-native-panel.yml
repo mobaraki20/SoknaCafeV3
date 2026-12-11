@@ -1,0 +1,162 @@
+name: Exact HH R2 HB to HH Windows Maintenance native panel lab
+on:
+  push:
+    branches:
+      - qa/local-231hh-r2-panel-native-20261211
+    paths:
+      - .github/workflows/local-231hh-r2-native-panel.yml
+      - release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_hh_r2_native.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-hb-hh:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+      SOKNA_ORIGIN: HB
+      SOKNA_FAULT: none
+      SOKNA_BASE_LEDGER: '94'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: qa/local-231hh-r2-panel-native-20261211
+          path: scoped-fix
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f38c20083068e540d593876a2c527c51e0157f92
+          path: native-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d4bf92845de03dbf781510deb34d313fe7b09724
+          path: maint0327
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 896c322666c1313b9bc0a2f1a4745166c16aacfc
+          path: retirement-overlay
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-WORKSPACE-EXACT-LOCAL-UPDATE-QA-NOT-INSTALL
+          run-id: 48128687366
+          github-token: ${{ github.token }}
+          path: hh-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: hb-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-MAINTENANCE-0329-FIXED-PAIR-PLAN-QA-NOT-INSTALL
+          run-id: 47295047184
+          github-token: ${{ github.token }}
+          path: fixed-maintenance
+      - name: Apply pinned source overlay and verify original published 0.3.29 binaries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          @'
+          import pathlib,json,subprocess,shutil,hashlib
+          P=pathlib.Path
+          H=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          root=P('native-src')
+          a=root/'windows/maintenance/src';b=P('maint0327/windows/maintenance/src')
+          before={p.relative_to(a).as_posix():H(p) for p in a.rglob('*') if p.is_file()}
+          prior={p.relative_to(b).as_posix():H(p) for p in b.rglob('*') if p.is_file()}
+          assert len(before)==len(prior)==89 and set(before)==set(prior),'PIN_SOURCE_FILE_COUNT'
+          changed={p for p in before if before[p]!=prior[p]}
+          assert changed=={'Sokna.Maintenance.Core/MaintenanceIdentityVersionProof.cs','Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj','Sokna.Maintenance.Supervisor/Sokna.Maintenance.Supervisor.csproj','Sokna.Maintenance.UpdateEngine/Sokna.Maintenance.UpdateEngine.csproj'},'PIN_SOURCE_DIFF'
+          for p in changed:shutil.copyfile(b/p,a/p)
+          pin='896c322666c1313b9bc0a2f1a4745166c16aacfc'
+          assert subprocess.check_output(['git','-C','retirement-overlay','rev-parse','HEAD'],text=True).strip()==pin
+          rel='release-ops/qa-local-public-field-ux-20261202/maintenance-0329/'
+          def raw(p):return subprocess.check_output(['git','-C','retirement-overlay','show','HEAD:'+rel+p])
+          m=json.loads(raw('overlay.json'))
+          assert m['base_commit']=='d4bf92845de03dbf781510deb34d313fe7b09724'
+          for f in m['files']:
+              p=f['path'];target=root/p
+              assert subprocess.check_output(['git','-C','maint0327','rev-parse','HEAD:'+p],text=True).strip()==f['base_blob']
+              target.write_bytes(raw(p))
+          res=m['resource'];new=root/res['path'];assert not new.exists();new.parent.mkdir(parents=True,exist_ok=True);new.write_bytes(raw(res['source']))
+          expected={'SoknaMaintenanceSupervisor.exe':'5d19ef53ff8d75cb1af66f75b496ba40dd83dadcd59871b5e95da9eff6281bad','SoknaMaintenanceUpdateEngine.exe':'2ca47985c0f493299cea68bad89b2b4e5ba8bd30f31d0ca1b926145baa8bd660'}
+          for n,d in expected.items():
+              paths=list(P('fixed-maintenance').rglob(n))
+              assert len(paths)==1 and H(paths[0])==d,'FIXED_0329_EXE_DRIFT'
+          print('PASS exact 0329 sources and published binary inputs')
+          '@ | Set-Content "$env:RUNNER_TEMP/restore-source.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/restore-source.py"
+          if($LASTEXITCODE-ne0){throw 'MAINTENANCE_0329_INPUT_FAILED'}
+      - name: Fetch previously accepted pinned Apache dependency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $n='httpd-2.4.71-261112-Win64-VS18.zip'
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/apache"|Out-Null
+          $p=Join-Path "$env:RUNNER_TEMP/apache" $n
+          & curl.exe --location --fail --silent --show-error --max-time 120 --output $p ('https://www.apachelounge.com/download/VS18/binaries/'+$n)
+          if($LASTEXITCODE-ne0 -or !(Test-Path $p) -or (Get-Item $p).Length-ne14518924 -or (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'APACHE_PIN_INVALID'}
+      - name: Reconstruct R2 SHA and exercise actual panel Stage Activate on disposable Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python scoped-fix/release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_hh_r2_native.py
+          if($LASTEXITCODE-ne0){throw 'EXACT_HH_R2_REPLAY_OR_RUNNER_PREP_FAILED'}
+          $hb=Get-ChildItem hb-artifact -Recurse -File -Filter 'LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip'|Select-Object -First 1
+          if(!$hb){throw 'EXACT_HB_MISSING'}
+          $env:SOKNA_BASELINE_ZIP=$hb.FullName
+          $env:SOKNA_CURRENT_QA_ZIP=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-CONTROLLED-NATIVE-LAB-ONLY.zip'
+          $env:SOKNA_MATRIX_TARGET_ZIP=$env:SOKNA_CURRENT_QA_ZIP
+          Push-Location native-src
+          try {
+            $log=Join-Path $env:RUNNER_TEMP 'hh-r2-native-private.log'
+            try {
+              & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1') *> $log
+              if($LASTEXITCODE-ne0){throw 'NATIVE_MATRIX_NONZERO'}
+            } catch {
+              if(Test-Path $log){
+                $s=Get-Content $log -Raw
+                $codes=[regex]::Matches($s,'\b(?:R277_NATIVE_[A-Z0-9_]+|LOCAL_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
+                if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
+              }
+              throw 'HH_R2_REAL_PANEL_LAB_FAILED'
+            }
+          } finally {Pop-Location}
+      - name: Require actual post-activation readback receipt for exact HH Web
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $q=Get-Content "$env:RUNNER_TEMP/hh-r2-preparation.json" -Raw|ConvertFrom-Json
+          $x=Get-Content "$env:RUNNER_TEMP/matrix-receipt.json" -Raw|ConvertFrom-Json
+          $p=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-CONTROLLED-NATIVE-LAB-ONLY.zip'
+          $sha=(Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($q.quarantine_sha256-cne'f666e8bebc90b6068a8743feba0a490f7e222e05cfa3a1dac3535a6656e12d64' -or $q.web_sha256-cne'22cccef53e3f73167a357da07dabfaefeb7d4574c2f81717009b25104290d47a' -or $q.production_authorized){throw 'R2_IDENTITY'}
+          if($x.status-ne'PASS' -or $x.candidate_sha256-cne$sha -or $x.origin-ne'HB' -or $x.fault-ne'none' -or $x.phase-ne'COMMITTED' -or [int]$x.migrations-ne94 -or !$x.independent_restore -or !$x.package_admission_tested -or !$x.panel_activation_tested -or $x.actual_field_host -or $x.distribution_authorized){throw 'HH_R2_PANEL_RECEIPT_FAILED'}
+          @{format='sokna-hh-r2-native-windows-v1';original_r2_sha256=$q.quarantine_sha256;web_sha256=$q.web_sha256;controlled_lab_sha256=$sha;origin='HB';target='HH';panel_activation='PASS';post_activation_http='PASS';independent_restore='PASS';production_authorized=$false;distribution_authorized=$false;field_install_tested=$false}|ConvertTo-Json -Depth 6|Set-Content "$env:RUNNER_TEMP/hh-r2-panel-result.json" -Encoding utf8NoBOM
+          Write-Host 'PASS HH R2 Windows panel activation on disposable host, not operator release'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HH-R2-HB-PANEL-NATIVE-RECEIPTS-ONLY
+          path: |
+            ${{ runner.temp }}/hh-r2-preparation.json
+            ${{ runner.temp }}/matrix-receipt.json
+            ${{ runner.temp }}/hh-r2-panel-result.json
+          if-no-files-found: ignore
+          retention-days: 30
