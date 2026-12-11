@@ -4,7 +4,8 @@ on:
     branches: [qa/scm-ops-c02-20261212]
     paths:
       - '.github/workflows/sokna-quiet-print-native-sql-qa.yml'
-      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/**'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/test_native.php'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/prepare_native.py'
   workflow_dispatch:
 permissions:
   contents: read

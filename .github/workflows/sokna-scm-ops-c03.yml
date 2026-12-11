@@ -1,0 +1,126 @@
+name: SCM-OPS C03 scoped exact source HTTP and browser QA
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths:
+      - '.github/workflows/sokna-scm-ops-c03.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/prepare_c03.py'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/catalog_c03.php'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/browser_c03.py'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/cross_host.py'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/cross_host.php'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    name: C03 ${{ matrix.side }} independent
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [local, public]
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: 'YES'
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8add0052daf5ada0d999869a375701de1c3450fe
+          path: historical-qa
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48775145977
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hh
+      - uses: actions/download-artifact@v4
+        if: matrix.side == 'public'
+        with:
+          run-id: 47935896060
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx
+      - uses: actions/download-artifact@v4
+        if: matrix.side == 'public'
+        with:
+          run-id: 47892289451
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/clean
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Exact complete inputs, bootstrap dependency check
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/prepare_c03.py "$RUNNER_TEMP" "${{ matrix.side }}"
+          php -r 'require $argv[1]; echo "PASS Local bootstrap\n";' "$RUNNER_TEMP/ops/local/bootstrap.php"
+          if test "${{ matrix.side }}" = public; then
+            php -r 'require $argv[1]; echo "PASS full Public bootstrap\n";' "$RUNNER_TEMP/ops/public/bootstrap.php"
+          fi
+      - name: Disposable installation and real browser / HTTP
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/ops"
+          export TMPDIR="$W" SOKNA_GATE_WORK="$W"
+          php historical-qa/qa/cp148/preflight.php
+          php historical-qa/qa/cp160/fixture.php "$W/local" | tee "$RUNNER_TEMP/proof/local-setup.log"
+          touch "$W/.disposable-gate"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18765 -t "$W/local/public" >"$W/local-http.log" 2>&1 & lp=$!
+          trap 'kill "$lp" 2>/dev/null || true' EXIT
+          if test "${{ matrix.side }}" = public; then
+            php historical-qa/qa/cp160/public-fixture.php "$W/public" | tee "$RUNNER_TEMP/proof/public-setup.log"
+            PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:18766 -t "$W/public" "$W/public/index.php" >"$W/public-http.log" 2>&1 & pp=$!
+            trap 'kill "$lp" "$pp" 2>/dev/null || true' EXIT
+            sleep 2
+            php historical-qa/qa/cp160/worker.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
+          else
+            sleep 2
+          fi
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/catalog_c03.php "$W" "${{ matrix.side }}" | tee "$RUNNER_TEMP/proof/catalog.log"
+          python -m pip install playwright==1.51.0
+          export SOKNA_CHROMIUM="$(command -v google-chrome)"
+          set +e
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/browser_c03.py "$W" "${{ matrix.side }}" 2>&1 | tee "$RUNNER_TEMP/proof/browser.log"
+          bs=${PIPESTATUS[0]}
+          hs=0
+          if test "${{ matrix.side }}" = public; then
+            php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/cross_host.php "$W" setup 2>&1 | tee "$RUNNER_TEMP/proof/print-setup.log"
+            ps=${PIPESTATUS[0]}
+            hs=1
+            if test "$ps" = 0; then
+              python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/cross_host.py "$W" 2>&1 | tee "$RUNNER_TEMP/proof/http.log"
+              hs=${PIPESTATUS[0]}
+            fi
+          fi
+          printf 'BROWSER=%s HTTP=%s\n' "$bs" "$hs" | tee "$RUNNER_TEMP/proof/outcomes.txt"
+          cp "$W/browser-gap-results.json" "$RUNNER_TEMP/proof/" 2>/dev/null || true
+          # Screenshots only of synthetic acceptance pages; never upload configs, credentials, DBs or raw HTTP logs.
+          mkdir -p "$RUNNER_TEMP/proof/screenshots"
+          cp "$W"/screenshots/*.png "$RUNNER_TEMP/proof/screenshots/" 2>/dev/null || true
+          test "$bs" = 0 && test "$hs" = 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C03-${{ matrix.side }}-HTTP-BROWSER-RECEIPT-ONLY
+          path: ${{ runner.temp }}/proof/
+          retention-days: 30
+          if-no-files-found: warn

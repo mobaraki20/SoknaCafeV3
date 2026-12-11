@@ -72,4 +72,6 @@ for p in ps:
     rr.append(json.loads(o.splitlines()[-1]))
 ck(sum(x['ok'] for x in rr)==1 and any(x.get('error')=='print_request_in_progress' for x in rr),'concurrent actual SettlementService caller, separate connections')
 print(run('verify'),flush=True)
+old=envelope('ops-c03-expired',Q['payload'],180);t=datetime.datetime.now(datetime.timezone.utc);old['created_at']=stamp(t-datetime.timedelta(seconds=180));old['expires_at']=stamp(t-datetime.timedelta(seconds=60));time.sleep(3.2)
+x=request(cookies[0],'/api/staff/realtime',old);ck(x[0]==202,'expired request admitted under existing contract');x=request(cookies[0],'/api/staff/realtime/result?request_id='+old['request_id']);ck(x[0]==200 and x[1].get('state')=='expired','expired before claim via real HTTP');print(run('verify'),flush=True)
 print('PASS cross-origin HTTP, signed relay, concurrency; no Windows spooler',flush=True)
