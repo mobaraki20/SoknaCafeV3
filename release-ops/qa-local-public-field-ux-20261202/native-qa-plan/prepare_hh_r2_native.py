@@ -102,7 +102,7 @@ def main():
     (ROOT/'hh-r2-preparation.json').write_bytes(J(receipt))
     # Adapt the historical already-accepted exact panel harness, not the
     # production engine. Do not change any application or Maintenance source.
-    ref=P('reference/qa/factory/prepare_checkpoint84_native.py')
+    ref=P('qa/factory/prepare_checkpoint84_native.py')
     txt=ref.read_text('utf8')
     a=txt.index('origins={')
     b=txt.index('origin=os.environ["SOKNA_ORIGIN"]',a)
@@ -130,7 +130,7 @@ def main():
         txt=txt.replace(before,after)
     # The historical runner prep inserts fixed Windows/MariaDB/Apache stack;
     # any source drift fails closed rather than silently patching the product.
-    gen=P('reference/qa/factory/prepare_hh_r2_native_temp.py')
+    gen=P('qa/factory/prepare_hh_r2_native_temp.py')
     gen.write_text(txt,'utf8')
     env=dict(os.environ,SOKNA_BASELINE_ZIP=str((P.cwd()/'hb-artifact').resolve()/'LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip'),
       SOKNA_CURRENT_QA_ZIP=str(target.resolve()),
@@ -139,7 +139,7 @@ def main():
     hbfiles=list(P('hb-artifact').rglob('LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip'))
     require(len(hbfiles)==1,'HB_NESTED_INPUT')
     env['SOKNA_BASELINE_ZIP']=str(hbfiles[0].resolve())
-    subprocess.run([sys.executable,str(gen)],cwd='reference',env=env,check=True)
+    subprocess.run([sys.executable,str(gen.resolve())],cwd='.',env=env,check=True)
     print(json.dumps(receipt,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':main()
