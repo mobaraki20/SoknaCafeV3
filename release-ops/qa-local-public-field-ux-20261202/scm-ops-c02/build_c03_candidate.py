@@ -26,7 +26,7 @@ lv='3.0.0-g6.2-workspace.231hj-scm-ops-c03-qa-20261212'
 pv='3.0.0-g3.6-workspace.35jy-scm-ops-c03-qa-20261212'
 lr='sokna-local-231hj-scm-ops-c03-qa-20261212';pr='sokna-public-35jy-scm-ops-c03-qa-20261212'
 # Preserve all shared-file and exception ownership. Only rehash actual exception bytes.
-sm='resources/SHARED_STAFF_UI_MANIFEST.json';assert l[sm]==p[sm];s=json.loads(l[sm])
+sm='resources/SHARED_STAFF_UI_MANIFEST.json';s=json.loads(l[sm]);ps=json.loads(p[sm]);assert {k:v for k,v in s.items() if k!='local_version'}=={k:v for k,v in ps.items() if k!='local_version'}
 def local_path(n):return n if n in l else 'public/'+n
 assert H(''.join(x['local_path']+'\0'+x['sha256']+'\n' for x in s['files']).encode())==s['artifact_sha256']
 for x in s['files']:
