@@ -49,7 +49,7 @@ def inspect(path: Path) -> dict:
         raise ValueError("REQUIREMENTS_MISSING")
     if FORBIDDEN_KEYS.intersection(requirements):
         raise ValueError("MAINTENANCE_EXACT_OR_UPPER_VERSION_PIN_FOUND")
-    if set(requirements).difference(VERSION_KEYS | {
+    if set(requirements).difference(set(VERSION_KEYS) | {
         "backup_recovery_engine_min", "public_maintenance_kernel_min",
     }):
         raise ValueError("UNKNOWN_VERSION_REQUIREMENTS_CHECK_UNIVERSALITY")
