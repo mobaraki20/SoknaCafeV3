@@ -66,7 +66,7 @@ jobs:
           foreach($case in $cases){
             $success=$true
             try{[void]$method.Invoke($null,[object[]]@($case.ver,'0.3.29','Maintenance Supervisor'))}
-            catch [Reflection.TargetInvocationException]{$success=$false}
+            catch { if($_.Exception.Message -notmatch 'does not meet the Release Set minimum version'){ throw }; $success=$false }
             if($success-ne$case.allow){throw ('VERSION_RANGE_WRONG_'+$case.ver)}
             Write-Host ('VERSION_RANGE_VERIFIED_'+$case.ver+'_'+$success)
           }
@@ -82,7 +82,7 @@ jobs:
           $hashNew=(Get-FileHash -LiteralPath $new -Algorithm SHA256).Hash.ToLowerInvariant()
           $lengthOld=(Get-Item -LiteralPath $old).Length
           $lengthNew=(Get-Item -LiteralPath $new).Length
-          Write-Host "0320 R2 Windows source SHA=$hashOld length=$lengthOld"
+          Write-Host "0330 R2 Windows source SHA=$hashOld length=$lengthOld"
           Write-Host "0331 R1 Windows source SHA=$hashNew length=$lengthNew"
           $data=[ordered]@{
             format='sokna-hh-recovery-windows-source-consistency-v1'
