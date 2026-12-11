@@ -19,6 +19,62 @@ permissions:
   actions: read
 
 jobs:
+  hh-maintenance-recovery-resource-lineage-qa:
+    name: Reproduce 0.3.30 R2 and 0.3.31 R1 Windows embedded Recovery resource hashes
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          ref: sokna-maintenance-v0.3.30-r2
+          path: maintenance-0330
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          ref: sokna-maintenance-v0.3.31-r1
+          path: maintenance-0331
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Compare 0.3.30 and 0.3.31 Windows build-time Recovery resources with on-disk reference
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $expected='fd36bf0170a357aa3d0a283e9989fa0b442607f238bb70b659c2def8f5791598'
+          $out=@()
+          foreach($name in @('maintenance-0330','maintenance-0331')) {
+            $project="$name/windows/maintenance/src/Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj"
+            $php="$name/windows/maintenance/src/Sokna.Maintenance.Core/StableLocalRecovery.php"
+            $sourceSha=(Get-FileHash -LiteralPath $php -Algorithm SHA256).Hash.ToLowerInvariant()
+            dotnet build $project -c Release -v quiet
+            if($LASTEXITCODE-ne0){throw "MAINTENANCE_CORE_BUILD_FAILED_$name"}
+            $dll="$name/windows/maintenance/src/Sokna.Maintenance.Core/bin/Release/net8.0-windows/SoknaMaintenanceCore.dll"
+            if(!(Test-Path -LiteralPath $dll)){throw "CORE_DLL_MISSING_$name"}
+            $assembly=[Reflection.Assembly]::LoadFrom((Resolve-Path $dll).Path)
+            $stream=$assembly.GetManifestResourceStream('Sokna.Maintenance.Core.StableLocalRecoveryPhp')
+            if($null-eq$stream){throw "TRUSTED_RECOVERY_RESOURCE_MISSING_$name"}
+            $buf=New-Object IO.MemoryStream
+            try{$stream.CopyTo($buf);$raw=$buf.ToArray()}finally{$stream.Dispose();$buf.Dispose()}
+            $embedded=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($raw)).ToLowerInvariant()
+            $out+=@{tag=$name;source_sha256=$sourceSha;embedded_sha256=$embedded;embedded_bytes=$raw.Length;matches_field_trusted_sha=($embedded-ceq$expected)}
+            Write-Host "$name source=$sourceSha embedded=$embedded bytes=$($raw.Length) approved=$($embedded-ceq$expected)"
+          }
+          if(-not $out[1].matches_field_trusted_sha){throw '0331_PINNED_RECOVERY_RESOURCE_DOES_NOT_MATCH_TRUSTED_FIELD_HASH'}
+          if($out[0].source_sha256 -ne $out[0].embedded_sha256){throw '0330_EMBEDDED_AND_CHECKOUT_SOURCE_DIFFER_UNEXPECTEDLY'}
+          $report=[ordered]@{format='sokna-hh-0330-0331-windows-recovery-resource-readonly-qa-v1';qa_only=$true;field_install_tested=$false;production_authorized=$false;results=$out}
+          $report|ConvertTo-Json -Depth 7|Out-File -Encoding utf8 "$env:RUNNER_TEMP/recovery-resource-lineage.json"
+          Write-Host 'PASS_RESOURCE_LINEAGE_MEASURED__NOT_OPERATOR_INSTALL_APPROVAL'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-HH-RECOVERY-RESOURCE-LINEAGE-QA-ONLY
+          path: ${{ runner.temp }}/recovery-resource-lineage.json
+          if-no-files-found: ignore
+          retention-days: 30
+
   hh-active-slot-windows-diagnostic-qa:
     name: HH physical recovery slot read-only diagnostic on Windows synthetic junction
     runs-on: windows-2022
