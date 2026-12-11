@@ -1,0 +1,39 @@
+name: Cafe Windows runner availability
+on:
+  workflow_dispatch:
+  push:
+    branches: [qa/actions-runner-diagnostic-20261126]
+    paths: ['.github/workflows/local-windows-runner-availability.yml']
+permissions: {}
+jobs:
+  availability:
+    name: Windows availability
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 1
+    steps:
+      - name: Acknowledge scheduling without accessing any project files
+        shell: cmd
+        run: echo This repository has an available Windows x64 self-hosted runner.
+  limit-queue:
+    name: Close an unanswered availability request
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      actions: write
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          for attempt in $(seq 1 9); do
+            status=$(gh api "$api/jobs" --jq '.jobs[] | select(.name == "Windows availability") | .status')
+            if [[ "$status" == 'in_progress' || "$status" == 'completed' ]]; then
+              echo 'A repository Windows runner received the availability request.'
+              exit 0
+            fi
+            sleep 10
+          done
+          echo 'No self-hosted Windows x64 runner accepted the request during this interval.'
+          gh api --method POST "$api/cancel" --silent
