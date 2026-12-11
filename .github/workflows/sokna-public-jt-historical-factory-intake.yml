@@ -1,0 +1,20 @@
+name: Existing unified factory - exact historic JT foundation intake
+on:
+  push:
+    branches: [qa/public-hh-sender-continuity-20261211]
+    paths: ['.github/workflows/sokna-public-jt-historical-factory-intake.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  exact-historical-jt:
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: release-ops/qa-local-public-field-ux-20261202/35jt-exact-historical-foundation-intake-20261211.json
+      candidate_run_id: '47671482972'
+      candidate_artifact: SOKNA-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL
+    permissions:
+      contents: read
+      actions: read
