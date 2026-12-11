@@ -161,7 +161,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh release create local-231hh-n08-controlled-20261211 \
+          gh release create local-231hh-n08-controlled-20261211 --repo mobaraki20/SoknaCafeV3 \
             delivery/LOCAL-231HH-N08-CONTROLLED-UNIVERSAL-INSTALLABLE.zip \
             delivery/HH-N08-CONTROLLED-RECEIPT.json \
             --target "$GITHUB_SHA" --prerelease \
