@@ -12,7 +12,7 @@ $pdo->prepare("INSERT INTO orders(public_code,client_token,table_id,session_id,o
 $pdo->prepare("INSERT INTO order_items(order_id,item_id,item_name,unit_price,quantity,ordered_quantity,preparation_station,line_total) VALUES(?,?,'QA mixed',100001,3,3,'hot_bar',300003)")->execute([$oid,$f['tax_item']]);$line=(int)$pdo->lastInsertId();
 $add=$pdo->prepare("INSERT INTO order_item_bundle_components(order_item_id,component_item_id,item_name_snapshot,quantity,preparation_station_snapshot,component_mode) VALUES(?,?,?,1,?,'fixed')");
 $add->execute([$line,$f['tax_item'],'QA kitchen','kitchen']);$add->execute([$line,$f['tax_item'],'QA hot bar','hot_bar']);
-$p=$settle->previewDiscount($sid,'fixed',1000,$actor);$settle->setDiscount($sid,'fixed',1000,$actor,$p['expected_signature']);
+$p=$settle->previewDiscount($sid,'fixed',1000,$actor);$settle->setDiscount($sid,'fixed',1000,$actor,(string)($p['expected_signature']??''));
 $subs=[];for($i=0;$i<2;$i++){
  $pdo->prepare('INSERT INTO subscribers(name,mobile,mobile_normalized,active) VALUES(?,?,?,1)')->execute(['QA C04 subscriber '.$i,'0000000000'.$i,'0000000000'.$i.'-c04']);$subs[]=(int)$pdo->lastInsertId();
 }
