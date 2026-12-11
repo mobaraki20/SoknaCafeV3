@@ -8,6 +8,8 @@ on:
       - '.github/workflows/sokna-release-candidate-gate.yml'
       - '.github/workflows/sokna-release-factory.yml'
       - '.github/workflows/sokna-release-factory-contract-qa.yml'
+      - 'release-ops/local_overlay_field_gate.py'
+      - 'release-ops/tests/test_local_overlay_field_gate.py'
   workflow_dispatch:
 
 permissions:
@@ -21,6 +23,9 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Local HH Recovery Overlay field regression (read-only, no install)
+        shell: bash
+        run: python3 -m unittest -v release-ops/tests/test_local_overlay_field_gate.py
       - name: Build NONINSTALLABLE synthetic Public format fixture and SHA manifest
         shell: bash
         run: |
