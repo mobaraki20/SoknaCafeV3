@@ -77,14 +77,78 @@ jobs:
       contents: read
       actions: read
 
-  hh-original-outer-factory-qa:
-    name: HH original owner-home ZIP through existing factory registered-candidate track (READ ONLY)
+  hh-original-producer-intake:
+    name: Verify exact original HH archive and hand the SAME ZIP bytes to factory (no rebuild)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 12
+    steps:
+      - name: Download original owner-home artifact from accepted Windows run
+        uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-LOCAL-231HH-OWNER-HOME-UPDATE-ZIP
+          run-id: 48754973765
+          github-token: ${{ github.token }}
+          path: original
+      - name: Verify producer receipts and flatten unchanged outer ZIP into same-run contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p normalized
+          python3 - <<'PY'
+          import hashlib,json,pathlib,shutil
+          root=pathlib.Path('original')
+          names=sorted(p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file())
+          expected=['hh-r2-panel-result.json',
+                    'hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip',
+                    'matrix-receipt.json']
+          assert names==sorted(expected), 'ORIGINAL_ARTIFACT_SHAPE_UNEXPECTED'
+          package=root/'hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip'
+          digest=hashlib.sha256(package.read_bytes()).hexdigest()
+          trusted='5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37'
+          assert digest==trusted, 'ORIGINAL_OUTER_ZIP_SHA256_CHANGED'
+          panel=json.loads((root/'hh-r2-panel-result.json').read_text())
+          matrix=json.loads((root/'matrix-receipt.json').read_text())
+          assert panel['controlled_lab_sha256']==trusted and matrix['candidate_sha256']==trusted
+          assert panel['field_install_tested'] is False and matrix['actual_field_host'] is False
+          assert panel['production_authorized'] is False and matrix['distribution_authorized'] is False
+          assert panel['panel_activation']=='PASS' and matrix['phase']=='COMMITTED'
+          target=pathlib.Path('normalized/LOCAL-231HH-CONTROLLED-UPDATE.zip')
+          shutil.copyfile(package,target)
+          assert hashlib.sha256(target.read_bytes()).hexdigest()==trusted
+          contract={
+            'schema':'sokna-candidate-contract-v1','component':'local',
+            'producer':{'run_id':'same_run','artifact':'SOKNA-HH-EXACT-ORIGINAL-FACTORY-INTAKE'},
+            'source_authority':{
+              'approved_checkpoint':'UNVERIFIED_HH_HOME_FIELD_QA_ONLY',
+              'source_sha256':'c50d52cda6d0cf3ab5c988d776771a30f0d1f6a3d4c3357b542bee1ba6096084'},
+            'packages':[{'file':target.name,'sha256':trusted,'component':'local',
+                         'kind':'local-update',
+                         'version':'3.0.0-g6.2-workspace.231hh-n06-correction-qa-20261207'}],
+            'production_authorized':False}
+          pathlib.Path('normalized/candidate-contract.json').write_text(
+            json.dumps(contract,indent=2,sort_keys=True)+'\\n')
+          print('PASS_HH_ORIGINAL_OUTER_BYTE_IDENTITY__NOT_PRODUCTION_AUTHORIZED',trusted)
+          PY
+      - name: Same-run official candidate handoff, no private host evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-HH-EXACT-ORIGINAL-FACTORY-INTAKE
+          path: normalized/*
+          if-no-files-found: error
+          retention-days: 30
+
+  hh-original-factory-candidate-gate:
+    needs: [hh-original-producer-intake]
+    name: Existing unified factory validates exact original HH ZIP (QA ONLY)
     uses: ./.github/workflows/sokna-release-factory.yml
     permissions:
       contents: read
       actions: read
     with:
       track: registered-candidate
-      candidate_contract_path: release-ops/local-231hh-home-field-candidate-20261211.json
-      candidate_run_id: '48754973765'
-      candidate_artifact: SOKNA-LOCAL-231HH-OWNER-HOME-UPDATE-ZIP
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-HH-EXACT-ORIGINAL-FACTORY-INTAKE
