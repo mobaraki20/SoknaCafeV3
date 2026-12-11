@@ -1,0 +1,65 @@
+name: SCM-OPS C03 exact candidate production and existing central factory
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths:
+      - '.github/workflows/sokna-scm-ops-c03-candidate.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/build_c03_candidate.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  produce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8f52d88149448f19341801e7b57f466bec5b4430
+          path: historical-builder
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48775145977
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hh
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47935896060
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47892289451
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/clean
+      - run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/prepare_c03.py "$RUNNER_TEMP" public
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/build_c03_candidate.py "$RUNNER_TEMP"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-SCM-OPS-C03-LOCAL-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidates/local/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-SCM-OPS-C03-PUBLIC-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/candidates/public/
+          if-no-files-found: error
+          retention-days: 30
+  local-factory:
+    needs: produce
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-SCM-OPS-C03-LOCAL-QA-NOT-INSTALL
