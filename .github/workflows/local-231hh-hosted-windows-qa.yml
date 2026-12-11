@@ -1,0 +1,89 @@
+name: Local 231HH immutable candidate Windows qualification (non-install)
+on:
+  push:
+    branches:
+      - qa/local-231hh-hosted-windows-disposable-20261211
+    paths:
+      - .github/workflows/local-231hh-hosted-windows-qa.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  immutable-hh-windows:
+    name: Exact HH ZIP SHA / archive / release-set readback on hosted Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-WORKSPACE-EXACT-LOCAL-UPDATE-QA-NOT-INSTALL
+          run-id: 48128687366
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Check pinned candidate and nested package on real Windows filesystem
+        shell: pwsh
+        env:
+          EXPECTED_HH_SHA: dffb836bbedaab3b8004870cf6885d8fcb568d46616cdbbe962e4b124c7820a7
+        run: |
+          @'
+          import hashlib, io, json, os, pathlib, zipfile, sys
+          from pathlib import PurePosixPath
+          R = pathlib.Path('candidate')
+          result = {'format':'sokna-hh-hosted-windows-readback-v1','run_id':os.getenv('GITHUB_RUN_ID'),'runner_os':os.getenv('RUNNER_OS'),'real_windows_installer_executed':False,'production_authorized':False}
+          def need(condition, code):
+              if not condition: raise RuntimeError(code)
+          def inspect_archive(blob, label):
+              with zipfile.ZipFile(io.BytesIO(blob)) as z:
+                  names=z.namelist()
+                  need(z.testzip() is None, label+'_CRC_FAIL')
+                  need(len(names)==len(set(names)), label+'_DUPLICATE_NAMES')
+                  for name in names:
+                      p=PurePosixPath(name)
+                      need(not name.startswith('/') and '\\' not in name and '..' not in p.parts and not any(x=='' for x in p.parts),label+'_UNSAFE_PATH')
+                  return {n:z.read(n) for n in names if not n.endswith('/')}
+          zips=list(R.rglob('LOCAL-231HH-UPDATE-QA-NOT-INSTALL.zip'))
+          need(len(zips)==1,'EXACTLY_ONE_PINNED_HH_ZIP_REQUIRED')
+          candidate=zips[0].read_bytes()
+          digest=hashlib.sha256(candidate).hexdigest()
+          need(digest==os.environ['EXPECTED_HH_SHA'],'PINNED_HH_SHA_MISMATCH')
+          result['candidate_sha256']=digest
+          result['candidate_bytes']=len(candidate)
+          files=inspect_archive(candidate,'OUTER')
+          result['outer_files']=len(files)
+          need('release-set.json' in files and 'artifacts/local/web.zip' in files,'NOT_MAINTENANCE_RELEASE_SET')
+          manifest=json.loads(files['release-set.json'])
+          need(manifest.get('format')=='sokna-maintenance-release-set-v2.1','RELEASE_SET_FORMAT_MISMATCH')
+          need(manifest.get('for_install') is False and manifest.get('production_pass') is False,'QA_FENCE_NOT_PRESENT')
+          local=manifest.get('targets',{}).get('local',{})
+          version=local.get('version','')
+          need('231hh' in version.lower(),'TARGET_IS_NOT_231HH')
+          result['target_version']=version
+          payload=files['artifacts/local/web.zip']
+          art=manifest.get('artifacts',{}).get('local-web',{})
+          need(art.get('sha256')==hashlib.sha256(payload).hexdigest(),'NESTED_PAYLOAD_SHA_MISMATCH')
+          need(art.get('size_bytes')==len(payload),'NESTED_PAYLOAD_SIZE_MISMATCH')
+          web=inspect_archive(payload,'LOCAL_WEB')
+          result['local_web_files']=len(web)
+          result['supported_baselines']=len(manifest.get('supported_baselines',[]))
+          result['release_set_format']=manifest['format']
+          result['status']='PASS_WINDOWS_IMMUTABLE_QA_ONLY'
+          out=pathlib.Path('hh-windows-evidence.json')
+          out.write_text(json.dumps(result,indent=2,ensure_ascii=False)+'\n',encoding='utf-8')
+          print(json.dumps(result,indent=2,ensure_ascii=False))
+          '@ | Set-Content -Path hh-windows-test.py -Encoding utf8
+          python hh-windows-test.py
+          if ($LASTEXITCODE -ne 0) { throw 'WINDOWS_HH_READBACK_FAILED' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HH-EXACT-WINDOWS-QA-READBACK-NOT-INSTALL
+          path: hh-windows-evidence.json
+          if-no-files-found: ignore
+          retention-days: 30
