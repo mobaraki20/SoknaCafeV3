@@ -223,7 +223,7 @@ jobs:
       - name: Apply exact pinned environment compatibility source candidate and run 29 regressions
         run: |
           set -euo pipefail
-          echo '0437c6fbb7fd44fb54074346127f64ad5c82dbd7ce015cd40b88fb4dbb5ff1d4  release-ops/qa-local-public-field-ux-20261202/sokna_public_environment_preflight_candidate.py' | sha256sum -c -
+          echo '193c3681965253320717faacd0700e12bc3132bdac9f2342d12e5896fa361cd6  release-ops/qa-local-public-field-ux-20261202/sokna_public_environment_preflight_candidate.py' | sha256sum -c -
           python "release-ops/qa-local-public-field-ux-20261202/sokna_public_environment_preflight_candidate.py" /var/www/sokna-ui-native-qa/local/web "$RUNNER_TEMP/test_environment.php" | tee "$RUNNER_TEMP/proof/environment-preflight.log"
           grep -q '^PASS ENVIRONMENT_COMPATIBILITY_SCOPE_ONLY$' "$RUNNER_TEMP/proof/environment-preflight.log"
       - name: Adapt accepted historical sender harness to exact HH and pinned three-hop input; no product edits
@@ -247,7 +247,7 @@ jobs:
           """+block+r"""
            };
            $proofFile=getenv('RUNNER_TEMP').'/proof/sender-receipt.json';
-           $proof=['status'=>'IN_PROGRESS','scope'=>'ENVIRONMENT_PREFLIGHT_SOURCE_CANDIDATE_DISPOSABLE_ONLY','baseline_hh_outer_sha256'=>$receipt['hh_outer_sha256'],'baseline_hh_web_sha256'=>$receipt['hh_web_sha256'],'candidate_script_sha256'=>'0437c6fbb7fd44fb54074346127f64ad5c82dbd7ce015cd40b88fb4dbb5ff1d4','modified_source_candidate'=>true,'receiver_run_id'=>$receipt['receiver_run_id'],'receiver_receipt_sha256'=>$receipt['receiver_receipt_sha256'],'origin'=>$receipt['origin']['version'],'steps'=>[],'production_authorized'=>false,'field_host_tested'=>false];
+           $proof=['status'=>'IN_PROGRESS','scope'=>'ENVIRONMENT_PREFLIGHT_SOURCE_CANDIDATE_DISPOSABLE_ONLY','baseline_hh_outer_sha256'=>$receipt['hh_outer_sha256'],'baseline_hh_web_sha256'=>$receipt['hh_web_sha256'],'candidate_script_sha256'=>'193c3681965253320717faacd0700e12bc3132bdac9f2342d12e5896fa361cd6','modified_source_candidate'=>true,'receiver_run_id'=>$receipt['receiver_run_id'],'receiver_receipt_sha256'=>$receipt['receiver_receipt_sha256'],'origin'=>$receipt['origin']['version'],'steps'=>[],'production_authorized'=>false,'field_host_tested'=>false];
            $persist=static function()use(&$proof,$proofFile):void{file_put_contents($proofFile,json_encode($proof,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));};
            $persist();
            $current=$receipt['origin']['version'];
@@ -289,6 +289,12 @@ jobs:
           export NO_PROXY='native.sokna.test,127.0.0.1' no_proxy='native.sokna.test,127.0.0.1'
           /usr/bin/php8.3 -d openssl.cafile=/etc/ssl/certs/ca-certificates.crt -d curl.cainfo=/etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/hh-sender-driver.php" | tee "$RUNNER_TEMP/proof/sender.log"
           grep -q '^PASS ENVIRONMENT_PREFLIGHT_CANDIDATE_SENDER_ONLY$' "$RUNNER_TEMP/proof/sender.log"
+      - name: Capture relevant synthetic HTTP errors on failure
+        if: failure()
+        run: |
+          if test -f "$RUNNER_TEMP/proof/local-http.log"; then
+            grep -E 'public update upload:|PHP Fatal error:|PHP Parse error:|PHP Warning:' "$RUNNER_TEMP/proof/local-http.log" | tail -n 40 || true
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
