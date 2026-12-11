@@ -1,0 +1,28 @@
+{
+  "schema": "sokna-candidate-contract-v1",
+  "producer": {
+    "run_id": 47671482972,
+    "artifact": "SOKNA-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL"
+  },
+  "component": "public",
+  "source_authority": {
+    "approved_checkpoint": "EXACT_HISTORICAL_35JT_FOUNDATION_QA_PROVENANCE_ONLY; formal source approval not claimed",
+    "source_sha256": "e330ad10fbcfc5642b44d12c43c6db5ec4080132ccbba854d8886020d567fadc"
+  },
+  "packages": [
+    {
+      "file": "PUBLIC-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL.zip",
+      "sha256": "686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b",
+      "kind": "public-update",
+      "component": "public",
+      "version": "3.0.0-g3.6-workspace.35jt-ui-only-qa"
+    }
+  ],
+  "supporting_files": [
+    {
+      "file": "recovery.json",
+      "sha256": "e2b38e4e307a94a28cd1de3c396871fa33bb876fd5e82770bbe1437712598780"
+    }
+  ],
+  "production_authorized": false
+}
