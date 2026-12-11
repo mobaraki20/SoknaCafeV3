@@ -1,4 +1,4 @@
-name: SCM-OPS C03 scoped exact source HTTP and browser QA
+name: SCM-OPS C03 scoped remaining browser and Runtime QA
 on:
   push:
     branches: [qa/scm-ops-c02-20261212]
@@ -9,6 +9,7 @@ on:
       - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/browser_c03.py'
       - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/cross_host.py'
       - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/cross_host.php'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/runtime_c03.php'
 permissions:
   contents: read
   actions: read
@@ -102,14 +103,9 @@ jobs:
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/browser_c03.py "$W" "${{ matrix.side }}" 2>&1 | tee "$RUNNER_TEMP/proof/browser.log"
           bs=${PIPESTATUS[0]}
           hs=0
-          if test "${{ matrix.side }}" = public; then
-            php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/cross_host.php "$W" setup 2>&1 | tee "$RUNNER_TEMP/proof/print-setup.log"
-            ps=${PIPESTATUS[0]}
-            hs=1
-            if test "$ps" = 0; then
-              python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/cross_host.py "$W" 2>&1 | tee "$RUNNER_TEMP/proof/http.log"
-              hs=${PIPESTATUS[0]}
-            fi
+          if test "${{ matrix.side }}" = local; then
+            php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/runtime_c03.php "$W" 2>&1 | tee "$RUNNER_TEMP/proof/runtime.log"
+            hs=${PIPESTATUS[0]}
           fi
           printf 'BROWSER=%s HTTP=%s\n' "$bs" "$hs" | tee "$RUNNER_TEMP/proof/outcomes.txt"
           cp "$W/browser-gap-results.json" "$RUNNER_TEMP/proof/" 2>/dev/null || true

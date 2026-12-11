@@ -47,3 +47,14 @@ for name in (['hh'] if side=='local' else ['hh','jx']):
     records[name]={'paths':len(target),'source_tree':tree(target),'changed':len(expected)}
     print('PASS exact source replay',name,len(expected),'complete files',len(target))
 (proof/'source.json').write_text(json.dumps({'status':'PASS_EXACT_SOURCE_REPLAY','scope':'source candidate only, not package qualification','records':records}))
+
+d=out/'local'; f=d/'src/Runtime/RuntimeTriggerService.php'; old=f.read_bytes()
+assert H(old)=='1ec9093e835f3b148e7280ffb15ac2302b2bbb1556e03cc2acd83ae3c54e7658'
+a=b"// An abandoned relay tick never finished its worker. Treat only this"
+z=b"$normalized['trigger_key']==='public.relay_sync'&&$interrupted"
+assert old.count(a)==old.count(z)==1
+new=old.replace(a,b"// An abandoned relay or maintenance tick never finished its worker. Treat only this").replace(z,b"in_array($normalized['trigger_key'],['public.relay_sync','maintenance.health'],true)&&$interrupted")
+assert H(new)=='538e2672997e6a1d09a20a6bf7888b0d1d0390dfe8b945de3165607ff2b9f3bc'
+f.write_bytes(new)
+records['runtime_repair']={'path':str(f.relative_to(d)),'before':H(old),'after':H(new),'local_source_tree':tree({p.relative_to(d).as_posix():p.read_bytes() for p in d.rglob('*') if p.is_file()})}
+(proof/'source.json').write_text(json.dumps({'status':'PASS_EXACT_SOURCE_REPLAY','scope':'source candidate only, not package qualification','records':records}))
