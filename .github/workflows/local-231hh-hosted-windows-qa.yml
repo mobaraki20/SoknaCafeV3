@@ -71,7 +71,16 @@ jobs:
           need(art.get('size_bytes')==len(payload),'NESTED_PAYLOAD_SIZE_MISMATCH')
           web=inspect_archive(payload,'LOCAL_WEB')
           result['local_web_files']=len(web)
-          result['supported_baselines']=len(manifest.get('supported_baselines',[]))
+          baselines=manifest.get('supported_baselines',[])
+          result['supported_baselines']=len(baselines)
+          need(len(baselines)==1,'EXPECTED_ONE_DECLARED_BASELINE')
+          hb=baselines[0].get('local',{})
+          result['baseline_version']=hb.get('version')
+          result['baseline_release_id']=hb.get('release_id')
+          result['baseline_managed_tree_sha256']=hb.get('managed_tree_sha256')
+          need('231hb' in str(hb.get('version','')).lower(),'HB_BASELINE_NOT_DECLARED')
+          need(hb.get('managed_tree_sha256')=='55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0','HB_BASELINE_TREE_MISMATCH')
+          result['hb_baseline_exact']='PASS_MANIFEST_ONLY'
           result['release_set_format']=manifest['format']
           result['status']='PASS_WINDOWS_IMMUTABLE_QA_ONLY'
           out=pathlib.Path('hh-windows-evidence.json')
