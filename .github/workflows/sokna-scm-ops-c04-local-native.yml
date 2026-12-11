@@ -1,0 +1,168 @@
+name: SCM-OPS C04 exact Local quarantine and Windows component qualification
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths:
+      - '.github/workflows/sokna-scm-ops-c04-local-native.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/local_native_c04.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        fault: [none, APACHE_STOPPED, POINTER_SWITCHED]
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+      SOKNA_ORIGIN: HH
+      SOKNA_FAULT: ${{ matrix.fault }}
+      SOKNA_BASE_LEDGER: '94'
+      SOKNA_QA_PACKAGE_SHA: 9da92a414b104ece3c14830c21c325d86c5ecc50064deef315556f68bde4a498
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f38c20083068e540d593876a2c527c51e0157f92
+          path: native-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: scoped-fix
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          ref: sokna-maintenance-v0.3.31-r1
+          path: maint0331
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          run-id: 48775145977
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-SCM-OPS-C03-LOCAL-QA-NOT-INSTALL
+          run-id: 48897190045
+          github-token: ${{ github.token }}
+          path: exact-target
+      - uses: actions/download-artifact@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          name: SOKNA-MAINTENANCE-0331-PAIR-BUILD-QA-NOT-INSTALL
+          run-id: 48760477434
+          github-token: ${{ github.token }}
+          path: fixed-maintenance
+      - name: Substitute exact published Maintenance 0.3.31 R1 source into disposable old native harness
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          @'
+          import pathlib,hashlib,shutil,subprocess
+          P=pathlib.Path
+          H=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          base=P('maint0331/windows/maintenance/src')
+          dest=P('native-src/windows/maintenance/src')
+          assert base.is_dir() and dest.is_dir(),'PINNED_MAINTENANCE_SOURCE_ROOT_MISSING'
+          assert subprocess.check_output(['git','-C','maint0331','rev-parse','HEAD'],text=True).strip()=='a72325a1828b019cecdb71d7e72e98c6df0797a0','PUBLISHED_0331_TAG_DRIFT'
+          php=base/'Sokna.Maintenance.Core/StableLocalRecovery.php'
+          assert H(php)=='fd36bf0170a357aa3d0a283e9989fa0b442607f238bb70b659c2def8f5791598','TRUSTED_RECOVERY_LF_DRIFT'
+          required=['Sokna.Maintenance.Core','Sokna.Maintenance.Supervisor','Sokna.Maintenance.UpdateEngine']
+          for item in required:assert (base/item).is_dir(),'0331_MISSING_COMPONENT_'+item
+          shutil.rmtree(dest)
+          shutil.copytree(base,dest)
+          pairs={'SoknaMaintenanceSupervisor.exe':'357d2dfd9b40c3925a8143d1f476f476efed56a658125788794b9e3713170001','SoknaMaintenanceUpdateEngine.exe':'e781be1e8d4cd5c1d3036f11bf6f2d14a30b291e1dcd678667c1eda63db64a04'}
+          fixed=P('fixed-maintenance')
+          for n,digest in pairs.items():
+              files=list(fixed.rglob(n))
+              assert len(files)==1 and H(files[0])==digest,'PUBLISHED_0331_BINARY_SHA_PIN_MISMATCH_'+n
+          print('PASS 0331 immutable production source + exact published binary pair pinned; native lab only')
+          '@ | Set-Content "$env:RUNNER_TEMP/restore-maint0331.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/restore-maint0331.py"
+          if($LASTEXITCODE-ne0){throw 'MAINTENANCE_0331_EXACT_SOURCE_INPUT_FAILED'}
+      - name: Fetch previously accepted pinned Apache dependency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $n='httpd-2.4.71-261112-Win64-VS18.zip'
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/apache"|Out-Null
+          $p=Join-Path "$env:RUNNER_TEMP/apache" $n
+          & curl.exe --location --fail --silent --show-error --max-time 120 --output $p ('https://www.apachelounge.com/download/VS18/binaries/'+$n)
+          if($LASTEXITCODE-ne0 -or !(Test-Path $p) -or (Get-Item $p).Length-ne14518924 -or (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'APACHE_PIN_INVALID'}
+      - name: Reproduce historically verified QA dependency lock from pinned repository
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $source='platform/windows/release-lock.json'
+          $lock=Get-Content $source -Raw|ConvertFrom-Json
+          $php=$lock.artifacts|Where-Object dependency -eq 'php'
+          $maria=$lock.artifacts|Where-Object dependency -eq 'mariadb'
+          $a=$lock.artifacts|Where-Object dependency -eq 'apache'
+          if(!$php -or !$maria -or !$a){throw 'LOCK_COMPONENTS_MISSING'}
+          if($php.sha256 -cne '6df2a5f59f10f08022bede47a26d61c3c16756c54d86aad58503dc8a9d3c25ad' -or [int64]$php.size -ne 33585038 -or $maria.sha256 -cne '4d92fb5f16c0ec8d5a9fc1efdb33a377eaa712d6bce97451e151465c3041ccac' -or [int64]$maria.size -ne 87056384){throw 'BASE_DEPENDENCY_LOCK_DRIFT'}
+          if($a.sha256 -cne 'f6dcf17d08aa32721ae418cd818c157e4c521c9e889b758646fb64287f1d56e3' -or $a.filename -cne 'httpd-2.4.68-260920-Win64-VS18.zip'){throw 'APACHE_BASE_PIN_DRIFT'}
+          $a.id='apache-2.4.71-vs18-x64'
+          $a.version='2.4.71-261112-vs18-x64'
+          $a.filename='httpd-2.4.71-261112-Win64-VS18.zip'
+          $a.source_url='https://www.apachelounge.com/download/VS18/binaries/'+$a.filename
+          $a.sha256='44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'
+          $a.size=14518924
+          $helper=Join-Path $env:RUNNER_TEMP 'helper'
+          New-Item -ItemType Directory -Force $helper|Out-Null
+          $lock|ConvertTo-Json -Depth 15|Set-Content (Join-Path $helper 'QA-release-lock.json') -Encoding utf8NoBOM
+          Write-Host 'PASS recreated pinned CI dependency lock from checkpoint56; no user release authorization'
+      - name: Exact archive negative admission and actual Windows component transition
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $env:SOKNA_BASELINE_ZIP=(Get-ChildItem baseline -Recurse -File -Filter 'LOCAL-231HH-N08-CONTROLLED-UNIVERSAL-INSTALLABLE.zip'|Select-Object -First 1).FullName
+          $env:SOKNA_CURRENT_QA_ZIP=(Get-ChildItem exact-target -Recurse -File -Filter 'LOCAL-231HJ-SCM-OPS-C03-QA-NOT-INSTALL.zip'|Select-Object -First 1).FullName
+          $env:SOKNA_MATRIX_TARGET_ZIP=$env:SOKNA_CURRENT_QA_ZIP
+          python scoped-fix/release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/local_native_c04.py
+          if($LASTEXITCODE-ne0){throw 'C04_NATIVE_PREP_FAILED'}
+          Push-Location native-src
+          try {
+            $log=Join-Path $env:RUNNER_TEMP 'native-private.log'
+            try {
+              & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1') *> $log
+              if($LASTEXITCODE-ne0){throw 'C04_NATIVE_NONZERO'}
+            } catch {
+              if(Test-Path $log){
+                $codes=[regex]::Matches((Get-Content $log -Raw),'\b(?:R277_NATIVE_[A-Z0-9_]+|LOCAL_[A-Z0-9_]+|U01_[A-Z0-9_]+|QUARANTINE_[A-Z0-9_]+|C04_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
+                if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
+              }
+              throw 'C04_NATIVE_COMPONENT_FAILED'
+            }
+          } finally {Pop-Location}
+      - name: Validate exact receipts; never infer positive panel admission
+        shell: pwsh
+        run: |
+          $x=Get-Content "$env:RUNNER_TEMP/matrix-receipt.json" -Raw|ConvertFrom-Json
+          $q=Get-Content "$env:RUNNER_TEMP/quarantine-admission-receipt.json" -Raw|ConvertFrom-Json
+          if($x.status-ne'PASS' -or $x.candidate_sha256-cne$env:SOKNA_QA_PACKAGE_SHA -or !$x.independent_restore -or !$x.component_bridge_only -or !$x.financial_rows_unchanged -or !$x.media_witness_unchanged -or $x.actual_panel_activation_tested -or $x.distribution_authorized -or !$q.stage_rejected -or $q.stage_or_sequence_created){throw 'C04_RECEIPT_INVALID'}
+          Write-Host ('PASS C04 real Windows component '+$env:SOKNA_FAULT+'; original quarantine intact; positive panel still untested')
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C04-LOCAL-${{ matrix.fault }}-NATIVE-COMPONENT-RECEIPT-ONLY
+          path: |
+            ${{ runner.temp }}/matrix-receipt.json
+            ${{ runner.temp }}/quarantine-admission-receipt.json
+            ${{ runner.temp }}/seed-free-bridge-failure.txt
+            ${{ runner.temp }}/seed-free-bridge-phase.txt
+          if-no-files-found: warn
+          retention-days: 90

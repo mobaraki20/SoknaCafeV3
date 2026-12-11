@@ -1,0 +1,81 @@
+"""C04 original quarantined HJ: negative package admission plus the accepted
+disposable Windows component bridge, never a positive panel admission."""
+import os,pathlib,zipfile,hashlib,json,sys,subprocess
+P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
+assert os.getenv('GITHUB_ACTIONS')=='true' and os.getenv('RUNNER_OS')=='Windows'
+ref=P.cwd();native=ref/'native-src';scoped=ref/'scoped-fix'
+base=P(os.environ['SOKNA_BASELINE_ZIP']);target=P(os.environ['SOKNA_CURRENT_QA_ZIP'])
+bs='c82eb662b05ec096b6151fdc4e116927aa20eb7a417df514ea57b080acd18e4b'
+ts='9da92a414b104ece3c14830c21c325d86c5ecc50064deef315556f68bde4a498'
+assert H(base.read_bytes())==bs and H(target.read_bytes())==ts
+with zipfile.ZipFile(base) as z:
+ assert z.testzip() is None
+ old=json.loads(z.read('release-set.json'))['targets']['local']
+with zipfile.ZipFile(target) as z:
+ assert z.testzip() is None
+ m=json.loads(z.read('release-set.json'));web=z.read('artifacts/local/web.zip')
+assert m['status']=='QA_SCM_OPS_C03_NOT_RELEASED' and not m['for_install'] and not m['production_pass'] and m['signature'] is None
+assert m['supported_baselines']==[{'local':old}]
+assert old['schema_fingerprint']==m['targets']['local']['schema_fingerprint'] and m['database']['local']['migration_dag']==[]
+assert H(web)=='5c4855a850ff5f143b51d71f088e358837ed73930562d5806f5a165d87bad4c4'
+assert m['requirements']=={'maintenance_supervisor_min':'0.3.31','update_engine_min':'0.3.31'}
+p=scoped/'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_local_native_bridge.py'
+sys.path.insert(0,str(p.parent))
+# Use historical QA-only helper; adjust ONLY exact candidate's quarantine status
+# in its verification predicates. The original manifest is never modified.
+s=p.read_text()
+assert s.count("QA_ONLY_NOT_INSTALL")>=3
+s=s.replace("QA_ONLY_NOT_INSTALL","QA_SCM_OPS_C03_NOT_RELEASED")
+# Both schema fingerprints are identical, so code-only rollback semantics apply.
+ns={'__file__':str(p),'__name__':'c04_existing_bridge'}
+exec(compile(s,str(p),'exec'),ns)
+v={'update_file':target.name,'update_sha256':ts,'clean_sha256':H(web),'migration_count':94}
+r={'target':m['targets']['local'],'supported_baselines':m['supported_baselines']}
+origins={'HH':old};catalog={'HH':{'sha256':bs,'ledger':94}}
+matrix=[{'origin':'HH','fault':x} for x in ('none','APACHE_STOPPED','POINTER_SWITCHED')]
+ns['prepare'](ref,native,({},r,v,origins,catalog,matrix))
+ns['seed_free_account_assertions']()
+# The bridge used 0.3.27 historically. Align its synthetic identity to actual
+# pinned 0.3.31 R1 source and binary inputs, never the product verifier.
+h=native/'qa/sokna-r186/R186Harness.cs';q=h.read_text();assert q.count('"0.3.27","0.3.27"')==3
+h.write_text(q.replace('"0.3.27","0.3.27"','"0.3.31","0.3.31"'))
+# Reuse same historical fixture; add actual financial data and media before backup.
+b=native/'qa/checkpoint59/bootstrap.php'
+assert b.is_file()
+q=b.read_text()
+q+=r'''
+$cfg=require $root.'/config.php';
+$core=sokna_local_bootstrap($cfg);
+$actor=$pdo->query("SELECT id,role FROM users WHERE username='ci.admin'")->fetch(PDO::FETCH_ASSOC);
+$clock=$core->businessClock()->assignment();
+$table=(int)$pdo->query('SELECT id FROM cafe_tables ORDER BY id LIMIT 1')->fetchColumn();
+$pdo->prepare("INSERT INTO table_sessions(public_token,table_id,status,live_table_guard,business_date,business_shift_key,business_shift_label,business_cutoff_snapshot) VALUES(?,?,'active',?,?,?,?,?)")->execute(['qa-c04-session',$table,$table,$clock['business_date'],$clock['shift_key'],$clock['shift_label'],$clock['cutoff']]);
+$sid=(int)$pdo->lastInsertId();
+$pdo->exec("INSERT INTO categories(category_key,name) VALUES('qa-c04-cat','QA C04 category')");
+$cat=(int)$pdo->lastInsertId();
+$pdo->prepare("INSERT INTO items(item_code,category_id,name,price) VALUES('QA-C04-ITEM',?,'QA C04 item',100000)")->execute([$cat]);$item=(int)$pdo->lastInsertId();
+$pdo->prepare("INSERT INTO orders(public_code,client_token,table_id,session_id,order_source,status,total_amount,business_order_number,business_date,business_shift_key,business_shift_label,business_cutoff_snapshot) VALUES('qa-c04-order','qa-c04-token',?,?,'staff','accounted',200000,70001,?,?,?,?)")->execute([$table,$sid,$clock['business_date'],$clock['shift_key'],$clock['shift_label'],$clock['cutoff']]);$oid=(int)$pdo->lastInsertId();
+$pdo->prepare("INSERT INTO order_items(order_id,item_id,item_name,unit_price,quantity,ordered_quantity,preparation_station,line_total) VALUES(?,?,'QA C04 item',100000,2,2,'hot_bar',200000)")->execute([$oid,$item]);$line=(int)$pdo->lastInsertId();
+$core->tax()->setEnabled(false,$actor);
+$a=$core->settlements()->account($sid);
+$args=['session_id'=>$sid,'expected_session_id'=>$sid,'expected_remaining_total'=>$a['remaining_total'],'expected_signature'=>$a['signature'],'mode'=>'itemized','destination'=>'direct','selection'=>[['order_item_id'=>$line,'quantity'=>1]],'request_id'=>'qa-c04-settle','print_receipt'=>false];
+$r=$core->settlements()->review($args,$actor);$args['tenders']=[['type'=>'cash','amount'=>$r['total']]];$r=$core->settlements()->settle($args,$actor);
+if((int)($r['settlement_id']??0)<1)throw new RuntimeException('C04_REAL_FINANCE_FIXTURE');
+file_put_contents($root.'/Data/guest-media/qa-c04-proof.txt','disposable synthetic media witness');
+echo "PASS C04 actual partial financial settlement fixture\n";
+'''
+b.write_text(q)
+# Extend the existing preservation checks to real finance rows and data bytes.
+p=P(os.environ['RUNNER_TEMP'])/'native-matrix.ps1';s=p.read_text()
+s=s.replace("SELECT * FROM user_preparation_areas ORDER BY user_id,area_key;","SELECT * FROM user_preparation_areas ORDER BY user_id,area_key; SELECT * FROM table_sessions ORDER BY id; SELECT * FROM orders ORDER BY id; SELECT * FROM order_items ORDER BY id; SELECT * FROM settlement_records ORDER BY id; SELECT * FROM settlement_record_lines ORDER BY id; SELECT * FROM settlement_tender_allocations ORDER BY id; SELECT * FROM subscriber_ledger ORDER BY id;")
+anchor=" $accountBefore=AccountDigest 'sokna_r186_exact'"
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+"\n $mediaPin=(Get-FileHash (Join-Path $root 'Data/guest-media/qa-c04-proof.txt')).Hash")
+anchor=" Need ((AccountDigest 'sokna_r3_independent_restore')-ceq$accountBefore) 'RESTORED_ACCOUNT_ROWS_CHANGED'"
+assert s.count(anchor)==1
+s=s.replace(anchor,anchor+"\n Need ((Get-FileHash (Join-Path $root 'Data/guest-media/qa-c04-proof.txt')).Hash-ceq$mediaPin) 'MEDIA_CHANGED'")
+s=s.replace("component_bridge_only=$true;account_rows_unchanged=$true;","component_bridge_only=$true;financial_rows_unchanged=$true;media_witness_unchanged=$true;account_rows_unchanged=$true;")
+# Fixed source fixture build remains historical; source bytes are exact published
+# R1, but do not claim installed production binaries from the component path.
+p.write_text(s)
+print('PASS C04 exact HH/HJ original input, code-only component and quarantine checks; no manifest flag changes')
