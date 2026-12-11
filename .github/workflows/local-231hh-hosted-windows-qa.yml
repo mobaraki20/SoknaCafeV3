@@ -65,6 +65,18 @@ jobs:
           version=local.get('version','')
           need('231hh' in version.lower(),'TARGET_IS_NOT_231HH')
           result['target_version']=version
+          result['release_status']=manifest.get('status')
+          result['for_install']=manifest.get('for_install')
+          result['production_pass']=manifest.get('production_pass')
+          result['release_type']=manifest.get('release_type')
+          result['sequence']=manifest.get('sequence')
+          result['signature_present']=bool((manifest.get('signature') or {}).get('value'))
+          q=manifest.get('qualification') or {}
+          result['qualification']=q
+          result['requirements']=manifest.get('requirements')
+          result['backup_policy']=manifest.get('pre_update_backup_policy')
+          result['install_plan_phases']=[x.get('phase') for x in manifest.get('install_plan',[])]
+          result['installer_ready_by_manifest']=(manifest.get('for_install') is True and manifest.get('production_pass') is True and q.get('real_windows') is True and q.get('real_mariadb') is True and q.get('business_backup_consistency_real_mariadb') is True and q.get('recovery_console_web_down') is True and q.get('canary') is True and (q.get('failure_matrix_cases_required',0)>=80))
           payload=files['artifacts/local/web.zip']
           art=manifest.get('artifacts',{}).get('local-web',{})
           need(art.get('sha256')==hashlib.sha256(payload).hexdigest(),'NESTED_PAYLOAD_SHA_MISMATCH')
