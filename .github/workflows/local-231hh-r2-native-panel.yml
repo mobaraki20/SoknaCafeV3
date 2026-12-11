@@ -134,6 +134,7 @@ jobs:
                 $s=Get-Content $log -Raw
                 $codes=[regex]::Matches($s,'\b(?:R277_NATIVE_[A-Z0-9_]+|LOCAL_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
                 if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
+                Get-Content $log -Tail 40 | Where-Object {$_ -notmatch '(?i)password|credential|secret|token|cookie|authorization|csrf|api.?key'} | ForEach-Object { Write-Host ('NATIVE_SAFE_DIAG '+($_ -replace '[A-Za-z]:\\[^\s:]+','<WINDOWS_PATH>')) }
               }
               throw 'HH_R2_REAL_PANEL_LAB_FAILED'
             }
