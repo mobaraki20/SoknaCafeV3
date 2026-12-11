@@ -1,0 +1,58 @@
+name: 231HI exact HH-origin environment update producer and existing unified factory QA
+on:
+  push:
+    branches: [qa/public-universal-environment-preflight-20261211]
+    paths: ['.github/workflows/sokna-231hi-environment-factory-intake.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8f52d88149448f19341801e7b57f466bec5b4430
+          path: historical-builder
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48775145977
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          github-token: ${{ github.token }}
+          path: hh
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48804992320
+          name: SOKNA-PUBLIC-ENVIRONMENT-PREFLIGHT-CANDIDATE-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Produce exact candidate using accepted source pins and original release builder
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/build_231hi_environment_candidate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-231HI-EXACT-LOCAL-UPDATE-QA-NOT-INSTALL
+          path: candidate/*
+          if-no-files-found: error
+          retention-days: 90
+  unified-factory:
+    needs: source-candidate
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-231HI-EXACT-LOCAL-UPDATE-QA-NOT-INSTALL
+    permissions:
+      contents: read
+      actions: read
