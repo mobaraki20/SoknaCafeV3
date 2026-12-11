@@ -1,0 +1,39 @@
+{
+  "component": "public",
+  "packages": [
+    {
+      "component": "public",
+      "file": "PUBLIC-35JY-SCM-OPS-C03-UPDATE-QA-NOT-INSTALL.zip",
+      "kind": "public-update",
+      "sha256": "ae88fb5a074638482b52160b4b941c360453ccecf773f65c7bab5322c3370c1a",
+      "version": "3.0.0-g3.6-workspace.35jy-scm-ops-c03-qa-20261212"
+    },
+    {
+      "component": "public",
+      "file": "PUBLIC-35JY-SCM-OPS-C03-CLEAN-QA-NOT-INSTALL.zip",
+      "kind": "public-clean",
+      "sha256": "d642343d499305c01dc1a09eb34f4592575a43f73c239f89400964a649c20456",
+      "version": "3.0.0-g3.6-workspace.35jy-scm-ops-c03-qa-20261212"
+    }
+  ],
+  "producer": {
+    "artifact": "SOKNA-SCM-OPS-C03-PUBLIC-QA-NOT-INSTALL",
+    "run_id": 48897190045
+  },
+  "production_authorized": false,
+  "schema": "sokna-candidate-contract-v1",
+  "source_authority": {
+    "approved_checkpoint": "C02 exact source pins and C03 scoped lab proof; source delivery approval pending",
+    "source_sha256": "f973e4dc5f62f50821b5d0a28a4d8b7e4ab55257fcd659a932b0e7a159e6a727"
+  },
+  "supporting_files": [
+    {
+      "file": "source-receipt.json",
+      "sha256": "5f874a87170cd80ba282f5592c55a08fd2a5e5ee0311eceddcbddf7e8498f794"
+    },
+    {
+      "file": "candidate-contract.json",
+      "sha256": "55dcc482d107eb27756b3305af77daf20e7a62cc64066fc33137d769609399d0"
+    }
+  ]
+}
