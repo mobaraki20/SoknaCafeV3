@@ -121,7 +121,7 @@ def main():
         "$wantLedger=if($forward){'93'}":
             "$wantLedger=if($forward){'94'}",
         "$env:SOKNA_ORIGIN -notin @('GE','GF')":
-            "$env:SOKNA_ORIGIN -eq 'GF'",
+            "$env:SOKNA_ORIGIN -eq 'HB'",
         "scope='CONTROLLED_HOME_EXACT_OUTER_QA_ONLY'":
             "scope='HH_R2_DISPOSABLE_NATIVE_LAB_ONLY'",
     }
