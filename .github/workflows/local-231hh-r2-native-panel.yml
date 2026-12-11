@@ -132,6 +132,9 @@ jobs:
             } catch {
               Write-Host ('NATIVE_FAIL_CATCH_TYPE '+$_.Exception.GetType().Name)
               Write-Host ('NATIVE_FAIL_ID '+[string]$_.FullyQualifiedErrorId)
+              $missing=[regex]::Match([string]$_.Exception.Message,"(?<=path ')[^']+(?=')")
+              if($missing.Success){Write-Host ('NATIVE_FAIL_MISSING_BASENAME '+[IO.Path]::GetFileName($missing.Value))}
+              Write-Host ('NATIVE_FAIL_COMMAND_NAME '+[string]$_.InvocationInfo.MyCommand.Name)
               Write-Host ('NATIVE_FAIL_LINE '+[string]$_.InvocationInfo.ScriptLineNumber)
               $safeReason=([string]$_.Exception.Message) -replace '[A-Za-z]:\\[^\s''"'']+','<WINDOWS_PATH>'
               $safeReason=$safeReason -replace '(?i)(password|secret|access.?token|api.?key)\s*[:=]\s*\S+','$1=<REDACTED>'
