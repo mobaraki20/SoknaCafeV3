@@ -2,7 +2,9 @@ name: 231HI exact HH-origin environment update producer and existing unified fac
 on:
   push:
     branches: [qa/public-universal-environment-preflight-20261211]
-    paths: ['.github/workflows/sokna-231hi-environment-factory-intake.yml']
+    paths:
+      - '.github/workflows/sokna-231hi-environment-factory-intake.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/build_231hi_environment_candidate.py'
   workflow_dispatch:
 permissions:
   contents: read
