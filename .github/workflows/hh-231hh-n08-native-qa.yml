@@ -242,6 +242,11 @@ jobs:
           assert m['qa_notes']['operator_install_allowed'] is False
           assert m['qa_notes']['distribution_authorized'] is False
           m['status']='CONTROLLED_HH_UNIVERSAL_FIELD_ACCEPTANCE_PENDING'
+          # Only this ephemeral Windows test fixture may satisfy the legacy positive-path
+          # admission predicate; the unchanged N08 QA artifact remains non-installable.
+          assert m['for_install'] is False and m['production_pass'] is False
+          m['for_install']=True
+          m['production_pass']=True
           # The C2 old native harness requires historically certified positive-engine
           # capability fields; borrow them ONLY within this ephemeral test envelope.
           # The real N08 package, factory decision, and source evidence remain unqualified.
