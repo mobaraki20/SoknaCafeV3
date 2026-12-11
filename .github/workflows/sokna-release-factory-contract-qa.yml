@@ -64,6 +64,15 @@ jobs:
           $data|ConvertTo-Json -Depth 5|Set-Content -Encoding utf8NoBOM "$env:RUNNER_TEMP/hh-recovery-windows-source.json"
           if($hashNew-cne$trusted -or $lengthNew-ne7303){throw '0331_NEW_TRUSTED_SOURCE_DRIFT'}
           Write-Host 'PASS_WINDOWS_CHECKOUT_COMPARISON_RECORDED__NOT_HH_INSTALL_AUTHORIZATION'
+      - name: Classify legacy 0330 Windows checkout CRLF hypothesis (non-blocking evidence)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $expectedCrlf='4bf5124742ae8ad981b23b76497481c10c09278c140135fac77bda8be412970c'
+          $old='maintenance-0330/windows/maintenance/src/Sokna.Maintenance.Core/StableLocalRecovery.php'
+          $actual=(Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($actual-cne$expectedCrlf){throw "HYPOTHESIS_NOT_REPRODUCED_0330_WINDOWS_CHECKOUT_SHA_$actual"}
+          Write-Host 'REPRODUCED_0330_WINDOWS_CHECKOUT_CRLF_7328_BYTES__PUBLISHED_BINARY_PROVENANCE_STILL_REQUIRED'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
