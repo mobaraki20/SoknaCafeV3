@@ -10,6 +10,7 @@ on:
       - '.github/workflows/sokna-release-factory-contract-qa.yml'
       - 'release-ops/local_overlay_field_gate.py'
       - 'release-ops/tests/test_local_overlay_field_gate.py'
+      - 'release-ops/local-231hh-home-field-candidate-20261211.json'
   workflow_dispatch:
 
 permissions:
@@ -75,3 +76,15 @@ jobs:
     permissions:
       contents: read
       actions: read
+
+  hh-original-outer-factory-qa:
+    name: HH original owner-home ZIP through existing factory registered-candidate track (READ ONLY)
+    uses: ./.github/workflows/sokna-release-factory.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      track: registered-candidate
+      candidate_contract_path: release-ops/local-231hh-home-field-candidate-20261211.json
+      candidate_run_id: '48754973765'
+      candidate_artifact: SOKNA-LOCAL-231HH-OWNER-HOME-UPDATE-ZIP
