@@ -40,8 +40,8 @@ ns['seed_free_account_assertions']()
 h=native/'qa/sokna-r186/R186Harness.cs';q=h.read_text();assert q.count('"0.3.27","0.3.27"')==3
 h.write_text(q.replace('"0.3.27","0.3.27"','"0.3.31","0.3.31"'))
 # Reuse same historical fixture; add actual financial data and media before backup.
-b=native/'qa/checkpoint59/bootstrap.php'
-assert b.is_file()
+b=ref/'qa/checkpoint59/bootstrap.php'
+assert b.is_file() and b.resolve().is_relative_to(ref.resolve())
 q=b.read_text()
 q+=r'''
 $cfg=require $root.'/config.php';
