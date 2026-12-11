@@ -41,6 +41,14 @@ with tempfile.TemporaryDirectory() as d:
 version='3.0.0-g6.2-workspace.231hi-public-environment-preflight-qa-20261211'
 release='sokna-local-231hi-public-environment-preflight-qa-20261211'
 target['VERSION.txt']=(version+'\n').encode()
+# Derive managed inventory from the actual complete target, including the new gate.
+inventory_path='resources/local-managed-files-v1.json'
+inventory=json.loads(target[inventory_path])
+assert inventory['format']=='sokna-local-managed-files-v1' and inventory['schema_version']==1
+assert len(inventory['files'])==len(rows) and sorted(inventory['files'])==sorted(rows)
+inventory['files']=sorted(target)
+target[inventory_path]=J(inventory)
+assert sorted(json.loads(target[inventory_path])['files'])==sorted(target)
 assert builder.digest(target,True)==builder.digest(rows,True)
 newweb=builder.write(target)
 m.update({'release_set_id':release,'sequence':m['sequence']+1,'status':'QA_PUBLIC_ENVIRONMENT_PREFLIGHT_NOT_RELEASED','for_install':False,'production_pass':False,'supported_baselines':[{'local':base}]})
