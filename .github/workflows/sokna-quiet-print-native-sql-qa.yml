@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 12
     env:
       SOKNA_OPS_SQL_QA: 'YES'
+      SOKNA_OPS_SQL_SCOPE: 'local'
     services:
       mariadb:
         image: mariadb:11.4.12

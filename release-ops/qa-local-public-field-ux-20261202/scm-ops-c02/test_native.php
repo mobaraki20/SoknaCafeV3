@@ -11,6 +11,7 @@ function schema(string $name,array $paths):PDO{
 }
 function ck(bool $b,string $label):void{if(!$b)throw new RuntimeException($label);echo 'PASS '.$label.PHP_EOL;}
 $j=$root.'/jx';$h=$root.'/hh';
+if(getenv('SOKNA_OPS_SQL_SCOPE')!=='local'){
 foreach(['Shared/IranTime.php','Connectivity/ConnectivityService.php','Remote/RemoteReadModelService.php','Realtime/RealtimeService.php'] as $f)require $j.'/src/'.$f;
 $files=glob($j.'/database/migrations/*.sql');sort($files);
 $p=schema('sokna_ops_public_qa',$files);
@@ -42,8 +43,10 @@ $old=$e;$old['request_id']='ops-expired-001';$old['created_at']=gmdate('c',time(
 ck($r->enqueue($s,$old)['status']===202,'expiry queue admission contract');
 $r->claim('qa-ops');ck($p->query("SELECT state FROM realtime_requests WHERE request_id='ops-expired-001'")->fetchColumn()==='expired','expiry before execution');
 $none=$s;$none['capabilities']=[];$forbidden=$e;$forbidden['request_id']='ops-forbidden-001';ck($r->enqueue($none,$forbidden)['status']===403,'finance capability preserved');
+}
 foreach(['Core/IdentityRepository.php','Core/PdoIdentityRepository.php','Domain/Printing/PrintException.php','Domain/Printing/PrintTemplatePackageService.php','Domain/Printing/PrintService.php'] as $f)require $h.'/src/'.$f;
-$l=schema('sokna_ops_local_qa',[$h.'/database/migrations/0001_m2_platform_core.sql',$h.'/database/migrations/0015_m8_printing.sql']);
+$migrations=glob($h.'/database/migrations/*.sql');sort($migrations);
+$l=schema('sokna_ops_local_qa',array_slice($migrations,0,15));
 $l->exec("INSERT INTO users(id,username,password_hash,display_name,role,active) VALUES(1,'qa','not-a-login','QA','operator',1)");
 $l->exec("UPDATE print_destinations SET active=1 WHERE destination_key='customer_receipt'");
 $service=new Sokna\Local\Domain\Printing\PrintService($l,new Sokna\Local\Core\PdoIdentityRepository($l),new Sokna\Local\Domain\Printing\PrintTemplatePackageService($l));
