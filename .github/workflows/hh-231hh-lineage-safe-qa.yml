@@ -63,7 +63,9 @@ jobs:
                     'packages':[{'file':p.name,'sha256':r['zip_sha256'],
                       'kind':'local-update','component':'local',
                       'version':'3.0.0-g6.2-workspace.231hh-n07-hb-history-safe-20261211'}],
-                    'production_authorized':False}
+                    'supporting_files':[{'file':'LINEAGE-COMPATIBILITY-QA.json',
+              'sha256':hashlib.sha256(pathlib.Path('candidate/LINEAGE-COMPATIBILITY-QA.json').read_bytes()).hexdigest()}],
+            'production_authorized':False}
           pathlib.Path('candidate/candidate-contract.json').write_text(json.dumps(contract,indent=2,sort_keys=True)+'\n')
           PY
       - uses: actions/upload-artifact@v4
