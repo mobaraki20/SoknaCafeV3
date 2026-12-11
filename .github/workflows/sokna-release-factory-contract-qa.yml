@@ -129,7 +129,7 @@ jobs:
                          'version':'3.0.0-g6.2-workspace.231hh-n06-correction-qa-20261207'}],
             'production_authorized':False}
           pathlib.Path('normalized/candidate-contract.json').write_text(
-            json.dumps(contract,indent=2,sort_keys=True)+'\\n')
+            json.dumps(contract,indent=2,sort_keys=True))
           print('PASS_HH_ORIGINAL_OUTER_BYTE_IDENTITY__NOT_PRODUCTION_AUTHORIZED',trusted)
           PY
       - name: Same-run official candidate handoff, no private host evidence
