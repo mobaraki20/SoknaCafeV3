@@ -1,0 +1,108 @@
+name: Publish verified Local 231HH owner HOME test draft only
+on:
+  push:
+    branches:
+      - qa/local-231hh-r2-panel-native-20261211
+    paths:
+      - .github/workflows/publish-local-231hh-home-test.yml
+permissions:
+  contents: write
+  actions: read
+jobs:
+  draft-home-test-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-LOCAL-231HH-OWNER-HOME-UPDATE-ZIP
+          run-id: 48754973765
+          github-token: ${{ github.token }}
+          path: qualified
+      - name: Require exact native Windows success, final ZIP and unchanged Local-only scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/runs/48754973765 > run-evidence.json
+          python3 - <<'PY'
+          import json,hashlib,zipfile,pathlib,io
+          p=pathlib.Path('qualified/hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip')
+          assert p.is_file()
+          h=lambda b:hashlib.sha256(b).hexdigest()
+          expected='5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37'
+          assert h(p.read_bytes())==expected,'FINAL_OWNER_ZIP_IDENTITY'
+          run=json.loads(pathlib.Path('run-evidence.json').read_bytes())
+          assert run['id']==48754973765 and run['status']=='completed' and run['conclusion']=='success'
+          assert run['head_sha']=='5b1c0d35fe56de0ef4cb80d282331e0663d7c4db'
+          assert run['path']=='.github/workflows/local-231hh-r2-native-panel.yml'
+          matrix=json.loads(pathlib.Path('qualified/matrix-receipt.json').read_bytes())
+          panel=json.loads(pathlib.Path('qualified/hh-r2-panel-result.json').read_bytes())
+          assert matrix['status']=='PASS' and matrix['origin']=='HB' and matrix['phase']=='COMMITTED'
+          assert matrix['candidate_sha256']==expected and matrix['migrations']==94
+          assert matrix['independent_restore'] is True and matrix['panel_activation_tested'] is True
+          assert matrix['actual_field_host'] is False and matrix['distribution_authorized'] is False
+          assert panel['controlled_lab_sha256']==expected and panel['panel_activation']=='PASS'
+          assert panel['post_activation_http']=='PASS' and panel['independent_restore']=='PASS'
+          assert panel['field_install_tested'] is False and panel['production_authorized'] is False
+          with zipfile.ZipFile(p) as z:
+           assert z.testzip() is None and set(z.namelist())=={'release-set.json','artifacts/local/web.zip'}
+           m=json.loads(z.read('release-set.json'));web=z.read('artifacts/local/web.zip')
+          assert m['for_install'] is True and m['production_pass'] is True
+          assert m['release_type']=='local_only' and m['signature'] is None
+          assert len(m['supported_baselines'])==1
+          assert m['requirements']['maintenance_supervisor_min']=='0.3.29'
+          assert m['requirements']['update_engine_min']=='0.3.29'
+          assert m['qa_notes']['operator_install_allowed'] is True
+          assert m['qa_notes']['distribution_scope']=='OWNER_HOME_TEST_COMPUTER_ONLY'
+          assert m['qa_notes']['cafe_production_approved'] is False
+          assert m['qa_notes']['field_install_verified'] is False
+          assert m['qa_notes']['production_deployment_authorized'] is False
+          assert m['artifacts']['local-web']['sha256']=='22cccef53e3f73167a357da07dabfaefeb7d4574c2f81717009b25104290d47a'
+          assert h(web)==m['artifacts']['local-web']['sha256']
+          assert m['targets']['local']['managed_files']==629
+          assert m['supported_baselines'][0]['local']['managed_files']==628
+          out=pathlib.Path('release-files');out.mkdir()
+          (out/p.name).write_bytes(p.read_bytes())
+          (out/'SHA256SUMS.txt').write_text(expected+'  '+p.name+'\n')
+          print('PASS EXACT ORIGINAL OWNER HOME ZIP / SOURCE RUN / NATIVE PANEL / NO PUBLIC')
+          PY
+          cat > release-files/README-FA.md <<'EOF'
+          # سکنا Local 231HH — نصب آزمایشی فقط کامپیوتر خانه
+          
+          این بسته تنها برای ارتقای Local از نسخه دقیق 231HB به 231HH و برای تست مالک است.
+          برای نصب به Maintenance Supervisor و Update Engine نسخه 0.3.29 یا بالاتر نیاز است.
+          قبل از نصب، از پایگاه داده و فایل‌های رسانه‌ای نسخه پشتیبان قابل بازیابی بگیرید.
+          از داخل پنل Local بسته LOCAL-231HH-CONTROLLED-UPDATE.zip را انتخاب کنید.
+          اگر Preflight نسخه مبدأ یا وضعیت Backup را رد کرد، نصب را متوقف کنید و گزارش خطا را نگه دارید.
+          
+          این نسخه نباید روی سیستم عملیاتی کافه یا Public نصب شود.
+          آزمون Windows GitHub run: 48754973765 — موفق.
+          نصب واقعی روی کامپیوتر خانه هنوز انجام نشده و تأیید میدانی باقی است.
+          SHA256 را با SHA256SUMS.txt مقایسه کنید.
+          EOF
+      - name: Create GitHub DRAFT, not public production release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag='local-231hh-home-test-20261211'
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'RELEASE_ALREADY_EXISTS; refusing overwrite'
+            exit 1
+          fi
+          gh release create "$tag" \
+            release-files/LOCAL-231HH-CONTROLLED-UPDATE.zip \
+            release-files/SHA256SUMS.txt \
+            release-files/README-FA.md \
+            --repo "$GITHUB_REPOSITORY" \
+            --target 5b1c0d35fe56de0ef4cb80d282331e0663d7c4db \
+            --title 'SOKNA Local 231HH - Owner Home Test (not Cafe production)' \
+            --notes 'Controlled 231HB -> 231HH owner-home UAT package. Exact ZIP passed hosted Windows native Maintenance Stage/Activate, HTTP and MariaDB checks in run 48754973765. Field installation on owner home PC remains pending. Do not install on cafe production or Public.' \
+            --draft --prerelease
+          echo 'Draft owner-only home test release created; not publicly published'
