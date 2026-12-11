@@ -41,8 +41,7 @@ jobs:
           test -n "$HB" && test -n "$HH"
           mkdir -p candidate
           python3 release-ops/build_hh_n08_safe_alias.py "$HB" "$HH" \
-            candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip \
-            candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip.json
+            candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip
           python3 - <<'PY'
           import hashlib,json,pathlib,zipfile
           p=pathlib.Path('candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip')
