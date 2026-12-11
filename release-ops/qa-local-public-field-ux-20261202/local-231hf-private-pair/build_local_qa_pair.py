@@ -391,8 +391,97 @@ def registered_main(argv,update=False):
             proof['composition_native_acceptance']='NOT_RUN'
     a.out.mkdir(exist_ok=False);(a.out/name).write_bytes(raw);(a.out/'factory-build-receipt.json').write_bytes(J(proof));print(json.dumps(proof,indent=2))
 
+
+def registered_delta_component(argv):
+    """Produce the existing 0.3.29 delta artifact from one registered full update and origin.
+
+    This is a component for an inactive candidate tree. The full update and its
+    acceptance evidence remain bound to their original bytes.
+    """
+    import os
+    import tempfile
+
+    parser = argparse.ArgumentParser(description='Build the Maintenance web-delta-zip-v1 component from two pinned inputs')
+    parser.add_argument('--update', type=P, required=True)
+    parser.add_argument('--update-sha256', required=True)
+    parser.add_argument('--base-web', type=P, required=True)
+    parser.add_argument('--base-web-sha256', required=True)
+    parser.add_argument('--output', type=P, required=True)
+    args = parser.parse_args(argv)
+
+    def pinned_archive(path, sha):
+        need(path.is_file() and not path.is_symlink() and re.fullmatch(r'[0-9a-f]{64}', sha), 'LOCAL_DELTA_INPUT_REQUIRED')
+        raw = path.read_bytes()
+        need(H(raw) == sha, 'LOCAL_DELTA_INPUT_HASH_MISMATCH')
+        return readzip(raw)
+
+    def verify_inventory(files):
+        inventory = json.loads(files['resources/local-managed-files-v1.json'])
+        need(inventory.get('format') == 'sokna-local-managed-files-v1' and inventory.get('schema_version') == 1,
+             'LOCAL_DELTA_INVENTORY_FORMAT')
+        need(2 <= len(files) <= 20000 and sorted(inventory['files']) == sorted(files) and len({name.casefold() for name in files}) == len(files),
+             'LOCAL_DELTA_INVENTORY_MISMATCH')
+        forbidden = {'.sokna-installation.json', 'config.php', 'install.lock', 'public/local-update-runner.php', 'public/local-recovery.php'}
+        for name in files:
+            need(len(name) <= 512 and name.casefold() not in forbidden and name.casefold() != 'delta-manifest.json' and not any(c in name for c in ('\\', ':', '\0'))
+                 and all(part not in ('', '.', '..') and not part.endswith((' ', '.')) for part in name.split('/')),
+                 'LOCAL_DELTA_UNSAFE_MEMBER')
+
+    outer = pinned_archive(args.update, args.update_sha256)
+    manifest = json.loads(outer['release-set.json'])
+    need(manifest.get('format') == 'sokna-maintenance-release-set-v2.1' and manifest.get('release_type') == 'local_only',
+         'LOCAL_DELTA_REQUIRES_LOCAL_UPDATE')
+    need(all(meets_maintenance_floor(manifest['requirements'].get(key)) for key in ('maintenance_supervisor_min', 'update_engine_min')),
+         'LOCAL_DELTA_REQUIRES_0329_OR_LATER')
+    artifact = manifest['artifacts']['local-web']
+    need(set(manifest['artifacts']) == {'local-web'} and artifact.get('kind') == 'web-tree-zip-v1' and artifact.get('component') == 'local-web',
+         'LOCAL_DELTA_REQUIRES_FULL_LOCAL_WEB')
+    web = outer[artifact['path']]
+    need(H(web) == artifact['sha256'] and len(web) == artifact['size_bytes'], 'LOCAL_DELTA_TARGET_ARCHIVE_MISMATCH')
+    base = pinned_archive(args.base_web, args.base_web_sha256)
+    target = readzip(web)
+    for files in (base, target):
+        verify_inventory(files)
+    base_version = base['VERSION.txt'].decode('utf-8').strip()
+    target_version = target['VERSION.txt'].decode('utf-8').strip()
+    base_tree, target_tree = tree(base), tree(target)
+    def matches(identity, version, digest, count):
+        return (identity.get('version'), identity.get('managed_tree_sha256'), identity.get('managed_files')) == (version, digest, count)
+    need(base_version != target_version and any(matches(row['local'], base_version, base_tree, len(base)) for row in manifest['supported_baselines']),
+         'LOCAL_DELTA_PHYSICAL_ORIGIN_NOT_REGISTERED')
+    need(matches(manifest['targets']['local'], target_version, target_tree, len(target)), 'LOCAL_DELTA_PHYSICAL_TARGET_MISMATCH')
+    # The receiver requires both files even when a release reuses the same path inventory.
+    changed = {'VERSION.txt', 'resources/local-managed-files-v1.json'} | {name for name, value in target.items() if base.get(name) != value}
+    target_names = {name.casefold() for name in target}
+    deleted = sorted(name for name in base if name.casefold() not in target_names)
+    metadata = dict(format='sokna-local-web-delta-v1', schema_version=1, base_version=base_version, base_managed_tree_sha256=base_tree,
+                    target_version=target_version, target_managed_tree_sha256=target_tree, changed_paths=sorted(changed), deleted_paths=deleted)
+    raw_manifest = J(metadata)
+    need(len(raw_manifest) <= 1024**2 and sum(len(target[name]) for name in changed) <= 2 * 1024**3, 'LOCAL_DELTA_EXCEEDS_RECEIVER_LIMIT')
+    delta = zipbytes({'delta-manifest.json': raw_manifest, **{name: target[name] for name in changed}})
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=args.output.parent, delete=False) as staged:
+        temporary = P(staged.name)
+    try:
+        with temporary.open('wb') as stream:
+            stream.write(delta)
+            stream.flush()
+            os.fsync(stream.fileno())
+        try:
+            os.link(temporary, args.output)
+        except FileExistsError:
+            need(args.output.is_file() and not args.output.is_symlink() and args.output.read_bytes() == delta, 'LOCAL_DELTA_OUTPUT_ALREADY_EXISTS')
+    finally:
+        temporary.unlink()
+    print(json.dumps(dict(component='local-web', kind='web-delta-zip-v1', sha256=H(delta), size_bytes=len(delta),
+                          base_managed_tree_sha256=base_tree, target_managed_tree_sha256=target_tree, changed=len(changed), deleted=len(deleted)), indent=2))
+
+
 if __name__=='__main__':
     import sys
+    if sys.argv[1:2] == ['--delta-component-from-update']:
+        registered_delta_component(sys.argv[2:])
+        sys.exit(0)
     if sys.argv[1:2] in (['--clean-from-source'],['--update-from-source']):
         registered_main(sys.argv[2:],update=sys.argv[1]=='--update-from-source');sys.exit(0)
     p=argparse.ArgumentParser();
