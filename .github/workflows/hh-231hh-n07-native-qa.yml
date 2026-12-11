@@ -277,6 +277,16 @@ jobs:
           if(!$matrixText.Contains($prior)){throw 'NATIVE_HARNESS_PRIOR_SHA_PIN_MISSING'}
           $matrixText=$matrixText.Replace($prior,$universalSha)
           $matrixText=$matrixText.Replace('CONTROLLED_CAFE_OPERATOR_FIELD_ACCEPTANCE_PENDING','CONTROLLED_HH_UNIVERSAL_FIELD_ACCEPTANCE_PENDING')
+          # The preserved-lineage n07 artifact has a new exact version/tree.
+          # Rewrite only the disposable R301-derived test expectations, never the product ZIP.
+          $priorN06='3.0.0-g6.2-workspace.231hh-n06-correction-qa-20261207'
+          $targetN07='3.0.0-g6.2-workspace.231hh-n07-hb-history-safe-20261211'
+          $priorTree='6e75b7bb2b6ba2a466221deef688a5a316a928daeb8c2685f29192e2997c0b19'
+          $targetTree='e6ff111f20c9afb70e90bcfcfc6da37ee36ea733344f2b17a13eec03093468bc'
+          if(!$matrixText.Contains($priorN06) -or !$matrixText.Contains($priorTree)){throw 'N07_HARNESS_OLD_TARGET_PINS_NOT_FOUND'}
+          $matrixText=$matrixText.Replace($priorN06,$targetN07)
+          $matrixText=$matrixText.Replace($priorTree,$targetTree)
+          if(!$matrixText.Contains($targetN07) -or !$matrixText.Contains($targetTree) -or $matrixText.Contains($priorN06) -or $matrixText.Contains($priorTree)){throw 'N07_HARNESS_TARGET_PIN_REWRITE_FAILED'}
           $matrixText=$matrixText.Replace('22cccef53e3f73167a357da07dabfaefeb7d4574c2f81717009b25104290d47a','f81ceda0864a1ea43acb236779fc9d6c25ec3efec0237fdeb01a6475bd45bb8b')
           $matrixText=$matrixText.Replace('CONTROLLED_OWNER_HOME_TEST_HB_TO_HH_ONLY','ANY_QUALIFIED_LOCAL_231HB_INSTALLATION')
           [IO.File]::WriteAllText($matrix,$matrixText,[Text.UTF8Encoding]::new($false))
