@@ -1,0 +1,113 @@
+name: SCM-OPS C04 exact Agent 6.2.11 scheduling comparison
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c04-agent-timing.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e6eb819fff1cf95ff561aaa1757d1e10ffa4b0e8
+          path: qa
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cc51f679546195a467da8ecc78f2ffc74ed14564
+          path: agent
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pin original source and reuse accepted report timing correction
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=windows/print-agent/source
+          cd agent
+          git config core.autocrlf false
+          grep -F '<SoknaAgentVersion>6.2.11</SoknaAgentVersion>' "$src/Directory.Build.props"
+          for p in PrintAgentService.cs SingleFlightWork.cs; do
+            f="$src/src/Sokna.PrintAgent.Service/$p"
+            git show "HEAD:$f" > "$f"
+          done
+          cd ..
+          mkdir -p before evidence
+          cp agent/$src/src/Sokna.PrintAgent.Service/{PrintAgentService,SingleFlightWork}.cs before/
+          python qa/release-ops/qa-quiet-print-20261202/patch_agent_report_timing.py agent/$src
+          git -C agent diff --check
+          git -C agent diff --stat > evidence/source-diff.txt
+          sha256sum before/*.cs agent/$src/src/Sokna.PrintAgent.Service/{PrintAgentService,SingleFlightWork,ReportDispatchTiming}.cs > evidence/source-sha256.txt
+          git -C agent rev-parse HEAD > evidence/source-commit.txt
+      - name: Build actual corrected Windows Agent service without issuing package
+        shell: bash
+        run: |
+          set -euo pipefail
+          p=agent/windows/print-agent/source/src/Sokna.PrintAgent.Service/Sokna.PrintAgent.Service.csproj
+          dotnet restore "$p" --locked-mode
+          dotnet build "$p" -c Release --no-restore
+      - name: Compare original and corrected scheduler on identical deterministic traces
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet new console -o timing -f net10.0 --no-restore
+          sed 's/namespace Sokna.PrintAgent.Service;/namespace OriginalAgent;/' before/SingleFlightWork.cs > timing/OriginalSingleFlightWork.cs
+          cp agent/windows/print-agent/source/src/Sokna.PrintAgent.Service/{ReportDispatchTiming,SingleFlightWork}.cs timing/
+          cat > timing/Program.cs <<'CS'
+          using Sokna.PrintAgent.Service;
+          using System.Text.Json;
+          var now=DateTimeOffset.UnixEpoch;
+          var empty=TimeSpan.FromSeconds(2);
+          var active=TimeSpan.FromMilliseconds(500);
+          // Original assignment is pinned and extracted by the historical patch;
+          // both cases use the same end of a preceding report and new outcome.
+          var results=new List<object>();
+          foreach(var attempted in new[]{0,1})
+          foreach(var error in new[]{false,true})
+          foreach(var newer in new[]{false,true}){
+            // The original error path for a completed dispatch summary keeps the
+            // selected idle/active interval. No actual network traffic is made.
+            var old=now+(attempted==0?empty:active);
+            var fixedNext=ReportDispatchTiming.NextAfterResult(now,1,newer?2:1,error,attempted,empty,active);
+            var wanted=newer&&!error?now:old;
+            if(fixedNext!=wanted)throw new Exception("scheduler");
+            results.Add(new{attempted,error,newer,original_delay_ms=(old-now).TotalMilliseconds,corrected_delay_ms=(fixedNext-now).TotalMilliseconds});
+          }
+          int oldPremature=0,newPremature=0;
+          for(int i=0;i<200;i++){
+            var gate=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pulse=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var work=new OriginalAgent.SingleFlightWork<int>();
+            if(!work.TryStart(_=>gate.Task,CancellationToken.None,()=>pulse.TrySetResult(work.HasCompleted)))throw new Exception("old start");
+            gate.SetResult(42);
+            if(!await pulse.Task.WaitAsync(TimeSpan.FromSeconds(5)))oldPremature++;
+            while(!work.HasCompleted)await Task.Yield();
+            if(!work.TryTakeCompleted(out var res)||res!.Value!=42)throw new Exception("old result");
+            var gate2=new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pulse2=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var fixedWork=new SingleFlightWork<int>();
+            if(!fixedWork.TryStart(_=>gate2.Task,CancellationToken.None,()=>pulse2.TrySetResult(fixedWork.HasCompleted)))throw new Exception("new start");
+            if(fixedWork.TryStart(_=>Task.FromResult(5),CancellationToken.None,()=>{}))throw new Exception("duplicate");
+            gate2.SetResult(42);
+            if(!await pulse2.Task.WaitAsync(TimeSpan.FromSeconds(5)))newPremature++;
+            if(!fixedWork.TryTakeCompleted(out var res2)||res2!.Value!=42)throw new Exception("new result");
+          }
+          if(newPremature!=0)throw new Exception("premature corrected");
+          Console.WriteLine(JsonSerializer.Serialize(new{scope="scheduler and task completion; no physical spool or live job",traces=results,cycles_per_version=200,original_premature_pulses=oldPremature,corrected_premature_pulses=newPremature},new JsonSerializerOptions{WriteIndented=true}));
+          CS
+          dotnet build timing -c Release
+          dotnet run --project timing -c Release --no-build > evidence/comparison.json
+          cat evidence/comparison.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C04-AGENT-SCHEDULER-RECEIPT-ONLY
+          path: evidence/
+          if-no-files-found: error
