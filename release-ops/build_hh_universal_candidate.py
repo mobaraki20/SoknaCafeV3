@@ -12,7 +12,7 @@ ORIGINAL_SHA = "5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37
 WEB_SHA = "22cccef53e3f73167a357da07dabfaefeb7d4574c2f81717009b25104290d47a"
 HB_TREE_SHA = "55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0"
 HH_TREE_SHA = "6e75b7bb2b6ba2a466221deef688a5a316a928daeb8c2685f29192e2997c0b19"
-FINAL_SHA = "98f13d62089ec6e983a71c724947298889d364fa671b09d0df29ba83dc06ff0b"
+FINAL_SHA = "ec98503ea9fe4f1fe439ee0cbc34973d54e611e8595217f248abe4f4d36c666c"
 FINAL_NAME = "LOCAL-231HH-UNIVERSAL-UPDATE.zip"
 
 
@@ -43,6 +43,7 @@ def build(source, output):
     if q["distribution_scope"] != "OWNER_HOME_TEST_COMPUTER_ONLY" or q["field_install_verified"] is not False or q["cafe_production_approved"] is not False:
         raise ValueError("ORIGINAL_FIELD_CLAIM_CHANGED")
     m["release_set_id"] = "sokna-local-231hh-hb-universal-controlled-20261211"
+    m["targets"]["local"]["release_id"] = m["release_set_id"]
     m["sequence"] = 202612110001
     m["created_at"] = "2026-12-11T00:00:00Z"
     m["status"] = "CONTROLLED_HH_UNIVERSAL_FIELD_ACCEPTANCE_PENDING"
