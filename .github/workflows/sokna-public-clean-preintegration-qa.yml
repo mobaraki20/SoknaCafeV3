@@ -1,663 +1,29 @@
-name: Public controlled candidate exact producer and Clean native QA
+name: Public controlled candidate - exact HH sender continuation QA ONLY
 on:
   push:
-    branches: [qa/local-public-field-ux-20261202]
+    branches: [qa/public-hh-sender-continuity-20261211]
     paths:
-      - 'release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json'
+      - '.github/workflows/sokna-public-clean-preintegration-qa.yml'
   workflow_dispatch:
-    inputs:
-      profile:
-        description: 'Build from registered cumulative source; historical replay only by explicit selection'
-        type: choice
-        options: [source-clean, source-update, historical-35jw]
-        default: source-clean
-        required: true
-      checkpoint:
-        description: 'Explicit active registered source checkpoint (required for source-clean)'
-        type: string
-      target_version:
-        description: 'New explicit Public QA target version (required for source-clean)'
-        type: string
-      shared_manifest_path:
-        description: 'Optional reviewed shared UI JSON in release-ops; never a Local/Update ZIP'
-        type: string
-      shared_manifest_sha256:
-        description: 'Independent SHA256 of optional shared UI JSON'
-        type: string
-      origin_run_id:
-        description: 'Source-update only: verified origin input artifact run'
-        type: string
-      origin_artifact:
-        description: 'Source-update only: original pinned origin ZIPs, receipts and origins.json'
-        type: string
-      origin_catalog_sha256:
-        description: 'Source-update only: independent pin of origins.json'
-        type: string
 permissions:
   contents: read
   actions: read
 jobs:
-
-  qa-input-selection:
-    if: github.event_name == 'push'
+  exact-hh-sender-continuity:
+    name: Exact installed HH sender over HTTPS - JO JT JW JX - disposable only
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      mode: ${{ steps.select.outputs.mode }}
-      source_run: ${{ steps.select.outputs.source_run }}
-      source_artifact: ${{ steps.select.outputs.source_artifact }}
-      origin_run: ${{ steps.select.outputs.origin_run }}
-      origin_artifact: ${{ steps.select.outputs.origin_artifact }}
-      first_run: ${{ steps.select.outputs.first_run }}
-      first_artifact: ${{ steps.select.outputs.first_artifact }}
-      second_run: ${{ steps.select.outputs.second_run }}
-      second_artifact: ${{ steps.select.outputs.second_artifact }}
-      second_clean: ${{ steps.select.outputs.second_clean }}
-      second_clean_sha: ${{ steps.select.outputs.second_clean_sha }}
-      second_update: ${{ steps.select.outputs.second_update }}
-      second_update_sha: ${{ steps.select.outputs.second_update_sha }}
-      prior_run: ${{ steps.select.outputs.prior_run }}
-      evidence_run: ${{ steps.select.outputs.evidence_run }}
-      target_sha: ${{ steps.select.outputs.target_sha }}
-      build_sha: ${{ steps.select.outputs.build_sha }}
-      gate_sha: ${{ steps.select.outputs.gate_sha }}
-      catalog_sha: ${{ steps.select.outputs.catalog_sha }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Explicit reviewed QA input selection (no commit message or historical fallback)
-        id: select
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json,re,os,pathlib
-          d=json.loads(pathlib.Path('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())
-          assert d['scope']=='DISPOSABLE_QA_ONLY' and d['production_authorized'] is False
-          mode=d['mode'];assert mode in ('qualify-and-test','accept-existing','reuse','no-run','corrected-source-clean','apache-combined-existing','registered-update-existing-source','receiver-continuity')
-          values=dict(mode=mode)
-          def rid(x):assert re.fullmatch(r'[1-9][0-9]{0,18}',x);return x
-          def pin(x):assert re.fullmatch(r'[a-f0-9]{64}',x);return x
-          def name(x):assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',x) and x not in ('.','..');return x
-          if mode=='qualify-and-test':
-              a=json.loads(pathlib.Path('release-ops/active-source.json').read_bytes())
-              assert d['checkpoint']==a['active_checkpoint'] and d['source_run_id']==str(a['artifact']['run_id']) and d['source_artifact']==a['artifact']['name']
-              assert all(d[k+'_source_sha256']==a['components'][k]['sha256'] and d[k+'_source_file']==a['components'][k]['file'] for k in ('local','public'))
-              x,y=d['origins'];assert x['identity']!=y['identity'] and len(x['evidence'])==2 and not y['evidence']
-              values.update(source_run=rid(d['source_run_id']),source_artifact=name(d['source_artifact']),
-                  first_run=rid(x['run_id']),first_artifact=name(x['artifact']),second_run=rid(y['run_id']),second_artifact=name(y['artifact']),
-                  second_clean=name(y['clean_file']),second_clean_sha=pin(y['clean_sha256']),second_update=name(y['update_file']),second_update_sha=pin(y['update_sha256']))
-          elif mode=='receiver-continuity':
-              q=d['receiver_continuity']
-              assert q['scope']=='EXACT_PUBLIC_RECEIVER_CHAIN_DISPOSABLE_QA_ONLY' and q['production_authorized'] is False and q['local_sender_acceptance'] is False
-              assert len(q['steps'])==3 and len({x['sha256'] for x in q['steps']})==3
-              pin(q['origin']['sha256']);pin(q['origin']['managed_tree_sha256'])
-              for x in q['steps']:
-                  rid(x['run']);rid(x['artifact_id']);pin(x['sha256']);pin(x['tree']);name(x['file'])
-              assert [x['route'] for x in q['steps']]==['v2','v3','v3']
-          elif mode=='registered-update-existing-source':
-              q=d['registered_update']
-              assert q['scope']=='PUBLIC_RECEIVER_DISPOSABLE_QA_ONLY' and q['production_authorized'] is False and q['local_sender_acceptance'] is False
-              assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{3,119}',q['target'])
-              for k in ('source_artifact_id','origin_artifact_id','clean_artifact_id'):rid(q[k])
-              for k in ('source_file','clean_file','clean_artifact'):name(q[k])
-              for k in ('source_sha256','active_sha256','shared_sha256','source_tree_sha256','origin_artifact_sha256','clean_sha256','target_tree_sha256'):pin(q[k])
-              values.update(source_run=rid(q['source_run_id']),source_artifact=name(q['source_artifact']),
-                  origin_run=rid(q['origin_run_id']),origin_artifact=name(q['origin_artifact']),catalog_sha=pin(q['origin_catalog_sha256']))
-          elif mode=='apache-combined-existing':
-              q=d['apache_combined'];values.update(prior_run=rid(q['run_id']),source_artifact=name(q['producer_artifact']),target_sha=pin(q['sha256']))
-              for key in ('native_artifact','factory_artifact','file'):name(q[key])
-              for key in ('producer_artifact_id','native_artifact_id','factory_artifact_id'):rid(q[key])
-              for key in ('native_receipt_sha256','factory_receipt_sha256','workspace_evidence_sha256','workspace_receipt_sha256','managed_tree'):pin(q[key])
-          elif mode in ('accept-existing','reuse'):
-              q=d['prior'];values.update(prior_run=rid(q['run_id']),target_sha=pin(q['target_sha256']),build_sha=pin(q['build_receipt_sha256']),gate_sha=pin(q['gate_receipt_sha256']),catalog_sha=pin(q['origin_catalog_sha256']))
-              if mode=='reuse':values['evidence_run']=rid(q['native_run_id'])
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-              for k,v in values.items():f.write(f'{k}={v}\n')
-          PY
-  qa-guarded-origin:
-    needs: qa-input-selection
-    if: needs.qa-input-selection.outputs.mode == 'qualify-and-test'
-    uses: ./.github/workflows/sokna-public-backup-integrated-http-qa.yml
-    permissions:
-      contents: read
-      actions: read
-    with:
-      profile: guarded-exact-origin
-      guarded_run_id: ${{ needs.qa-input-selection.outputs.second_run }}
-      guarded_artifact: ${{ needs.qa-input-selection.outputs.second_artifact }}
-      guarded_clean_file: ${{ needs.qa-input-selection.outputs.second_clean }}
-      guarded_clean_sha256: ${{ needs.qa-input-selection.outputs.second_clean_sha }}
-      guarded_update_file: ${{ needs.qa-input-selection.outputs.second_update }}
-      guarded_update_sha256: ${{ needs.qa-input-selection.outputs.second_update_sha }}
-  qa-inputs:
-    needs: [qa-input-selection, qa-guarded-origin]
-    if: needs.qa-input-selection.outputs.mode == 'qualify-and-test'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    outputs:
-      catalog_sha: ${{ steps.inputs.outputs.catalog_sha }}
-      source_sha: ${{ steps.inputs.outputs.source_sha }}
-      active_sha: ${{ steps.inputs.outputs.active_sha }}
-      register_sha: ${{ steps.inputs.outputs.register_sha }}
-      checkpoint: ${{ steps.inputs.outputs.checkpoint }}
-      target: ${{ steps.inputs.outputs.target }}
-      file: ${{ steps.inputs.outputs.file }}
-      shared_sha: ${{ steps.inputs.outputs.shared_sha }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ needs.qa-input-selection.outputs.source_artifact }}
-          run-id: ${{ needs.qa-input-selection.outputs.source_run }}
-          github-token: ${{ github.token }}
-          path: original-source
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ needs.qa-input-selection.outputs.first_artifact }}
-          run-id: ${{ needs.qa-input-selection.outputs.first_run }}
-          github-token: ${{ github.token }}
-          path: first-origin
-      - uses: actions/download-artifact@v4
-        with:
-          name: ${{ needs.qa-input-selection.outputs.second_artifact }}
-          run-id: ${{ needs.qa-input-selection.outputs.second_run }}
-          github-token: ${{ github.token }}
-          path: second-origin
-      - name: Stage exact original origins and actual receipts; derive a disposable append-only source fixture
-        id: inputs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json,pathlib,hashlib,sys,os,subprocess,re,shutil
-          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
-          sys.path.insert(0,'release-ops');from source_gate import inspect,source_tree
-          from db_gate import checked_entries,analyze
-          sys.path.insert(0,'release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair')
-          from build_public_qa_pair import pack,managed,TREE,J,stable,recovery
-          d=json.loads(P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes());assert d['mode']=='qualify-and-test' and d['production_authorized'] is False
-          out=P('fixture-inputs');out.mkdir()
-          register=P('release-ops/source-register.json');original=P('original-source')/d['public_source_file'];local=P('original-source')/d['local_source_file']
-          assert H(original.read_bytes())==d['public_source_sha256'] and H(local.read_bytes())==d['local_source_sha256']
-          for side,p in [('public',original),('local',local)]:
-              a=inspect(p,d['checkpoint'],side,register);assert a['source_integrity']=='PASS',a
-          product=checked_entries(original.read_bytes(),'registered-public-source');l=checked_entries(local.read_bytes(),'registered-local-source')
-          shared=l['resources/SHARED_STAFF_UI_MANIFEST.json'];assert H(shared)==d['shared_manifest_sha256']
-          ledger=json.loads(shared)
-          for row in ledger['files']:
-              assert H(product[row['public_path']])==H(l[row['local_path']])==row['sha256'] and len(product[row['public_path']])==len(l[row['local_path']])==row['size']
-          for row in ledger['host_exceptions']:
-              assert H(product[row['public_path']])==row['public_sha256'] and H(l[row['local_path']])==row['local_sha256']
-              assert len(product[row['public_path']])==row['public_size_bytes'] and len(l[row['local_path']])==row['local_size_bytes']
-          (out/'shared-manifest.json').write_bytes(shared)
-          repo=os.environ['GITHUB_REPOSITORY'];assert repo.lower()=='mobaraki20/soknacafev3'
-          def api(path):return subprocess.check_output(['gh','api','repos/'+repo+'/'+path],timeout=45)
-          current=os.environ['GITHUB_RUN_ID']
-          entries=[]
-          for i,row in enumerate(d['origins']):
-              p=P(('first-origin','second-origin')[i])/row['clean_file'];raw=p.read_bytes()
-              assert H(raw)==row['clean_sha256'];old=checked_entries(raw,'original-clean')
-              identity=json.loads(old['tools/clean-install-identity-v1.json'])
-              assert row['identity']==dict(version=identity['version'],managed_tree_sha256=TREE(managed(old)))
-              assert {n:b for n,b in product.items() if stable(n)}=={n:b for n,b in old.items() if stable(n)}
-              assert {n:b for n,b in product.items() if recovery(n)}=={n:b for n,b in old.items() if recovery(n)}
-              shutil.copyfile(p,out/p.name)
-              if i==0:
-                  run=row['prior_run_id'];prior=json.loads(api('actions/runs/'+run));assert prior['conclusion']=='success'
-                  refs=row['evidence']
-              else:
-                  run=current;refs=[]
-                  listing=json.loads(api('actions/runs/'+run+'/artifacts?per_page=100'));assert listing['total_count']<=100
-                  for route in ('routine','emergency'):
-                      match=[a for a in listing['artifacts'] if a['name']=='SOKNA-PUBLIC-guarded-exact-origin-'+route+'-RECEIPT-ONLY' and a['expired'] is False]
-                      assert len(match)==1
-                      refs.append(dict(route=route,artifact_id=str(match[0]['id'])))
-              ev=[]
-              for e in refs:
-                  aid=e['artifact_id'];meta=json.loads(api('actions/artifacts/'+aid));assert str(meta['workflow_run']['id'])==run and meta['expired'] is False
-                  z=api('actions/artifacts/'+aid+'/zip');digest=H(z)
-                  if 'sha256' in e:assert e['sha256']==digest
-                  members=checked_entries(z,'original-guarded-receipt');assert set(members)=={'transition-receipt.json'}
-                  proof=json.loads(members['transition-receipt.json'])
-                  assert proof['scope']=='GUARDED_CURRENT_OWNER_FIXTURE_ONLY' and proof['native_acceptance']=='PASS_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY'
-                  assert proof['origin']==row['identity'] and proof['origin_zip_sha256']==row['clean_sha256'] and proof['route']==e['route']
-                  assert all(proof[k] is True for k in ('automatic_guarded_owner_backup_restore','guarded_origin_backup_required','business_tables_preserved','exact_update_committed','restart_before_commit')) and proof['production_authorized'] is False
-                  name='origin-'+str(i)+'-'+e['route']+'-original-receipt.zip';(out/name).write_bytes(z)
-                  ev.append(dict(file=name,sha256=digest,run_id=run,artifact_id=aid))
-              assert {x['route'] for x in refs}=={'routine','emergency'}
-              entries.append(dict(file=p.name,sha256=row['clean_sha256'],source_archive_sha256=row['clean_sha256'],origin='full',identity=row['identity'],evidence=ev))
-          cat=J(dict(entries=entries,synthetic_only=False,production_authorized=False));(out/'origins.json').write_bytes(cat)
-          # Never modify the registered product source or its active pointer. Derive only
-          # a separate, disposable fixture with one append-only SQL file and its backup profile.
-          base=dict(product);mid=d['fixture_migration'];table=d['fixture_table']
-          assert re.fullmatch(r'[0-9]{4}_crel_native_qa_only',mid) and table=='crel_native_qa_marker'
-          name='database/migrations/'+mid+'.sql';assert name not in product
-          assert name>max(n for n in product if n.startswith('database/migrations/') and n.endswith('.sql'))
-          product[name]=('CREATE TABLE '+table+' (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB;\n').encode()
-          profile='resources/public-db-backup-profile-v1.json';p=json.loads(product[profile]);assert table not in p['tables']
-          p['tables']=sorted(p['tables']+[table]);p['sql_sha256'][mid]=H(product[name]);product[profile]=J(p)
-          assert set(product)-set(base)=={name} and {n for n in base if base[n]!=product[n]}=={profile}
-          f=out/d['fixture_source_file'];f.write_bytes(pack(product));pin=H(f.read_bytes());cp=d['fixture_checkpoint']
-          count=len(p['sql_sha256'])
-          source_entry=dict(file=f.name,zip_sha256=pin,source_tree_sha256=source_tree({n:(H(b),len(b)) for n,b in product.items()}),file_count=len(product),original_version=product['VERSION.txt'].decode().strip(),migration_count=count)
-          reg=dict(format='sokna-release-source-register-v1',checkpoints={cp:dict(status='SOURCE_ONLY_NOT_INSTALLABLE',authority='Disposable source-derived QA fixture only, not a product source checkpoint',source_approved=False,owner_approval_for_release=False,sources=dict(public=source_entry))})
-          active=dict(format='sokna-release-active-source-v1',active_checkpoint=cp,source_only=True,production_installable=False,components=dict(public=dict(file=f.name,sha256=pin,files=len(product),migrations=count)))
-          (out/'source-register.json').write_bytes(J(reg));(out/'active-source.json').write_bytes(J(active))
-          for e in entries:
-              q=analyze(f,'public',cp,out/'source-register.json',out/e['file'],'source',e['sha256'])
-              assert q['static']=='PASS' and q['new_migrations']==[name],q
-          (out/'fixture-provenance.json').write_bytes(J(dict(scope='DISPOSABLE_QA_ONLY',base_checkpoint=d['checkpoint'],base_source_sha256=d['public_source_sha256'],fixture_source_sha256=pin,added_sql=name,sql_sha256=H(product[name]),changed_metadata=[profile],production_authorized=False,product_source_modified=False)))
-          values=dict(catalog_sha=H(cat),source_sha=pin,active_sha=H((out/'active-source.json').read_bytes()),register_sha=H((out/'source-register.json').read_bytes()),checkpoint=cp,target=d['target_version'],file=f.name,shared_sha=H(shared))
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-              for k,v in values.items():f.write(f'{k}={v}\n')
-          print('PASS_ORIGINAL_TWO_ORIGINS_AND_APPEND_ONLY_DISPOSABLE_SOURCE_INPUTS')
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SOKNA-CREL-PUBLIC-EXACT-ORIGINS-AND-SOURCE-FIXTURE-QA-ONLY
-          path: fixture-inputs/
-          if-no-files-found: error
-          retention-days: 90
-  corrected-source-inputs:
-    needs: qa-input-selection
-    if: needs.qa-input-selection.outputs.mode == 'corrected-source-clean'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    outputs:
-      checkpoint: ${{ steps.stage.outputs.checkpoint }}
-      target: ${{ steps.stage.outputs.target }}
-      file: ${{ steps.stage.outputs.file }}
-      shared_sha: ${{ steps.stage.outputs.shared_sha }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE
-          run-id: '47440773253'
-          github-token: ${{ github.token }}
-          path: original-source
-      - name: Materialize authorized exact N06 source revision and check independent Workspace pins
-        id: stage
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import hashlib,io,json,os,pathlib,sys,zipfile,subprocess
-          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
-          sys.path.insert(0,'release-ops')
-          from source_gate import inspect,source_tree
-          from db_gate import checked_entries
-          base=P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/')
-          d=json.loads((base/'registered-public-native-inputs.json').read_bytes())
-          raw=(base/'n06-source-delta.json').read_bytes();assert H(raw)==d['delta_sha256']
-          rows=json.loads(raw);assert len(rows)==4 and len({(x['component'],x['path']) for x in rows})==4
-          a=json.loads(P('release-ops/active-source.json').read_bytes())
-          assert d['mode']=='corrected-source-clean' and d['production_authorized'] is False
-          assert a['active_checkpoint']==d['parent_checkpoint'] and str(a['artifact']['run_id'])==d['parent_run'] and a['artifact']['name']==d['parent_artifact']
-          data={};old={}
-          for side in ('local','public'):
-              q=P('original-source')/a['components'][side]['file']
-              assert H(q.read_bytes())==a['components'][side]['sha256']
-              assert inspect(q,d['parent_checkpoint'],side,P('release-ops/source-register.json'))['source_integrity']=='PASS'
-              old[side]=checked_entries(q.read_bytes(),'registered-parent-source');data[side]=dict(old[side])
-          for row in rows:
-              side,n=row['component'],row['path'];before=data[side][n]
-              assert n.endswith('.js') and len(before)==row['before_bytes'] and H(before)==row['before']
-              last=0
-              for x,size,value in row['edits']:
-                  assert last<=x and 0<=size and x+size<=len(before);last=x+size
-              result=before
-              for x,size,value in reversed(row['edits']):result=result[:x]+value.encode()+result[x+size:]
-              assert len(result)==row['after_bytes'] and H(result)==row['after']
-              data[side][n]=result
-              p=P('changed.js');p.write_bytes(result);subprocess.run(['node','--check',str(p)],check=True);p.unlink()
-          meta='resources/SHARED_STAFF_UI_MANIFEST.json'
-          m=json.loads(old['local'][meta]);matches=[r for r in m['host_exceptions'] if r['public_path']=='assets/hall-settlement-v32.js'];assert len(matches)==1
-          v=data['public'][matches[0]['public_path']];matches[0].update(public_sha256=H(v),public_size_bytes=len(v))
-          for r in m['files']:
-              l=data['local'][r['local_path']];p=data['public'][r['public_path']];assert H(l)==H(p)==r['sha256'] and len(l)==len(p)==r['size']
-          for r in m['host_exceptions']:
-              l=data['local'][r['local_path']];p=data['public'][r['public_path']];assert H(l)==r['local_sha256'] and H(p)==r['public_sha256'] and len(l)==r['local_size_bytes'] and len(p)==r['public_size_bytes']
-          shared=(json.dumps(m,ensure_ascii=False,sort_keys=True,indent=2)+'\n').encode();assert H(shared)==d['shared_sha256']
-          out=P('corrected-source');out.mkdir();(out/'shared-manifest.json').write_bytes(shared)
-          for side in ('local','public'):
-              f=data[side];f[meta]=shared;s=d['source'][side]
-              assert set(f)==set(old[side]) and {n for n in f if f[n]!=old[side][n]}=={r['path'] for r in rows if r['component']==side}|{meta}
-              assert all(f[n]==old[side][n] for n in f if n.startswith('database/migrations/'))
-              q=out/s['file']
-              with zipfile.ZipFile(q,'w') as z:
-                  for n,b in sorted(f.items()):
-                      i=zipfile.ZipInfo(n,(2026,12,7,0,0,0));i.create_system=3;i.external_attr=0o100644<<16;i.compress_type=zipfile.ZIP_STORED;z.writestr(i,b)
-              assert H(q.read_bytes())==s['zip_sha256'] and source_tree({n:(H(b),len(b)) for n,b in f.items()})==s['source_tree_sha256']
-          cp=d['checkpoint'];reg=dict(format='sokna-release-source-register-v1',checkpoints={cp:dict(status='SOURCE_ONLY_NOT_INSTALLABLE',authority='Owner-authorized bounded N06 correction; QA candidate only',source_approved=False,owner_approval_for_release=False,sources=d['source'])})
-          active=dict(format='sokna-release-active-source-v1',active_checkpoint=cp,source_only=True,production_installable=False,components={k:dict(file=v['file'],sha256=v['zip_sha256'],files=v['file_count'],migrations=v['migration_count']) for k,v in d['source'].items()})
-          (out/'source-register.json').write_text(json.dumps(reg,indent=2)+'\n');(out/'active-source.json').write_text(json.dumps(active,indent=2)+'\n')
-          for side,s in d['source'].items():assert inspect(out/s['file'],cp,side,out/'source-register.json')['source_integrity']=='PASS'
-          (out/'source-revision-receipt.json').write_text(json.dumps(dict(scope='QA_SOURCE_ONLY',checkpoint=cp,source=d['source'],delta_sha256=H(raw),shared_sha256=H(shared),production_authorized=False,parent=d['parent_checkpoint']),indent=2)+'\n')
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-              for k,v in [('checkpoint',cp),('target',d['public_target']),('file',d['source']['public']['file']),('shared_sha',H(shared))]:f.write(f'{k}={v}\n')
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SOKNA-N06-CORRECTED-JOINT-SOURCE-QA-NOT-INSTALLABLE
-          path: corrected-source/
-          if-no-files-found: error
-          retention-days: 90
-  source-producer:
-    needs: [qa-input-selection, qa-inputs, corrected-source-inputs]
-    if: ${{ always() && ((github.event_name == 'push' && (needs.qa-inputs.result == 'success' || needs.corrected-source-inputs.result == 'success' || (needs.qa-input-selection.result == 'success' && needs.qa-input-selection.outputs.mode == 'registered-update-existing-source'))) || (github.event_name == 'workflow_dispatch' && (inputs.profile == 'source-clean' || inputs.profile == 'source-update'))) }}
-    outputs:
-      target_sha: ${{ steps.build.outputs.target_sha }}
-      build_sha: ${{ steps.build.outputs.build_sha }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13.5'
-      - name: Select current registered Public source explicitly
-        if: github.event_name != 'push'
-        id: source
-        env:
-          CHECKPOINT: ${{ inputs.checkpoint }}
-          TARGET: ${{ inputs.target_version }}
-          SHARED: ${{ inputs.shared_manifest_path }}
-          SHARED_SHA: ${{ inputs.shared_manifest_sha256 }}
-          PROFILE: ${{ inputs.profile }}
-          ORIGIN_RUN: ${{ inputs.origin_run_id }}
-          ORIGIN_ARTIFACT: ${{ inputs.origin_artifact }}
-          ORIGIN_SHA: ${{ inputs.origin_catalog_sha256 }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import json,os,pathlib,re,hashlib
-          p=pathlib.Path('release-ops/active-source.json')
-          d=json.loads(p.read_bytes());a=d['artifact'];s=d['components']['public']
-          assert d['format']=='sokna-release-active-source-v1' and d['source_only'] is True and d['production_installable'] is False
-          assert os.environ['CHECKPOINT'] and os.environ['CHECKPOINT']==d['active_checkpoint']
-          assert re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{3,119}',os.environ['TARGET'])
-          assert re.fullmatch(r'[1-9][0-9]{0,18}',str(a['run_id']))
-          assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',a['name'])
-          assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}\.zip',s['file'])
-          if os.environ['PROFILE']=='source-update':
-              assert re.fullmatch(r'[1-9][0-9]{0,18}',os.environ['ORIGIN_RUN'])
-              assert re.fullmatch(r'[A-Za-z0-9_.-]{1,200}',os.environ['ORIGIN_ARTIFACT'])
-              assert re.fullmatch(r'[a-f0-9]{64}',os.environ['ORIGIN_SHA'])
-          else:
-              assert not any(os.environ[k] for k in ('ORIGIN_RUN','ORIGIN_ARTIFACT','ORIGIN_SHA'))
-          shared=os.environ['SHARED'];digest=os.environ['SHARED_SHA'];assert bool(shared)==bool(digest)
-          if shared:
-              q=pathlib.Path(shared)
-              assert re.fullmatch(r'release-ops/[A-Za-z0-9_./-]+\.json',shared) and '..' not in q.parts
-              assert q.is_file() and not q.is_symlink() and q.resolve().is_relative_to(p.parent.resolve())
-              assert re.fullmatch(r'[a-f0-9]{64}',digest) and hashlib.sha256(q.read_bytes()).hexdigest()==digest
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-              for k,v in [('run',a['run_id']),('artifact',a['name']),('file',s['file'])]: f.write(f'{k}={v}\n')
-          PY
-      - uses: actions/download-artifact@v4
-        if: github.event_name != 'push'
-        with:
-          name: ${{ steps.source.outputs.artifact }}
-          run-id: ${{ steps.source.outputs.run }}
-          github-token: ${{ github.token }}
-          path: pinned-source
-      - uses: actions/download-artifact@v4
-        if: github.event_name != 'push' && inputs.profile == 'source-update'
-        with:
-          name: ${{ inputs.origin_artifact }}
-          run-id: ${{ inputs.origin_run_id }}
-          github-token: ${{ github.token }}
-          path: pinned-origins
-      - uses: actions/download-artifact@v4
-        if: github.event_name == 'push' && needs.qa-input-selection.outputs.mode == 'qualify-and-test'
-        with:
-          name: SOKNA-CREL-PUBLIC-EXACT-ORIGINS-AND-SOURCE-FIXTURE-QA-ONLY
-          path: fixture-inputs
-      - uses: actions/download-artifact@v4
-        if: needs.corrected-source-inputs.result == 'success'
-        with:
-          name: SOKNA-N06-CORRECTED-JOINT-SOURCE-QA-NOT-INSTALLABLE
-          path: corrected-source
-      - uses: actions/download-artifact@v4
-        if: needs.qa-input-selection.outputs.mode == 'registered-update-existing-source'
-        with:
-          name: ${{ needs.qa-input-selection.outputs.source_artifact }}
-          run-id: ${{ needs.qa-input-selection.outputs.source_run }}
-          github-token: ${{ github.token }}
-          path: corrected-source
-      - uses: actions/download-artifact@v4
-        if: needs.qa-input-selection.outputs.mode == 'registered-update-existing-source'
-        with:
-          name: ${{ needs.qa-input-selection.outputs.origin_artifact }}
-          run-id: ${{ needs.qa-input-selection.outputs.origin_run }}
-          github-token: ${{ github.token }}
-          path: pinned-origins
-      - uses: actions/download-artifact@v4
-        if: needs.qa-input-selection.outputs.mode == 'registered-update-existing-source'
-        with:
-          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
-          run-id: ${{ needs.qa-input-selection.outputs.source_run }}
-          github-token: ${{ github.token }}
-          path: exact-clean-reference
-      - name: Verify registered corrected source and original guarded origin catalog without reconstruction
-        if: needs.qa-input-selection.outputs.mode == 'registered-update-existing-source'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import hashlib,json,pathlib,subprocess,os
-          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
-          q=json.loads(P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())['registered_update']
-          assert q['scope']=='PUBLIC_RECEIVER_DISPOSABLE_QA_ONLY' and q['production_authorized'] is False and q['local_sender_acceptance'] is False
-          repo=os.environ['GITHUB_REPOSITORY'];assert repo.lower()=='mobaraki20/soknacafev3'
-          def api(path):return json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/'+path],timeout=45))
-          for prefix,run in [('source',q['source_run_id']),('origin',q['origin_run_id']),('clean',q['source_run_id'])]:
-              meta=api('actions/artifacts/'+q[prefix+'_artifact_id'])
-              assert meta['name']==q[prefix+'_artifact'] and str(meta['workflow_run']['id'])==run and meta['expired'] is False
-              if prefix=='origin':assert meta['digest']=='sha256:'+q['origin_artifact_sha256']
-              assert api('actions/runs/'+run)['conclusion']=='success'
-          root=P('corrected-source');src=root/q['source_file'];catalog=P('pinned-origins/origins.json')
-          for file,key in [(src,'source_sha256'),(root/'active-source.json','active_sha256'),(root/'shared-manifest.json','shared_sha256'),(catalog,'origin_catalog_sha256'),(P('exact-clean-reference')/q['clean_file'],'clean_sha256')]:
-              assert H(file.read_bytes())==q[key],key
-          a=json.loads((root/'active-source.json').read_bytes());p=json.loads(P('release-ops/source-register.json').read_bytes())['checkpoints'][q['checkpoint']]
-          assert a['active_checkpoint']==q['checkpoint'] and a['source_only'] is True and a['production_installable'] is False
-          assert a['components']['public']['sha256']==p['sources']['public']['zip_sha256']==q['source_sha256']
-          assert p['sources']['public']['source_tree_sha256']==q['source_tree_sha256']
-          assert p['source_approved'] is False and p['owner_approval_for_release'] is False
-          cat=json.loads(catalog.read_bytes())
-          assert cat['synthetic_only'] is False and cat['production_authorized'] is False and len(cat['entries'])==q['origin_count']
-          for row in cat['entries']:
-              assert H((catalog.parent/row['file']).read_bytes())==row['sha256']
-              for e in row['evidence']:
-                  meta=api('actions/artifacts/'+str(e['artifact_id']))
-                  assert str(meta['workflow_run']['id'])==str(e['run_id']) and meta['expired'] is False
-                  assert meta['digest']=='sha256:'+e['sha256'] and H((catalog.parent/e['file']).read_bytes())==e['sha256']
-          with open(os.environ['GITHUB_ENV'],'a') as f:
-              for k,v in dict(REGISTERED_UPDATE_SOURCE=str(src),REGISTERED_UPDATE_CHECKPOINT=q['checkpoint'],REGISTERED_UPDATE_TARGET=q['target'],REGISTERED_UPDATE_SHARED_SHA=q['shared_sha256'],REGISTERED_UPDATE_CATALOG_SHA=q['origin_catalog_sha256']).items():f.write(f'{k}={v}\n')
-          PY
-      - name: Build selected Public kind from exact cumulative source
-        id: build
-        env:
-          SOURCE_FILE: ${{ steps.source.outputs.file }}
-          CHECKPOINT: ${{ inputs.checkpoint }}
-          TARGET: ${{ inputs.target_version }}
-          SHARED: ${{ inputs.shared_manifest_path }}
-          SHARED_SHA: ${{ inputs.shared_manifest_sha256 }}
-          PROFILE: ${{ inputs.profile }}
-          ORIGIN_RUN: ${{ inputs.origin_run_id }}
-          ORIGIN_ARTIFACT: ${{ inputs.origin_artifact }}
-          ORIGIN_SHA: ${{ inputs.origin_catalog_sha256 }}
-          CORRECTED_SOURCE: ${{ needs.corrected-source-inputs.outputs.file }}
-          CORRECTED_CHECKPOINT: ${{ needs.corrected-source-inputs.outputs.checkpoint }}
-          CORRECTED_TARGET: ${{ needs.corrected-source-inputs.outputs.target }}
-          CORRECTED_SHARED_SHA: ${{ needs.corrected-source-inputs.outputs.shared_sha }}
-          FIXTURE_SOURCE: ${{ needs.qa-inputs.outputs.file }}
-          FIXTURE_SOURCE_SHA: ${{ needs.qa-inputs.outputs.source_sha }}
-          FIXTURE_ACTIVE_SHA: ${{ needs.qa-inputs.outputs.active_sha }}
-          FIXTURE_REGISTER_SHA: ${{ needs.qa-inputs.outputs.register_sha }}
-          FIXTURE_CHECKPOINT: ${{ needs.qa-inputs.outputs.checkpoint }}
-          FIXTURE_TARGET: ${{ needs.qa-inputs.outputs.target }}
-          FIXTURE_CATALOG_SHA: ${{ needs.qa-inputs.outputs.catalog_sha }}
-          FIXTURE_SHARED_SHA: ${{ needs.qa-inputs.outputs.shared_sha }}
-        run: |
-          set -euo pipefail
-          args=()
-          source="pinned-source/$SOURCE_FILE"
-          mode=--clean-from-source
-          if [[ -n "${REGISTERED_UPDATE_SOURCE:-}" ]]; then
-            source="$REGISTERED_UPDATE_SOURCE"; CHECKPOINT="$REGISTERED_UPDATE_CHECKPOINT"; TARGET="$REGISTERED_UPDATE_TARGET"; mode=--update-from-source
-            args+=(--active corrected-source/active-source.json --register release-ops/source-register.json --shared-manifest corrected-source/shared-manifest.json --shared-manifest-sha256 "$REGISTERED_UPDATE_SHARED_SHA" --origin-catalog pinned-origins/origins.json --origin-catalog-sha256 "$REGISTERED_UPDATE_CATALOG_SHA")
-          elif [[ -n "$CORRECTED_SOURCE" ]]; then
-            source="corrected-source/$CORRECTED_SOURCE"; CHECKPOINT="$CORRECTED_CHECKPOINT"; TARGET="$CORRECTED_TARGET"
-            args+=(--active corrected-source/active-source.json --register corrected-source/source-register.json --shared-manifest corrected-source/shared-manifest.json --shared-manifest-sha256 "$CORRECTED_SHARED_SHA")
-          elif [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            source="fixture-inputs/$FIXTURE_SOURCE"; CHECKPOINT="$FIXTURE_CHECKPOINT"; TARGET="$FIXTURE_TARGET"; mode=--update-from-source
-            printf '%s  %s\n' "$FIXTURE_SOURCE_SHA" "$source" "$FIXTURE_ACTIVE_SHA" fixture-inputs/active-source.json "$FIXTURE_REGISTER_SHA" fixture-inputs/source-register.json | sha256sum -c -
-            args+=(--active fixture-inputs/active-source.json --register fixture-inputs/source-register.json --shared-manifest fixture-inputs/shared-manifest.json --shared-manifest-sha256 "$FIXTURE_SHARED_SHA" --origin-catalog fixture-inputs/origins.json --origin-catalog-sha256 "$FIXTURE_CATALOG_SHA")
-          else
-            if [[ -n "$SHARED" ]]; then args+=(--shared-manifest "$SHARED" --shared-manifest-sha256 "$SHARED_SHA"); fi
-            if [[ "$PROFILE" == source-update ]]; then mode=--update-from-source; args+=(--origin-catalog pinned-origins/origins.json --origin-catalog-sha256 "$ORIGIN_SHA"); fi
-          fi
-          python release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py "$mode" --source "$source" --checkpoint "$CHECKPOINT" --version "$TARGET" --out candidate "${args[@]}"
-          python3 - <<'PY'
-          import hashlib,json,pathlib,os
-          p=pathlib.Path('candidate');r=json.loads((p/'factory-build-receipt.json').read_bytes())
-          h=lambda b:hashlib.sha256(b).hexdigest()
-          assert r['production_authorized'] is False and r['delivery_authorized'] is False
-          assert r['native_acceptance']=='NOT_RUN'
-          if r['status']=='REGISTERED_SOURCE_UPDATE_QA_ONLY':
-              kind='public-update';file=r['update_file'];sha=r['update_sha256'];assert r['origins'] and r['same_package_for_routes']==['routine','emergency']
-          else:
-              assert r['status']=='REGISTERED_SOURCE_CLEAN_QA_ONLY' and r['previous_package_inputs']==[]
-              kind='public-clean';file=r['clean_file'];sha=r['clean_sha256']
-          assert h((p/file).read_bytes())==sha
-          d=dict(schema='sokna-candidate-contract-v1',component='public',
-              producer=dict(run_id='same_run',artifact='SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL'),
-              source_authority=dict(approved_checkpoint=r['checkpoint'],source_sha256=r['source_sha256'],source_approved_for_release=False),
-              packages=[dict(file=file,sha256=sha,component='public',kind=kind,version=r['target'])],
-              supporting_files=[dict(file='factory-build-receipt.json',sha256=h((p/'factory-build-receipt.json').read_bytes()))],production_authorized=False)
-          (p/'candidate-contract.json').write_text(json.dumps(d,indent=2)+'\n')
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
-              f.write('target_sha='+sha+'\nbuild_sha='+h((p/'factory-build-receipt.json').read_bytes())+'\n')
-          PY
-      - name: Prove exact target payload equals accepted 35jx Clean managed identity, without reinstalling Clean
-        if: needs.qa-input-selection.outputs.mode == 'registered-update-existing-source'
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import hashlib,json,pathlib,zipfile
-          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
-          q=json.loads(P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())['registered_update'];p=P('candidate')
-          proof=json.loads((p/'factory-build-receipt.json').read_bytes())
-          assert proof['status']=='REGISTERED_SOURCE_UPDATE_QA_ONLY' and proof['tree']==q['target_tree_sha256'] and proof['migrations']==q['migrations']
-          assert proof['source_sha256']==q['source_sha256'] and proof['origin_catalog_sha256']==q['origin_catalog_sha256'] and proof['target_transition_qualification']=='NOT_RUN'
-          assert len(proof['origins'])==q['origin_count'] and all(x['new_migrations']==[] for x in proof['origins'])
-          with zipfile.ZipFile(p/proof['update_file']) as u,zipfile.ZipFile(P('exact-clean-reference')/q['clean_file']) as z:
-              m=json.loads(u.read('manifest.json'));i=json.loads(z.read('tools/clean-install-identity-v1.json'))
-              assert m['version']==i['version']==q['target'] and m['target_managed_tree_sha256']==i['managed_tree_sha256']==q['target_tree_sha256']
-              assert m['files']==i['files'] and all(u.read('payload/'+x['path'])==z.read(x['path']) for x in i['files'])
-              assert {x['path']:H(z.read(x['path'])) for x in i['protected_files']}==proof['protected_files']
-              result=dict(scope='EXACT_MANAGED_PAYLOAD_CLEAN_UPDATE_PARITY_ONLY',clean_sha256=q['clean_sha256'],update_sha256=proof['update_sha256'],tree=q['target_tree_sha256'],managed_files=len(i['files']),protected_files=len(i['protected_files']),historical_sql_unchanged=True,local_sender_acceptance=False,production_authorized=False)
-          raw=(json.dumps(result,indent=2,sort_keys=True)+'\n').encode();(p/'clean-update-parity.json').write_bytes(raw)
-          contract=p/'candidate-contract.json';d=json.loads(contract.read_bytes());d['supporting_files'].append(dict(file='clean-update-parity.json',sha256=H(raw)));contract.write_text(json.dumps(d,indent=2)+'\n')
-          print('PASS exact Clean/Update managed payload parity',flush=True)
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
-          path: candidate/
-          if-no-files-found: error
-          retention-days: 30
-  exact-producer:
-    if: inputs.profile == 'historical-35jw'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13.5'
-      - uses: actions/download-artifact@v4
-        with:
-          name: SOKNA-35JV-EXACT-PUBLIC-QA-NOT-INSTALL
-          run-id: 47235651965
-          github-token: ${{ github.token }}
-          path: pinned-qa
-      - uses: actions/download-artifact@v4
-        with:
-          name: SOKNA-231HG-35JV-REGISTERED-JOINT-SOURCE-ONLY-NOT-INSTALLABLE
-          run-id: 47440773253
-          github-token: ${{ github.token }}
-          path: pinned-source
-      - name: Existing Public builder - exact CC52 metadata-only preparation
-        shell: bash
-        run: |
-          set -euo pipefail
-          python release-ops/qa-local-public-field-ux-20261202/public-35jv-private-pair/build_public_qa_pair.py --controlled-handoff pinned-source/SOKNA-PUBLIC-35JV-RECOVERED-CUMULATIVE-SOURCE-NOT-INSTALL.zip pinned-qa/PUBLIC-35JV-CLEAN-QA-NOT-INSTALL.zip pinned-qa/PUBLIC-35JV-UPDATE-QA-NOT-INSTALL.zip candidate
-      - name: Register exact controlled candidate for existing factory gate only
-        shell: bash
-        run: |
-          set -euo pipefail
-          python - <<'PY'
-          import hashlib,json,pathlib
-          p=pathlib.Path('candidate')
-          h=lambda b:hashlib.sha256(b).hexdigest()
-          active=json.loads(pathlib.Path('release-ops/active-source.json').read_text())
-          reg=json.loads(pathlib.Path('release-ops/version-registry.json').read_text())
-          build=json.loads((p/'factory-build-receipt.json').read_text())
-          checkpoint='231hg-35jv-recovered-joint-qa-20261205'
-          version='3.0.0-g3.6-workspace.35jw-controlled-operator-20261205'
-          source_sha='61aaf66b1cdcd28ef2d336c9f9a872fac93803d02e0fe5a9ed07b97c5bfced6d'
-          assert active['active_checkpoint']==checkpoint and active['source_only'] is True
-          assert active['components']['public']['sha256']==source_sha==build['source_sha256']
-          assert active['production_installable'] is False and active['owner_approval_for_release'] is False
-          assert build['delivery_authorized'] is False and build['production_authorized'] is False
-          assert build['source_approved_for_release'] is False and build['target']==version
-          assert '35jw' not in reg['quarantined_short_versions']
-          rows=[]
-          for kind,name,digest in [
-              ('public-clean','PUBLIC-35JW-CONTROLLED-CANDIDATE-CLEAN-NOT-INSTALL.zip','5ef2a8395aae5a1529008a1bfd8edb502dcc8e7b6138d794b140a83d75a5fc3b'),
-              ('public-update','PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip','6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9')]:
-              assert h((p/name).read_bytes())==digest
-              for row in reg['observed']+reg['released']+reg.get('rejected',[]):
-                  if row.get('component')=='public' and (row.get('short_code')=='35jw' or row.get('version')==version):
-                      assert row['kind']==kind and row['sha256']==digest or row['kind']!=kind and row['version']==version
-              rows.append(dict(file=name,sha256=digest,component='public',kind=kind,version=version))
-          contract=dict(schema='sokna-candidate-contract-v1',component='public',
-              producer=dict(run_id='same_run',artifact='SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL'),
-              source_authority=dict(approved_checkpoint=checkpoint,source_sha256=source_sha,approval_scope='ACTIVE_READ_ONLY_SOURCE_INTAKE_ONLY',source_approved_for_release=False),
-              packages=rows,supporting_files=[dict(file='factory-build-receipt.json',sha256=h((p/'factory-build-receipt.json').read_bytes()))],production_authorized=False)
-          (p/'candidate-contract.json').write_text(json.dumps(contract,indent=2)+'\n')
-          PY
-      - uses: actions/upload-artifact@v4
-        with:
-          name: SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL
-          path: candidate/
-          if-no-files-found: error
-          retention-days: 30
-  native-clean:
-    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || ((inputs.profile == 'source-clean' || needs.qa-input-selection.outputs.mode == 'corrected-source-clean') && needs.source-producer.result == 'success') || (needs.qa-input-selection.result == 'success' && needs.qa-input-selection.outputs.mode == 'apache-combined-existing')) }}
-    needs: [exact-producer, source-producer, qa-input-selection]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
-      APACHE_COMBINED: ${{ needs.qa-input-selection.outputs.mode == 'apache-combined-existing' && 'YES' || 'NO' }}
+      SOKNA_UI_NATIVE_QA: 'YES'
+      QA_VARIANT: host-ini
+      SOKNA_DB_BACKUP_QA: 'YES'
+      QA_PROFILE: receiver-continuity
+      QA_ROUTE: routine
     services:
       db:
         image: mariadb:11.4.12
         env:
-          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_PASSWORD: disposable-sokna-native-ci
           MARIADB_ROOT_HOST: '%'
         ports: ['3306:3306']
         options: >-
@@ -667,369 +33,262 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 93233d3d5756bd789bbf1041bb3af1e069cb0b68
+          path: original-builder
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13.5'
       - uses: actions/download-artifact@v4
-        if: env.APACHE_COMBINED != 'YES'
         with:
-          name: ${{ (inputs.profile == 'source-clean' || needs.qa-input-selection.outputs.mode == 'corrected-source-clean') && 'SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
+          name: SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL
+          run-id: 46849811954
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jo-original-inputs
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL
+          run-id: 47671482972
+          github-token: ${{ github.token }}
           path: ${{ runner.temp }}/exact-public
-      - name: Install native PHP and MariaDB client dependencies
-        if: env.APACHE_COMBINED != 'YES'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL
+          run-id: 47444206301
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jw-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          run-id: 47935896060
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          run-id: 47444206301
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jw-decision
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          run-id: 47935896060
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx-decision
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL
+          run-id: 47094243083
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original-bridge-helper
+      - name: Native fixture dependencies
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
-      - uses: actions/checkout@v4
-        if: env.APACHE_COMBINED != 'YES'
-        with:
-          ref: 11d92bcc2632ad83d9200e351737eb6c532a4eff
-          path: factory-tools
-          persist-credentials: false
-      - name: Audit the exact original Public Clean (and paired Update only when present)
-        if: env.APACHE_COMBINED != 'YES'
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/receipts"
-          python3 - <<'PY'
-          import json,os,pathlib,subprocess,sys,hashlib,zipfile
-          root=pathlib.Path(os.environ['RUNNER_TEMP']);p=root/'exact-public'
-          d=json.loads((p/'candidate-contract.json').read_bytes())
-          clean=[x for x in d['packages'] if x['kind']=='public-clean'];updates=[x for x in d['packages'] if x['kind']=='public-update']
-          assert len(clean)==1 and len(updates)<=1 and len(d['packages'])==len(clean)+len(updates)
-          for row in d['packages']:
-              assert pathlib.Path(row['file']).name==row['file']
-              cmd=[sys.executable,'factory-tools/release-ops/audit.py',str(p/row['file']),'--kind',row['kind'],'--expected-sha256',row['sha256'],'--version-registry','factory-tools/release-ops/version-registry.json','--report',str(root/'receipts'/('clean.json' if row['kind']=='public-clean' else 'update.json'))]
-              other=updates if row['kind']=='public-clean' else clean
-              if other:cmd+=['--paired-package',str(p/other[0]['file'])]
-              subprocess.run(cmd,check=True)
-          row=clean[0];b=json.loads((p/'factory-build-receipt.json').read_bytes())
-          assert b['clean_sha256']==row['sha256'] and b['target']==row['version']
-          with zipfile.ZipFile(p/row['file']) as z:
-              count=sum(n.startswith('database/migrations/') and n.endswith('.sql') for n in z.namelist())
-          assert count==b['migrations'] and count>0
-          (root/'clean-input.json').write_text(json.dumps({'file':row['file'],'sha256':row['sha256'],'version':row['version'],'migrations':count}))
-          PY
-      - name: Exact Public Clean empty-install and pairing on actual MariaDB
-        if: env.APACHE_COMBINED != 'YES'
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import base64,fcntl,hashlib,hmac,http.cookiejar,json,os,pathlib,re,secrets,subprocess,time,urllib.request,urllib.error,urllib.parse,zipfile
-          r=pathlib.Path(os.environ['RUNNER_TEMP'])
-          candidate=r/'exact-public'
-          inputs=json.loads((r/'clean-input.json').read_bytes())
-          p=candidate/inputs['file']; sha=lambda x:hashlib.sha256(x).hexdigest()
-          expected=inputs['sha256'];target=inputs['version'];migration_count=inputs['migrations']
-          assert sha(p.read_bytes())==expected
-          root=r/'empty-public';root.mkdir()
-          storage=r/'private-public';storage.mkdir()
-          with zipfile.ZipFile(p) as z:
-              z.extractall(root)
-          identity=json.loads((root/'tools/clean-install-identity-v1.json').read_text())
-          assert not (root/'config.php').exists() and not (root/'install.lock').exists()
-          log=(r/'clean-server.log').open('w')
-          router=r/'router.php'
-          router.write_text("<?php\n$p=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);if(in_array($p,['/emergency.php','/recovery.php','/setup/api.php','/setup/index.php'],true))return false;require "+repr(str(root/'index.php'))+";\n")
-          proc=subprocess.Popen(['php8.3','-d','upload_max_filesize=16M','-d','post_max_size=24M','-S','127.0.0.1:18080','-t',str(root),str(router)],cwd=root,stdout=log,stderr=log)
-
-          opener=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-          def req(path,body=None):
-              data=None if body is None else json.dumps(body).encode()
-              request=urllib.request.Request('http://127.0.0.1:18080'+path,data=data,headers={'Content-Type':'application/json'})
-              try: res=opener.open(request,timeout=40)
-              except urllib.error.HTTPError as ex: res=ex
-              return res.status,res.read()
-          def api(action,body=None):
-              status,raw=req('/setup/api.php?action='+action,body)
-              return status,json.loads(raw)
-          try:
-              for _ in range(50):
-                  try:
-                      status,raw=req('/__sokna_route_probe__')
-                      if status==204:break
-                  except OSError:pass
-                  time.sleep(.2)
-              else:raise AssertionError('router did not start')
-              status,start=api('status');assert status==200 and start['success'] and not start['setup']['installed'],start
-              body=dict(csrf=start['csrf'],storage_dir=str(storage),db=dict(host='127.0.0.1',port='3306',name='sokna_clean_disposable_qa',user='root',password='fixture-db-only',pass_='fixture-db-only'),create_database=True,routing_probe_ok=True,owner_password='DisposableOwnerQA-123',emergency_password='DisposableEmergencyQA-123')
-              body['db']['pass']=body['db'].pop('pass_')
-              status,denied=api('install',dict(body,csrf='invalid'));assert status==403 and not (root/'config.php').exists(),denied
-              status,installed=api('install',body)
-              assert status==200 and installed['success'] and installed['installed'] and installed['owner_initialized'] and not installed['paired'],{k:v for k,v in installed.items() if k!='pairing_code'}
-              status,raw=req('/health');health=json.loads(raw)
-              assert status==200 and health['ok'] and health['applied_migrations']==migration_count and health['pending_migrations']==0 and health['emergency_ready'] and health['version']==target,health
-              ledger=json.loads((storage/'routine-update-v2/state.json').read_text())
-              assert ledger['active_managed_tree_sha256']==identity['managed_tree_sha256']
-              pair=dict(pairing_code='000000000000000000',installation_id='fixture-clean-exact-qa',shared_secret=secrets.token_hex(32),display_name='Synthetic QA')
-              status,bad=api('pair',pair);assert status==401,bad
-              pair['pairing_code']=installed['pairing_code']
-              status,paired=api('pair',pair)
-              assert status==200 and paired['paired'] and paired['authority_epoch']==1 and paired['guest_intake_enabled'],paired
-              status,again=api('pair',pair);assert status==409,again
-              status,end=api('status');assert status==200 and end['setup']['paired']
-              # A separate process/owner uses the existing lifecycle mutex.
-              # Check read-only health and installed Setup admission, then release.
-              with (storage/'public-update-lifecycle.lock').open('rb') as guard:
-                  fcntl.flock(guard,fcntl.LOCK_EX|fcntl.LOCK_NB)
-                  status,raw=req('/health');assert status==503
-                  status,raw=req('/setup/api.php?action=status');assert status==503
-                  fcntl.flock(guard,fcntl.LOCK_UN)
-              status,raw=req('/health');assert status==200 and json.loads(raw)['ok']
-              status,end=api('status');assert status==200 and end['setup']['paired']
-              print('PASS installed native HTTP admission under exclusive lifecycle lease and recovery after release')
-
-              with zipfile.ZipFile(p) as z:
-                  assert all(sha((root/n).read_bytes())==sha(z.read(n)) for n in z.namelist() if not n.endswith('/'))
-              assert sha(p.read_bytes())==expected
-              proof=dict(scope='EXACT_PUBLIC_CLEAN_NATIVE_QA_ONLY',production_authorized=False,origin='empty directory and new MariaDB schema',target=health['version'],sha256=sha(p.read_bytes()),migrations=migration_count,owner_initialized=True,pairing=True,replay_pair_rejected=True,managed_tree=identity['managed_tree_sha256'],all_zip_files_unchanged=True,exclusive_lease_admission=True)
-              (r/'clean-acceptance.json').write_text(json.dumps(proof,indent=2))
-              print('PASS CLEAN EMPTY INSTALL AND PAIRING QA ONLY',proof)
-          finally:
-              proc.terminate();proc.wait(timeout=10);log.close()
-          PY
-
-      - name: Check official original artifact provenance and select exact combined QA input
-        if: env.APACHE_COMBINED == 'YES'
+          sudo apt-get install -y apache2 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl mariadb-client
+      - name: Select original chain bytes and materialize only missing exact JO input
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json,os,pathlib,subprocess
-          q=json.loads(pathlib.Path('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())['apache_combined']
-          api=lambda p:json.loads(subprocess.check_output(['gh','api','repos/'+os.environ['GITHUB_REPOSITORY']+'/'+p],timeout=45))
-          run=api('actions/runs/'+q['run_id'])
-          assert run['status']=='completed' and run['conclusion']=='success'
-          assert run['path'].split('@')[0]=='.github/workflows/sokna-public-clean-preintegration-qa.yml'
-          for prefix in ('producer','native','factory'):
-              a=api('actions/artifacts/'+q[prefix+'_artifact_id'])
-              assert a['name']==q[prefix+'_artifact'] and str(a['workflow_run']['id'])==q['run_id'] and a['expired'] is False
-          PY
-      - uses: actions/download-artifact@v4
-        if: env.APACHE_COMBINED == 'YES'
-        with:
-          name: ${{ needs.qa-input-selection.outputs.source_artifact }}
-          run-id: ${{ needs.qa-input-selection.outputs.prior_run }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/exact-public
-      - uses: actions/download-artifact@v4
-        if: env.APACHE_COMBINED == 'YES'
-        with:
-          name: SOKNA-PUBLIC-EXACT-CLEAN-NATIVE-RECEIPT-ONLY
-          run-id: ${{ needs.qa-input-selection.outputs.prior_run }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/prior-native
-      - uses: actions/download-artifact@v4
-        if: env.APACHE_COMBINED == 'YES'
-        with:
-          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
-          run-id: ${{ needs.qa-input-selection.outputs.prior_run }}
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/prior-factory
-      - name: Install missing Apache mod_php and database extensions in the existing disposable Native job
-        if: env.APACHE_COMBINED == 'YES'
-        run: |
-          set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y apache2 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring
-      - name: Exact Public Clean combined Apache and MariaDB installation (only uncovered dependency combination)
-        if: env.APACHE_COMBINED == 'YES'
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import hashlib,http.cookiejar,json,os,pathlib,shutil,socket,ssl,subprocess,tempfile,time,urllib.request,urllib.error,zipfile
+          import ast,hashlib,io,json,os,pathlib,shutil,subprocess,zipfile
           P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
-          r=P(os.environ['RUNNER_TEMP']);q=json.loads(P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())['apache_combined']
-          original=r/'exact-public'/q['file'];assert H(original.read_bytes())==q['sha256']
-          n=(r/'prior-native/clean-acceptance.json').read_bytes();f=(r/'prior-factory/release-decision.json').read_bytes()
-          assert H(n)==q['native_receipt_sha256'] and H(f)==q['factory_receipt_sha256']
-          n=json.loads(n);f=json.loads(f)
-          assert n['scope']=='EXACT_PUBLIC_CLEAN_NATIVE_QA_ONLY' and n['sha256']==q['sha256'] and n['target']==q['version'] and n['managed_tree']==q['managed_tree'] and n['migrations']==q['migrations'] and n['all_zip_files_unchanged'] is True
-          assert f['factory_validated_same_zip'] is True and f['built_inside_factory'] is True and f['candidate_zip_sha256']==[q['sha256']] and str(f['producer_run_id'])==str(f['factory_gate_run_id'])==q['run_id'] and f['production_authorized'] is False
-          z=zipfile.ZipFile(original);names=[x for x in z.namelist() if not x.endswith('/')]
-          assert len(names)==len(set(names)) and all(not x.startswith('/') and '..' not in P(x).parts for x in names)
-          expected={x:H(z.read(x)) for x in names}
-          identity=json.loads(z.read('tools/clean-install-identity-v1.json'))
-          assert identity['managed_tree_sha256']==q['managed_tree']
-          p=P(tempfile.mkdtemp(prefix='sokna-exact-apache-clean-'));p.chmod(0o755)
-          cert=p/'cert.pem';key=p/'key.pem';conf=p/'httpd.conf';started=False
-          layouts=[('root','localhost',''),('subdomain','cafe-test.example.invalid',''),('folder','folder-test.example.invalid','/cafe')]
-          results=[]
-          try:
-              for layout,host,base in layouts:
-                  web=p/layout/'web';root=web/base.lstrip('/') if base else web
-                  root.mkdir(parents=True);z.extractall(root)
-                  private=p/layout/'private';private.mkdir()
-                  sessions=p/layout/'sessions';sessions.mkdir()
-                  subprocess.run(['sudo','chown','-R','www-data:www-data',str(p/layout)],check=True)
-                  subprocess.run(['sudo','chmod','700',str(private),str(sessions)],check=True)
-              subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=127.0.0.1','-addext','subjectAltName=IP:127.0.0.1','-keyout',str(key),'-out',str(cert)],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True)
-              with socket.socket() as sock:sock.bind(('127.0.0.1',0));port=sock.getsockname()[1]
-              mods=['mpm_prefork','authz_core','authz_host','dir','mime','rewrite','headers','env','setenvif','socache_shmcb','ssl']
-              cfg=f'ServerRoot "{p}"\nListen 127.0.0.1:{port}\nServerName localhost\nPidFile "{p}/apache.pid"\nErrorLog "{p}/error.log"\nLogLevel warn\nUser www-data\nGroup www-data\n'
-              cfg+=''.join(f'LoadModule {m}_module /usr/lib/apache2/modules/mod_{m}.so\n' for m in mods)
-              cfg+='LoadModule php_module /usr/lib/apache2/modules/libphp8.3.so\nTypesConfig /etc/mime.types\n<FilesMatch "\\.php$">\n SetHandler application/x-httpd-php\n</FilesMatch>\nPHPIniDir /etc/php/8.3/apache2\nphp_admin_flag display_errors Off\n<Directory />\n Require all denied\n</Directory>\n'
-              for layout,host,base in layouts:
-                  web=p/layout/'web';sessions=p/layout/'sessions'
-                  cfg+=f'''<VirtualHost 127.0.0.1:{port}>
-          ServerName {host}
-          DocumentRoot "{web}"
-          SSLEngine on
-          SSLCertificateFile "{cert}"
-          SSLCertificateKeyFile "{key}"
-          php_admin_value session.save_path "{sessions}"
-          <Directory "{web}">
-           Options FollowSymLinks
-           AllowOverride All
-           Require all granted
-          </Directory>
-          </VirtualHost>
-          '''
-              conf.write_text(cfg)
-              subprocess.run(['sudo','apache2','-f',str(conf),'-t'],check=True)
-              subprocess.run(['sudo','apache2','-f',str(conf),'-k','start'],check=True);started=True
-              for _ in range(50):
-                  try:
-                      with socket.create_connection(('127.0.0.1',port),timeout=.2):break
-                  except OSError:time.sleep(.2)
-              else:raise RuntimeError('Apache not ready')
-              tls=ssl.create_default_context(cafile=str(cert))
-              db_version=subprocess.check_output(['php8.3','-r','$p=new PDO("mysql:host=127.0.0.1;port=3306","root","fixture-db-only");echo $p->query("SELECT VERSION()")->fetchColumn();'],text=True).strip()
-              assert 'MariaDB' in db_version and db_version.startswith('11.4.')
-              for layout,host,base in layouts:
-                  web=p/layout/'web';root=web/base.lstrip('/') if base else web;private=p/layout/'private'
-                  jar=http.cookiejar.CookieJar()
-                  opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),urllib.request.HTTPSHandler(context=tls),urllib.request.HTTPCookieProcessor(jar))
-                  url=f'https://127.0.0.1:{port}'+base
-                  def req(path,body=None):
-                      data=None if body is None else json.dumps(body).encode()
-                      request=urllib.request.Request(url+path,data=data,headers={'Host':f'{host}:{port}','Content-Type':'application/json'})
-                      try:res=opener.open(request,timeout=45)
-                      except urllib.error.HTTPError as ex:res=ex
-                      with res:return res.status,res.read(),dict(res.headers)
-                  def api(action,body=None):
-                      status,raw,_=req('/setup/api.php?action='+action,body)
-                      return status,json.loads(raw)
-                  code,start=api('status');assert code==200 and start['success'] is True and not start['setup']['installed']
-                  pre=start['preflight'];checks={x['id']:x for x in pre['checks']}
-                  assert pre['ok'] is True and pre['base_path']==base and checks['php_version']['current'].startswith('8.3.') and checks['ext_pdo_mysql']['ok'] and checks['ext_zip']['ok']
-                  code,raw,headers=req('/__sokna_route_probe__?combined=1')
-                  route=code==204 and headers.get('X-Sokna-Route-Probe')=='ok';assert route
-                  # These preflight checks are prerequisites of the actual combined installation,
-                  # not a rerun of the 72 independent Workspace controls.
-                  db_name='sokna_apache_combined_'+layout
-                  body=dict(csrf=start['csrf'],storage_dir=str(private),db=dict(host='127.0.0.1',port='3306',name=db_name,user='root',password='fixture-db-only'),create_database=True,routing_probe_ok=route,owner_password='DisposableOwnerQA-123',emergency_password='DisposableEmergencyQA-123')
-                  body['db']['pass']=body['db'].pop('password')
-                  code,installed=api('install',body)
-                  assert code==200 and installed['success'] is True and installed['installed'] is True and installed['owner_initialized'] is True and installed['paired'] is False,(layout,code,installed.get('code'),installed.get('message'))
-                  code,raw,_=req('/health');health=json.loads(raw)
-                  assert code==200 and health['ok'] is True and health['version']==q['version'] and health['applied_migrations']==q['migrations'] and health['pending_migrations']==0 and health['emergency_ready'] is True,(layout,code,health)
-                  code,end=api('status')
-                  assert code==200 and end['setup']['installed'] is True and end['setup']['base_path']==base and end['setup']['base_url']==f'https://{host}:{port}'+base
-                  ledger=json.loads(subprocess.check_output(['sudo','-u','www-data','cat',str(private/'routine-update-v2/state.json')]))
-                  assert ledger['active_managed_tree_sha256']==q['managed_tree']
-                  code,_,_=req('/config.php');assert code==403
-                  assert all(H((root/x).read_bytes())==pin for x,pin in expected.items())
-                  results.append(dict(layout=layout,php=checks['php_version']['current'],installed=True,owner_initialized=True,migrations=health['applied_migrations'],pending_migrations=0,base_path=base,base_url=end['setup']['base_url'],managed_tree=ledger['active_managed_tree_sha256'],config_protected=True,all_zip_members_unchanged=True,paired=False))
-                  print('PASS Apache+PHP+MariaDB combined Clean installation:',layout,flush=True)
-              assert H(original.read_bytes())==q['sha256'] and len(results)==3
-              proof=dict(scope='EXACT_PUBLIC_CLEAN_APACHE_MARIADB_COMBINED_DISPOSABLE_QA_ONLY',package_sha256=q['sha256'],target=q['version'],source_checkpoint='231hh-35jx-n06-correction-qa-20261207',producer_run_id=q['run_id'],original_native_receipt_sha256=q['native_receipt_sha256'],original_factory_receipt_sha256=q['factory_receipt_sha256'],workspace_evidence_sha256=q['workspace_evidence_sha256'],workspace_receipt_sha256=q['workspace_receipt_sha256'],apache=subprocess.check_output(['apache2','-v'],text=True).splitlines()[0],php_sapi='Apache mod_php 8.3',mariadb=db_version,tls_fixture=True,real_dns=False,production_authorized=False,field_installation=False,prior_pairing_replay_lease_not_repeated=True,workspace_72_not_repeated=True,package_rebuilt=False,results=results)
-              (r/'clean-acceptance.json').write_text(json.dumps(proof,indent=2)+'\n')
-          finally:
-              if started:subprocess.run(['sudo','apache2','-f',str(conf),'-k','stop'],check=False)
-              subprocess.run(['sudo','chown','-R',f'{os.getuid()}:{os.getgid()}',str(p)],check=False)
-              shutil.rmtree(p,ignore_errors=True)
+          r=P(os.environ['RUNNER_TEMP']);q=json.loads(P('release-ops/qa-local-public-field-ux-20261202/native-qa-plan/registered-public-native-inputs.json').read_bytes())['receiver_continuity']
+          assert q['scope']=='EXACT_PUBLIC_RECEIVER_CHAIN_DISPOSABLE_QA_ONLY' and q['production_authorized'] is False and q['local_sender_acceptance'] is False
+          repo=os.environ['GITHUB_REPOSITORY'];assert repo.lower()=='mobaraki20/soknacafev3'
+          def verify_artifact(artifact_id,run,name):
+              api=lambda suffix:json.loads(subprocess.check_output(['gh','api','repos/'+repo+'/'+suffix],timeout=45))
+              x=api('actions/artifacts/'+artifact_id)
+              assert x['name']==name and str(x['workflow_run']['id'])==run and x['expired'] is False
+              assert api('actions/runs/'+run)['conclusion']=='success'
+          verify_artifact(q['origin']['parent_artifact_id'],q['origin']['parent_run'],'SOKNA-A23-59-FOLLOWUP-PUBLIC-FACTORY-QA-NOT-INSTALL')
+          for step,name in zip(q['steps'],['SOKNA-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL','SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL','SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL']):
+              verify_artifact(step['artifact_id'],step['run'],name)
+          verify_artifact(q['bridge_helper']['artifact_id'],q['bridge_helper']['run'],'SOKNA-231HE-HB-GF-EXACT-QA-NOT-INSTALL')
+          # Original JO ZIP is present in Library, not an Actions archive. Recover
+          # byte-identical input with the immutable original PUBLIC-only builder
+          # statements. Do NOT execute the unrelated Local or JO Update output.
+          p=P('original-builder/release-ops/qa-public-disaster-20261202/build_exact_remote.py')
+          assert subprocess.check_output(['git','-C','original-builder','rev-parse','HEAD'],text=True).strip()==q['origin']['restore_source_commit']
+          nodes=ast.parse(p.read_text(encoding='utf-8')).body
+          def assigns(n,k):return isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id==k for t in n.targets)
+          start=next(i for i,n in enumerate(nodes) if assigns(n,'base') and ast.unparse(n.value)=='public.read_bytes()')
+          end=next(i for i,n in enumerate(nodes) if i>start and assigns(n,'update'))
+          names={'H','J','TREE','CANON','srcsha','report'}
+          prefix=[n for n in nodes[:start] if isinstance(n,(ast.Import,ast.ImportFrom,ast.FunctionDef)) or any(assigns(n,k) for k in names)]
+          ns={'__file__':str(p.resolve()),'public':r/'jo-original-inputs/PUBLIC-35JN-CLEAN-QA-NOT-INSTALL.zip','public_update':r/'jo-original-inputs/PUBLIC-35JN-UPDATE-QA-NOT-INSTALL.zip'}
+          exec(compile(ast.Module(body=prefix+nodes[start:end],type_ignores=[]),str(p),'exec'),ns)
+          jo=ns['pack'](ns['d'])
+          assert H(jo)==q['origin']['sha256'],'ORIGINAL_JO_BYTE_RECOVERY_FAILED'
+          scope=r/'origin-fixture';scope.mkdir();(scope/'origin-clean-fixture.zip').write_bytes(jo)
+          for step,folder in zip(q['steps'][1:],['jw-original','jx-original']):
+              src=r/folder/step['file'];assert H(src.read_bytes())==step['sha256']
+              dec=json.loads((r/(folder.split('-')[0]+'-decision')/'release-decision.json').read_bytes())
+              assert dec['factory_validated_same_zip'] is True and dec['built_inside_factory'] is True and step['sha256'] in dec['candidate_zip_sha256'] and str(dec['producer_run_id'])==str(dec['factory_gate_run_id'])==step['run'] and dec['production_authorized'] is False
+              shutil.copyfile(src,r/'exact-public'/step['file'])
+          for step in q['steps']:
+              f=r/'exact-public'/step['file'];assert H(f.read_bytes())==step['sha256']
+              with zipfile.ZipFile(f) as z:
+                  assert z.testzip() is None;m=json.loads(z.read('manifest.json'))
+                  assert m['version']==step['version'] and m['target_managed_tree_sha256']==step['tree']
+          helper=q['bridge_helper'];he=r/'original-bridge-helper/LOCAL-231HE-HB-GF-UI-ONLY-QA-NOT-INSTALL.zip'
+          assert H(he.read_bytes())==helper['outer_sha256']
+          with zipfile.ZipFile(he) as z:web=z.read('artifacts/local/web.zip')
+          assert H(web)==helper['web_sha256']
+          out=r/'bridge-helper';out.mkdir()
+          with zipfile.ZipFile(io.BytesIO(web)) as z:
+              for n,pin in helper['files'].items():
+                  data=z.read('src/Domain/PublicEdge/'+n);assert H(data)==pin;(out/n).write_bytes(data)
+          q['jo_input_recovered_byte_identical']=True
+          (scope/'origin-receipt.json').write_text(json.dumps(q,indent=2)+'\n')
+          print('PASS exact original JO input identity; exact three original updates; no new release package',flush=True)
           PY
-
-      - uses: actions/upload-artifact@v4
-        if: ${{ always() && env.APACHE_COMBINED != 'YES' }}
+      - uses: actions/checkout@v4
         with:
-          name: SOKNA-PUBLIC-EXACT-STATIC-RECEIPTS-ONLY
-          path: ${{ runner.temp }}/receipts/*.json
-          if-no-files-found: warn
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.APACHE_COMBINED == 'YES' && 'SOKNA-PUBLIC-EXACT-CLEAN-APACHE-MARIADB-RECEIPT-ONLY' || 'SOKNA-PUBLIC-EXACT-CLEAN-NATIVE-RECEIPT-ONLY' }}
-          path: ${{ runner.temp }}/clean-acceptance.json
-          if-no-files-found: error
-
-  existing-factory:
-    if: ${{ always() && ((inputs.profile == 'historical-35jw' && needs.exact-producer.result == 'success') || ((github.event_name == 'push' || inputs.profile == 'source-clean' || inputs.profile == 'source-update') && needs.source-producer.result == 'success')) }}
-    needs: [exact-producer, source-producer]
-    uses: ./.github/workflows/sokna-release-factory.yml
-    permissions:
-      contents: read
-      actions: read
-    with:
-      track: registered-candidate
-      candidate_contract_path: artifact:candidate-contract.json
-      candidate_run_id: ${{ github.run_id }}
-      candidate_artifact: ${{ inputs.profile != 'historical-35jw' && 'SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL' || 'SOKNA-35JW-EXACT-PUBLIC-CONTROLLED-CANDIDATE-NOT-INSTALL' }}
-
-  qa-factory-pins:
-    needs: [qa-input-selection, qa-inputs, source-producer, existing-factory]
-    if: ${{ always() && github.event_name == 'push' && (needs.qa-inputs.result == 'success' || (needs.qa-input-selection.result == 'success' && needs.qa-input-selection.outputs.mode == 'registered-update-existing-source')) && needs.source-producer.result == 'success' && needs.existing-factory.result == 'success' }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      gate_sha: ${{ steps.pins.outputs.gate_sha }}
-    steps:
+          ref: a33b9e2e49984e615cfe6334c34bb2e8375d8ec8
+          path: original-sender-driver
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
-          path: decision
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          run-id: 48775145977
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-hh
       - uses: actions/download-artifact@v4
         with:
-          name: SOKNA-FACTORY-SHARED-CANDIDATE-RECEIPT-ONLY
-          path: gate
-      - name: Use the independently produced factory decision pin, not a reconstructed receipt
-        id: pins
-        env:
-          TARGET_SHA: ${{ needs.source-producer.outputs.target_sha }}
-          BUILD_SHA: ${{ needs.source-producer.outputs.build_sha }}
+          name: SOKNA-PUBLIC-JO-JT-JW-JX-RECEIVER-CONTINUITY-QA-RECEIPT-ONLY
+          run-id: 47942518692
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/existing-receiver-proof
+      - name: Verify installed HH exact bytes and prior receiver acceptance; prepare disposable fixture
         run: |
-          python3 - <<'PY'
-          import hashlib,json,pathlib,os
-          d=json.loads(pathlib.Path('decision/release-decision.json').read_bytes());raw=pathlib.Path('gate/receipt.json').read_bytes();g=json.loads(raw)
-          pin=hashlib.sha256(raw).hexdigest()
-          assert d['candidate_receipt_sha256']==pin and d['factory_validated_same_zip'] is True and d['built_inside_factory'] is True
-          assert d['candidate_zip_sha256']==[os.environ['TARGET_SHA']] and os.environ['BUILD_SHA'] in g['supporting_file_sha256']
-          assert str(d['producer_run_id'])==str(d['factory_gate_run_id'])==os.environ['GITHUB_RUN_ID']
-          assert d['production_authorized'] is False and d['operator_package_created'] is False
-          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('gate_sha='+pin+'\n')
+          set -euo pipefail
+          ROOT=/var/www/sokna-ui-native-qa
+          sudo install -d -o "$(id -un)" -g "$(id -gn)" -m 0755 "$ROOT"
+          mkdir -p "$ROOT/local/web" "$ROOT/local/data/guest-media" "$ROOT/public/webroot" "$RUNNER_TEMP/proof"
+          python - <<'PY'
+          import hashlib,io,json,os,pathlib,shutil,zipfile
+          P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
+          r=P(os.environ['RUNNER_TEMP']);root=P('/var/www/sokna-ui-native-qa')
+          package=r/'exact-hh/LOCAL-231HH-N08-CONTROLLED-UNIVERSAL-INSTALLABLE.zip'
+          outer='c82eb662b05ec096b6151fdc4e116927aa20eb7a417df514ea57b080acd18e4b'
+          inner='09de906dc119462c5b0d720fc9a571fe249cdc52d6ad32a6458ae374cf1eb7b2'
+          assert H(package.read_bytes())==outer
+          with zipfile.ZipFile(package) as z:
+              assert z.testzip() is None
+              web=z.read('artifacts/local/web.zip')
+          assert H(web)==inner
+          def unpack(z,dst):
+              assert z.testzip() is None
+              assert all(not P(n).is_absolute() and '..' not in P(n).parts and '\\' not in n for n in z.namelist())
+              z.extractall(dst)
+          with zipfile.ZipFile(io.BytesIO(web)) as z:
+              assert z.read('VERSION.txt').decode().strip()=='3.0.0-g6.2-workspace.231hh-n08-retired-history-compat-20261211'
+              unpack(z,root/'local/web')
+          q=json.loads((r/'origin-fixture/origin-receipt.json').read_bytes())
+          jo=r/'origin-fixture/origin-clean-fixture.zip'
+          assert H(jo.read_bytes())==q['origin']['sha256']
+          with zipfile.ZipFile(jo) as z:unpack(z,root/'public/webroot')
+          a=json.loads((r/'existing-receiver-proof/receiver-continuity.json').read_bytes())
+          assert a['status']=='PASS_EXACT_PUBLIC_RECEIVER_CONTINUITY_ONLY' and a['production_authorized'] is False
+          assert [x['package_sha256'] for x in a['steps']]==[x['sha256'] for x in q['steps']]
+          fixture=r/'ui-qa/fixture';fixture.mkdir(parents=True)
+          for step in q['steps']:
+              p=r/'exact-public'/step['file'];assert H(p.read_bytes())==step['sha256']
+              shutil.copyfile(p,fixture/p.name)
+          (fixture/'receipt.json').write_text(json.dumps({'origin':q['origin'],'steps':q['steps'],'hh_outer_sha256':outer,'hh_web_sha256':inner,'receiver_run_id':'47942518692','receiver_receipt_sha256':H((r/'existing-receiver-proof/receiver-continuity.json').read_bytes()),'production_authorized':False},indent=2))
+          print('PASS exact HH Web, original JO/JT/JW/JX and existing factory/receiver receipts')
           PY
-  qa-registered-transition:
-    needs: [qa-input-selection, qa-inputs, source-producer, qa-factory-pins]
-    if: ${{ always() && github.event_name == 'push' && (needs.qa-inputs.result == 'success' || (needs.qa-input-selection.result == 'success' && needs.qa-input-selection.outputs.mode == 'registered-update-existing-source')) && needs.source-producer.result == 'success' && needs.qa-factory-pins.result == 'success' }}
-    uses: ./.github/workflows/sokna-public-backup-integrated-http-qa.yml
-    permissions:
-      contents: read
-      actions: read
-    with:
-      profile: registered-transition
-      target_run_id: ${{ github.run_id }}
-      target_sha256: ${{ needs.source-producer.outputs.target_sha }}
-      gate_receipt_sha256: ${{ needs.qa-factory-pins.outputs.gate_sha }}
-      build_receipt_sha256: ${{ needs.source-producer.outputs.build_sha }}
-      origin_run_id: ${{ needs.qa-input-selection.outputs.mode == 'registered-update-existing-source' && needs.qa-input-selection.outputs.origin_run || github.run_id }}
-      origin_artifact: ${{ needs.qa-input-selection.outputs.mode == 'registered-update-existing-source' && needs.qa-input-selection.outputs.origin_artifact || 'SOKNA-CREL-PUBLIC-EXACT-ORIGINS-AND-SOURCE-FIXTURE-QA-ONLY' }}
-      origin_catalog_sha256: ${{ needs.qa-input-selection.outputs.mode == 'registered-update-existing-source' && needs.qa-input-selection.outputs.catalog_sha || needs.qa-inputs.outputs.catalog_sha }}
-  qa-reuse:
-    needs: qa-input-selection
-    if: needs.qa-input-selection.outputs.mode == 'reuse' || needs.qa-input-selection.outputs.mode == 'accept-existing' || needs.qa-input-selection.outputs.mode == 'receiver-continuity'
-    uses: ./.github/workflows/sokna-public-backup-integrated-http-qa.yml
-    permissions:
-      contents: read
-      actions: read
-    with:
-      profile: ${{ needs.qa-input-selection.outputs.mode == 'receiver-continuity' && 'receiver-continuity' || 'registered-transition' }}
-      target_run_id: ${{ needs.qa-input-selection.outputs.prior_run }}
-      target_sha256: ${{ needs.qa-input-selection.outputs.target_sha }}
-      gate_receipt_sha256: ${{ needs.qa-input-selection.outputs.gate_sha }}
-      build_receipt_sha256: ${{ needs.qa-input-selection.outputs.build_sha }}
-      origin_run_id: ${{ needs.qa-input-selection.outputs.prior_run }}
-      origin_artifact: SOKNA-CREL-PUBLIC-EXACT-ORIGINS-AND-SOURCE-FIXTURE-QA-ONLY
-      origin_catalog_sha256: ${{ needs.qa-input-selection.outputs.catalog_sha }}
-      prior_run_id: ${{ needs.qa-input-selection.outputs.evidence_run }}
+          printf '; synthetic host settings\nmemory_limit=128M\n' > "$ROOT/public/webroot/php.ini"
+          printf '; synthetic per-directory settings\nmax_execution_time=120\n' > "$ROOT/public/webroot/.user.ini"
+          sudo chown -R www-data:www-data "$ROOT/public"
+          sudo a2enmod ssl rewrite headers php8.3
+          sudo mkdir -p /etc/apache2/sokna-native-qa-tls
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj '/CN=SOKNA isolated native test CA' -keyout "$RUNNER_TEMP/qa-ca.key" -out "$RUNNER_TEMP/qa-ca.crt" >/dev/null 2>&1
+          openssl req -new -newkey rsa:2048 -nodes -subj '/CN=native.sokna.test' -keyout "$RUNNER_TEMP/qa-server.key" -out "$RUNNER_TEMP/qa-server.csr" >/dev/null 2>&1
+          printf 'subjectAltName=DNS:native.sokna.test\nextendedKeyUsage=serverAuth\n' > "$RUNNER_TEMP/tls-ext.cnf"
+          openssl x509 -req -in "$RUNNER_TEMP/qa-server.csr" -CA "$RUNNER_TEMP/qa-ca.crt" -CAkey "$RUNNER_TEMP/qa-ca.key" -CAcreateserial -days 2 -extfile "$RUNNER_TEMP/tls-ext.cnf" -out "$RUNNER_TEMP/qa-server.crt" >/dev/null 2>&1
+          sudo install -m 0600 "$RUNNER_TEMP/qa-server.key" /etc/apache2/sokna-native-qa-tls/server.key
+          sudo install -m 0644 "$RUNNER_TEMP/qa-server.crt" /etc/apache2/sokna-native-qa-tls/server.crt
+          sudo install -m 0644 "$RUNNER_TEMP/qa-ca.crt" /usr/local/share/ca-certificates/sokna-native-qa.crt
+          sudo update-ca-certificates
+          printf '127.0.0.1 native.sokna.test\n' | sudo tee -a /etc/hosts >/dev/null
+          printf 'Listen 127.0.0.1:18443\n<VirtualHost 127.0.0.1:18443>\nServerName native.sokna.test\nDocumentRoot %s/public/webroot\nSSLEngine on\nSSLCertificateFile /etc/apache2/sokna-native-qa-tls/server.crt\nSSLCertificateKeyFile /etc/apache2/sokna-native-qa-tls/server.key\n<Directory %s/public/webroot>\nOptions FollowSymLinks\nAllowOverride All\nRequire local\n</Directory>\nphp_admin_value opcache.enable 0\nphp_admin_value upload_max_filesize 16M\nphp_admin_value post_max_size 24M\n</VirtualHost>\n' "$ROOT" "$ROOT" | sudo tee /etc/apache2/conf-enabled/sokna-native-qa.conf >/dev/null
+          sudo apache2ctl configtest
+          sudo service apache2 restart
+          curl --noproxy '*' -fsS https://native.sokna.test:18443/setup/api.php?action=status > "$RUNNER_TEMP/proof/setup-status.json"
+      - name: Adapt accepted historical sender harness to exact HH and pinned three-hop input; no product edits
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,pathlib
+          p=pathlib.Path('original-sender-driver/release-ops/qa-local-public-field-ux-20261202/ui-native/test_foundation_browser_driver.php')
+          src=p.read_text()
+          old="$bridge=$fixture.'/bridge-QA-NOT-INSTALL.zip';$successor=$fixture.'/successor-QA-NOT-INSTALL.zip';"
+          new="$bridge=$fixture.'/PUBLIC-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL.zip';$successor=$fixture.'/PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip';"
+          assert src.count(old)==1
+          src=src.replace(old,new)
+          start=src.index(" foreach(['sokna_ui_local'=>$p,'sokna_ui_public'=>$pdo] as $schema=>$db0){")
+          stop=src.index(" browserQa('foundation',$bridge);")
+          block=src[start:stop]
+          assert block.count("$copy=$schema.'_backup';")==1 and block.count("'/'.$schema.'.sql'")==1
+          block=block.replace("$copy=$schema.'_backup';","$copy=$schema.'_backup_'.$suffix;").replace("'/'.$schema.'.sql'","'/'.$schema.'_'.$suffix.'.sql'")
+          tail=r"""
+           $proveBackup=static function(string $suffix)use($p,$pdo,$pass):void{
+          """+block+r"""
+           };
+           $proofFile=getenv('RUNNER_TEMP').'/proof/sender-receipt.json';
+           $proof=['status'=>'IN_PROGRESS','scope'=>'EXACT_HH_SENDER_HTTP_DISPOSABLE_ONLY','hh_outer_sha256'=>$receipt['hh_outer_sha256'],'hh_web_sha256'=>$receipt['hh_web_sha256'],'receiver_run_id'=>$receipt['receiver_run_id'],'receiver_receipt_sha256'=>$receipt['receiver_receipt_sha256'],'origin'=>$receipt['origin']['version'],'steps'=>[],'production_authorized'=>false,'field_host_tested'=>false];
+           $persist=static function()use(&$proof,$proofFile):void{file_put_contents($proofFile,json_encode($proof,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));};
+           $persist();
+           $current=$receipt['origin']['version'];
+           try{
+            foreach($receipt['steps'] as $i=>$step){
+             $proveBackup('hop'.($i+1));
+             $path=$fixture.'/'.$step['file'];
+             ck(hash_file('sha256',$path)===$step['sha256'],'exact input before stage '.$step['file']);
+             $s0=$state();ck(($s0['active_version']??'')===$current&&($s0['pending_verification']??null)===null,'expected pre-stage version '.$current);
+             $u=$upload($path);
+             if($i===0)ck(($u['legacy_bridge_input_sha256']??'')===$step['sha256']&&($u['legacy_bridge_target_product_tree_sha256']??'')===$step['tree'],'actual HH legacy bridge provenance');
+             $s1=$state();ck(($s1['active_version']??'')===$current&&($s1['staged']['version']??'')===$step['version'],'actual stage with origin still active');
+             if($i>0)ck(($s1['staged']['package_sha256']??'')===$step['sha256'],'same exact input transmitted');
+             $api('public_update_activate');
+             $checkCommitted($step['version'],$step['tree']);
+             $s2=$state();ck(($s2['activation_journal']??null)===null&&($s2['staged']??null)===null&&($s2['db_forward_fence']??null)===null,'no pending transaction after commit');
+             foreach($keep as $n=>$h)ck(readHash($publicWeb.'/'.$n)===$h,'preserved '.$n);
+             ck(fp($p,$localTables)===$localBefore,'Local business and migration rows unchanged');
+             ck(fp($pdo,$publicTables)===$publicBefore,'Public business, pairing and migration rows unchanged');
+             ck(hash_file('sha256',$path)===$step['sha256'],'exact original package unchanged');
+             $proof['steps'][]=['origin'=>$current,'target'=>$step['version'],'package_sha256'=>$step['sha256'],'target_tree_sha256'=>$step['tree'],'local_sender_stage_activate_commit'=>true,'independent_pretransition_db_restore'=>true,'protected_files_unchanged'=>true,'business_and_ledger_rows_unchanged'=>true];
+             $persist();$current=$step['version'];
+            }
+            ck(count($proof['steps'])===3,'three sequential HH sender commits on one paired Public');
+            $proof['status']='PASS_EXACT_HH_SENDER_CONTINUITY_ONLY';
+            $proof['final_version']=$current;$persist();
+            echo 'PASS EXACT_HH_SENDER_CONTINUITY_ONLY'.PHP_EOL;
+           }catch(Throwable $e){$proof['status']='FAIL';$proof['failure_type']=get_class($e);$proof['completed_steps']=count($proof['steps']);$persist();throw $e;}
+          }finally{proc_terminate($proc);proc_close($proc);}
+          """
+          src=src[:start]+tail
+          out=pathlib.Path(os.environ['RUNNER_TEMP'])/'hh-sender-driver.php'
+          out.write_text(src)
+          PY
+          php8.3 -l "$RUNNER_TEMP/hh-sender-driver.php"
+      - name: Actual HH authenticated Local API sender, HTTPS and MariaDB; only synthetic records
+        run: |
+          set -euo pipefail
+          export NO_PROXY='native.sokna.test,127.0.0.1' no_proxy='native.sokna.test,127.0.0.1'
+          /usr/bin/php8.3 -d openssl.cafile=/etc/ssl/certs/ca-certificates.crt -d curl.cainfo=/etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/hh-sender-driver.php" | tee "$RUNNER_TEMP/proof/sender.log"
+          grep -q '^PASS EXACT_HH_SENDER_CONTINUITY_ONLY$' "$RUNNER_TEMP/proof/sender.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-PUBLIC-EXACT-HH-SENDER-CONTINUITY-RECEIPT-ONLY
+          path: |
+            ${{ runner.temp }}/proof/sender-receipt.json
+            ${{ runner.temp }}/proof/sender.log
+          if-no-files-found: warn
+          retention-days: 90
