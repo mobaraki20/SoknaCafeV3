@@ -1,0 +1,18 @@
+name: SCM-OPS C03 Public original candidate intake
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths:
+      - '.github/workflows/sokna-scm-ops-c03-public-intake.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public-c03-intake.json'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public-factory:
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public-c03-intake.json
+      candidate_run_id: '48897190045'
+      candidate_artifact: SOKNA-SCM-OPS-C03-PUBLIC-QA-NOT-INSTALL
