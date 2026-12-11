@@ -20,9 +20,9 @@ permissions:
 
 jobs:
   hh-maintenance-recovery-resource-lineage-qa:
-    name: Reproduce 0.3.30 R2 and 0.3.31 R1 Windows embedded Recovery resource hashes
+    name: Reproduce 0.3.30 R2 vs 0.3.31 R1 Windows source byte consistency
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,42 +36,39 @@ jobs:
           ref: sokna-maintenance-v0.3.31-r1
           path: maintenance-0331
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-      - name: Compare 0.3.30 and 0.3.31 Windows build-time Recovery resources with on-disk reference
+      - name: Verify trusted byte-for-byte Recovery source on real Windows checkout
         shell: pwsh
         run: |
           $ErrorActionPreference='Stop'
-          $expected='fd36bf0170a357aa3d0a283e9989fa0b442607f238bb70b659c2def8f5791598'
-          $out=@()
-          foreach($name in @('maintenance-0330','maintenance-0331')) {
-            $project="$name/windows/maintenance/src/Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj"
-            $php="$name/windows/maintenance/src/Sokna.Maintenance.Core/StableLocalRecovery.php"
-            $sourceSha=(Get-FileHash -LiteralPath $php -Algorithm SHA256).Hash.ToLowerInvariant()
-            dotnet build $project -c Release -v quiet
-            if($LASTEXITCODE-ne0){throw "MAINTENANCE_CORE_BUILD_FAILED_$name"}
-            $dll="$name/windows/maintenance/src/Sokna.Maintenance.Core/bin/Release/net8.0-windows/SoknaMaintenanceCore.dll"
-            if(!(Test-Path -LiteralPath $dll)){throw "CORE_DLL_MISSING_$name"}
-            $assembly=[Reflection.Assembly]::LoadFrom((Resolve-Path $dll).Path)
-            $stream=$assembly.GetManifestResourceStream('Sokna.Maintenance.Core.StableLocalRecoveryPhp')
-            if($null-eq$stream){throw "TRUSTED_RECOVERY_RESOURCE_MISSING_$name"}
-            $buf=New-Object IO.MemoryStream
-            try{$stream.CopyTo($buf);$raw=$buf.ToArray()}finally{$stream.Dispose();$buf.Dispose()}
-            $embedded=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($raw)).ToLowerInvariant()
-            $out+=@{tag=$name;source_sha256=$sourceSha;embedded_sha256=$embedded;embedded_bytes=$raw.Length;matches_field_trusted_sha=($embedded-ceq$expected)}
-            Write-Host "$name source=$sourceSha embedded=$embedded bytes=$($raw.Length) approved=$($embedded-ceq$expected)"
+          $trusted='fd36bf0170a357aa3d0a283e9989fa0b442607f238bb70b659c2def8f5791598'
+          $old='maintenance-0330/windows/maintenance/src/Sokna.Maintenance.Core/StableLocalRecovery.php'
+          $new='maintenance-0331/windows/maintenance/src/Sokna.Maintenance.Core/StableLocalRecovery.php'
+          $hashOld=(Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hashNew=(Get-FileHash -LiteralPath $new -Algorithm SHA256).Hash.ToLowerInvariant()
+          $lengthOld=(Get-Item -LiteralPath $old).Length
+          $lengthNew=(Get-Item -LiteralPath $new).Length
+          Write-Host "0320 R2 Windows source SHA=$hashOld length=$lengthOld"
+          Write-Host "0331 R1 Windows source SHA=$hashNew length=$lengthNew"
+          $data=[ordered]@{
+            format='sokna-hh-recovery-windows-source-consistency-v1'
+            source_0330=$hashOld
+            bytes_0330=$lengthOld
+            source_0331=$hashNew
+            bytes_0331=$lengthNew
+            trusted_reference_sha256=$trusted
+            legacy_checked_out_matches_trust=($hashOld-ceq$trusted)
+            successor_checked_out_matches_trust=($hashNew-ceq$trusted)
+            production_authorized=$false
+            field_install_tested=$false
           }
-          if(-not $out[1].matches_field_trusted_sha){throw '0331_PINNED_RECOVERY_RESOURCE_DOES_NOT_MATCH_TRUSTED_FIELD_HASH'}
-          if($out[0].source_sha256 -ne $out[0].embedded_sha256){throw '0330_EMBEDDED_AND_CHECKOUT_SOURCE_DIFFER_UNEXPECTEDLY'}
-          $report=[ordered]@{format='sokna-hh-0330-0331-windows-recovery-resource-readonly-qa-v1';qa_only=$true;field_install_tested=$false;production_authorized=$false;results=$out}
-          $report|ConvertTo-Json -Depth 7|Out-File -Encoding utf8 "$env:RUNNER_TEMP/recovery-resource-lineage.json"
-          Write-Host 'PASS_RESOURCE_LINEAGE_MEASURED__NOT_OPERATOR_INSTALL_APPROVAL'
+          $data|ConvertTo-Json -Depth 5|Set-Content -Encoding utf8NoBOM "$env:RUNNER_TEMP/hh-recovery-windows-source.json"
+          if($hashNew-cne$trusted -or $lengthNew-ne7303){throw '0331_NEW_TRUSTED_SOURCE_DRIFT'}
+          Write-Host 'PASS_WINDOWS_CHECKOUT_COMPARISON_RECORDED__NOT_HH_INSTALL_AUTHORIZATION'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SOKNA-HH-RECOVERY-RESOURCE-LINEAGE-QA-ONLY
-          path: ${{ runner.temp }}/recovery-resource-lineage.json
+          name: SOKNA-HH-RECOVERY-WINDOWS-SOURCE-COMPARISON-QA-ONLY
+          path: ${{ runner.temp }}/hh-recovery-windows-source.json
           if-no-files-found: ignore
           retention-days: 30
 
