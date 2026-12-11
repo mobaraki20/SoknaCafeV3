@@ -130,7 +130,10 @@ jobs:
               & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1') *> $log
               if($LASTEXITCODE-ne0){throw 'NATIVE_MATRIX_NONZERO'}
             } catch {
+              Write-Host ('NATIVE_FAIL_CATCH_TYPE '+$_.Exception.GetType().Name)
+              Write-Host ('NATIVE_FAIL_EXITCODE '+[string]$LASTEXITCODE)
               if(Test-Path $log){
+                Write-Host ('NATIVE_FAIL_LOG_LINES '+[string]@(Get-Content $log).Count)
                 $s=Get-Content $log -Raw
                 $codes=[regex]::Matches($s,'\b(?:R277_NATIVE_[A-Z0-9_]+|LOCAL_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
                 if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
