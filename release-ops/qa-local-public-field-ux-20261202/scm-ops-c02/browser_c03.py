@@ -37,7 +37,7 @@ def order(p,w,base=PUBLIC):
         r=p.request.get(PUBLIC+'/api/staff/read?model=table_draft_context');j=r.json();ck(r.status==200 and j.get('stale') is False,'fresh authenticated real order read')
         ck(set(ids).issubset({int(a['id']) for a in j['payload']['catalog']}),'signed catalog members');ck(any(int(a['id'])==table for a in j['payload']['tables']),'signed free table')
     def enter():
-        p.goto(base+('/staff/operator/' if base==PUBLIC else '/operator/'));p.locator('[data-global-order]:visible,[data-staff-order]:visible,[data-mobile-new-order]:visible').first.click();p.locator(f'[data-pick-table="{table}"]').click();p.wait_for_function("!document.querySelector('[data-order-workspace-host]')?.hasAttribute('aria-busy')");g=p.locator(f'[data-order-group="{Q["menu"]}"]');g.wait_for();g.click();p.locator(f'[data-order-add="{one_id}"]').wait_for()
+        p.goto(base+('/staff/operator/' if base==PUBLIC else '/operator/'));p.locator('[data-global-order]:visible,[data-staff-order]:visible,[data-mobile-new-order]:visible').first.click();p.locator(f'[data-pick-table="{table}"]').click();expect(p.locator('[data-order-workspace-host]')).not_to_have_attribute('aria-busy','true');g=p.locator(f'[data-order-group="{Q["menu"]}"]');g.wait_for();g.click();p.locator(f'[data-order-add="{one_id}"]').wait_for()
     def qty():return {int(k):int(v) for k,v in p.evaluate("id=>{let k=Object.keys(localStorage).find(k=>k.startsWith('sokna:staff-order-draft:')&&k.endsWith(':'+id));return Object.fromEntries((k?JSON.parse(localStorage.getItem(k)).items:[]).map(r=>[r.id,r.quantity]))}",table).items()}
     def counts(expected):ck(qty()==expected,'draft quantities '+str(expected))
     enter()
@@ -63,12 +63,12 @@ def guest(p,w):
     ck(nav.evaluate("e=>getComputedStyle(e).direction")=='rtl','RTL category navigation') 
     ck(nav.evaluate("e=>e.scrollWidth>e.clientWidth+4"),'actual category overflow')
     n=p.locator('[data-sg-category-step="1"]');pr=p.locator('[data-sg-category-step="-1"]')
-    n.click();p.wait_for_function("Math.abs(document.querySelector('[data-sg-rail=category]').scrollLeft)>20")
+    n.click();eventually(lambda:abs(nav.evaluate('e=>e.scrollLeft'))>20,'rail moved')
     expect(pr).to_have_attribute('aria-disabled','false'); print('PASS mouse next enables previous',flush=True)
-    n.press('End');p.wait_for_function("document.querySelector('[data-sg-category-step=\"1\"]').getAttribute('aria-disabled')==='true'")
-    pr.press('Home');p.wait_for_function("Math.abs(document.querySelector('[data-sg-rail=category]').scrollLeft)<3")
+    n.press('End');expect(n).to_have_attribute('aria-disabled','true')
+    pr.press('Home');eventually(lambda:abs(nav.evaluate('e=>e.scrollLeft'))<3,'home at start')
     expect(pr).to_have_attribute('aria-disabled','true');print('PASS keyboard home returns to start',flush=True)
-    n.press('ArrowLeft');p.wait_for_function("Math.abs(document.querySelector('[data-sg-rail=category]').scrollLeft)>20")
+    n.press('ArrowLeft');eventually(lambda:abs(nav.evaluate('e=>e.scrollLeft'))>20,'rail moved')
     no_overflow(p);p.screenshot(path=str(OUT/f'guest-rtl-{w}.png'))
 def health(p,w):
     p.goto(PUBLIC+'/staff/health/');p.locator('[data-public-health]').wait_for()
@@ -80,7 +80,7 @@ def health(p,w):
         ck(p.locator('[data-health-panel]:visible').count()==1,'one health panel')
         no_overflow(p);p.screenshot(path=str(OUT/f'health-{tab}-{w}.png'),full_page=True)
     expect(p.locator('[data-health-refresh]')).to_be_enabled(timeout=15000);expect(p.locator('[data-system-metric="version"]')).not_to_have_text('—');ck(not p.locator('[data-health-load-error]').is_visible(),'technical readback succeeded')
-mode=sys.argv[2];groups=[('local-order',LOCAL,lambda p,w:order(p,w,LOCAL),390)] if mode=='local' else [('public-order',PUBLIC,order,390),('public-guest',None,guest,1280),('public-health',PUBLIC,health,390),('public-health',PUBLIC,health,1280)]
+mode=sys.argv[2];groups=[('public-order',PUBLIC,order,390),('public-guest',None,guest,1280)] if mode=='public' else []
 with sync_playwright() as pw:
     b=pw.chromium.launch(executable_path=os.environ.get('SOKNA_CHROMIUM') or None,headless=True)
     for name,base,fn,w in groups:

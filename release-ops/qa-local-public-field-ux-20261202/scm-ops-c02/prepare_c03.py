@@ -54,7 +54,11 @@ a=b"// An abandoned relay tick never finished its worker. Treat only this"
 z=b"$normalized['trigger_key']==='public.relay_sync'&&$interrupted"
 assert old.count(a)==old.count(z)==1
 new=old.replace(a,b"// An abandoned relay or maintenance tick never finished its worker. Treat only this").replace(z,b"in_array($normalized['trigger_key'],['public.relay_sync','maintenance.health'],true)&&$interrupted")
-assert H(new)=='538e2672997e6a1d09a20a6bf7888b0d1d0390dfe8b945de3165607ff2b9f3bc'
+old_lock=b"$lockName=$this->lockName($requestId);if(!$this->acquireLock($lockName))continue;"
+new_lock=b"$lockName=$this->lockName($requestId);\n            // MariaDB named locks are reentrant on their owning connection.\n            // Maintenance must not recover its own running receipt (or any live owner).\n            $held=$this->pdo->prepare('SELECT IS_USED_LOCK(?)');$held->execute([$lockName]);\n            if($held->fetchColumn()!==null||!$this->acquireLock($lockName))continue;"
+assert new.count(old_lock)==1
+new=new.replace(old_lock,new_lock)
+assert H(new)=='404971503c6dbebf88e8ba0425c52f41f0f1bb39a8c3db0020b0bde428891358'
 f.write_bytes(new)
 records['runtime_repair']={'path':str(f.relative_to(d)),'before':H(old),'after':H(new),'local_source_tree':tree({p.relative_to(d).as_posix():p.read_bytes() for p in d.rglob('*') if p.is_file()})}
 (proof/'source.json').write_text(json.dumps({'status':'PASS_EXACT_SOURCE_REPLAY','scope':'source candidate only, not package qualification','records':records}))
