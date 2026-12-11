@@ -25,6 +25,39 @@
           "migration_count": 8
         }
       }
+    },
+    "HH-231HH-N08-20261211": {
+      "status": "SOURCE_INTEGRITY_VERIFIED_QA_ONLY__FIELD_AND_OPERATOR_RELEASE_PENDING",
+      "authority": "https://github.com/mobaraki20/SoknaCafeV3/pull/113",
+      "sources": {
+        "local": {
+          "file": "LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip",
+          "artifact_id": 16515552746,
+          "producer_run_id": 48771429669,
+          "zip_sha256": "579c20eeaad0dc52c27ee8a7d1497ced925e1285ab914619dc8f9b998c33edde",
+          "web_zip_sha256": "09de906dc119462c5b0d720fc9a571fe249cdc52d6ad32a6458ae374cf1eb7b2",
+          "source_tree_sha256": "538140946bf88eef3cca9450941866890550013b05b18858545c77d98edc9af6",
+          "file_count": 629,
+          "original_version": "3.0.0-g6.2-workspace.231hh-n08-retired-history-compat-20261211",
+          "migration_count": 94,
+          "added_migration_count": 0,
+          "supported_baseline_tree_sha256": "55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0",
+          "historical_retired_sql_versions": [
+            "0079_cafe_staff_initial_accounts",
+            "0081_mohammad_buyer_inventory_expenses"
+          ],
+          "maintenance_minimum": "0.3.31",
+          "maximum_maintenance_version": null,
+          "exact_native_lab_run_id": 48772446830,
+          "both_windows_native_activation_and_independent_restore": "PASS_DISPOSABLE_LAB_ONLY",
+          "same_zip_factory_qa_run_id": 48771429669,
+          "independent_join_run_id": 48774482517,
+          "field_install_verified": false,
+          "final_operator_zip_exact_bytes_qualified": false,
+          "operator_release_authorized": false,
+          "production_authorized": false
+        }
+      }
     }
   }
 }
