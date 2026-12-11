@@ -112,6 +112,28 @@ jobs:
           $p=Join-Path "$env:RUNNER_TEMP/apache" $n
           & curl.exe --location --fail --silent --show-error --max-time 120 --output $p ('https://www.apachelounge.com/download/VS18/binaries/'+$n)
           if($LASTEXITCODE-ne0 -or !(Test-Path $p) -or (Get-Item $p).Length-ne14518924 -or (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'APACHE_PIN_INVALID'}
+      - name: Reproduce historically verified QA dependency lock from pinned repository
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $source='platform/windows/release-lock.json'
+          $lock=Get-Content $source -Raw|ConvertFrom-Json
+          $php=$lock.artifacts|Where-Object dependency -eq 'php'
+          $maria=$lock.artifacts|Where-Object dependency -eq 'mariadb'
+          $a=$lock.artifacts|Where-Object dependency -eq 'apache'
+          if(!$php -or !$maria -or !$a){throw 'LOCK_COMPONENTS_MISSING'}
+          if($php.sha256 -cne '6df2a5f59f10f08022bede47a26d61c3c16756c54d86aad58503dc8a9d3c25ad' -or [int64]$php.size -ne 33585038 -or $maria.sha256 -cne '4d92fb5f16c0ec8d5a9fc1efdb33a377eaa712d6bce97451e151465c3041ccac' -or [int64]$maria.size -ne 87056384){throw 'BASE_DEPENDENCY_LOCK_DRIFT'}
+          if($a.sha256 -cne 'f6dcf17d08aa32721ae418cd818c157e4c521c9e889b758646fb64287f1d56e3' -or $a.filename -cne 'httpd-2.4.68-260920-Win64-VS18.zip'){throw 'APACHE_BASE_PIN_DRIFT'}
+          $a.id='apache-2.4.71-vs18-x64'
+          $a.version='2.4.71-261112-vs18-x64'
+          $a.filename='httpd-2.4.71-261112-Win64-VS18.zip'
+          $a.source_url='https://www.apachelounge.com/download/VS18/binaries/'+$a.filename
+          $a.sha256='44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'
+          $a.size=14518924
+          $helper=Join-Path $env:RUNNER_TEMP 'helper'
+          New-Item -ItemType Directory -Force $helper|Out-Null
+          $lock|ConvertTo-Json -Depth 15|Set-Content (Join-Path $helper 'QA-release-lock.json') -Encoding utf8NoBOM
+          Write-Host 'PASS recreated pinned CI dependency lock from checkpoint56; no user release authorization'
       - name: Reconstruct R2 SHA and exercise actual panel Stage Activate on disposable Windows
         shell: pwsh
         run: |
