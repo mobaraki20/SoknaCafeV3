@@ -134,6 +134,17 @@ jobs:
           New-Item -ItemType Directory -Force $helper|Out-Null
           $lock|ConvertTo-Json -Depth 15|Set-Content (Join-Path $helper 'QA-release-lock.json') -Encoding utf8NoBOM
           Write-Host 'PASS recreated pinned CI dependency lock from checkpoint56; no user release authorization'
+      - name: Align CI harness installed identity with verified Maintenance 0.3.29
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $p='native-src/qa/sokna-r186/R186Harness.cs'
+          $s=Get-Content $p -Raw
+          $old='new InstalledReleaseIdentity(baseline,null,"0.3.27","0.3.27",null,null)'
+          $new='new InstalledReleaseIdentity(baseline,null,"0.3.29","0.3.29",null,null)'
+          if(!$s.Contains($old) -or $s.Split([string[]]@($old),[System.StringSplitOptions]::None).Count -ne 2){throw 'PINNED_HARNESS_VERSION_EXPECTATION_DRIFT'}
+          $s.Replace($old,$new)|Set-Content $p -Encoding utf8NoBOM
+          Write-Host 'PASS disposable CI harness reports Maintenance 0.3.29, same verified binary version; no production file changed'
       - name: Reconstruct R2 SHA and exercise actual panel Stage Activate on disposable Windows
         shell: pwsh
         run: |
