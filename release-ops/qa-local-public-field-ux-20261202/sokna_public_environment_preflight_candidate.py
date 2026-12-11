@@ -38,10 +38,17 @@ s=once(s,"        $status=$this->updateStatus(20);\n        if(($status['routine
 # Gate new activation only; never interfere with pending commit/repair/rollback.
 s=once(s,"        if(!$this->routineUpdateSupported($status)){\n            $body=$this->client->post('/api/v1/local/update/activate',[])","        $environmentState=(array)($status['routine_update']??[]);\n        if(($environmentState['pending_verification']??null)===null&&($environmentState['activation_journal']??null)===null&&($environmentState['db_forward_fence']??null)===null){\n            $this->client->requirePublicUpdateEnvironment($status);\n        }\n        if(!$this->routineUpdateSupported($status)){\n            $body=$this->client->post('/api/v1/local/update/activate',[])")
 f.write_text(s)
-print('PASS exact HH source pins; 2 files modified, 1 new compatibility gate; no package or migration changes')
+# Local uses explicit require_once, not an autoloader.
+boot=root/'bootstrap.php'
+assert H(boot.read_bytes())=='c569a82d2f08e502387a504c414ac0ed4ecd62f2f89e540c6fbcd43ee124f750'
+boot.write_text(once(boot.read_text(), "require_once __DIR__ . '/src/Domain/PublicEdge/PublicEdgeSyncClient.php';", "require_once __DIR__ . '/src/Domain/PublicEdge/PublicUpdateEnvironmentPreflight.php';\nrequire_once __DIR__ . '/src/Domain/PublicEdge/PublicEdgeSyncClient.php';"))
+print('PASS exact HH source pins; 3 files modified, 1 new compatibility gate; no package or migration changes')
+print('bootstrap.php', H(boot.read_bytes()))
 for n in [*files,new.name]:print(n,H((p/n).read_bytes()))
 
 if len(sys.argv)>2:
     target=P(sys.argv[2]);target.write_text(TEST, encoding="utf-8")
     for n in [*files,new.name]:subprocess.run(["php8.3","-l",str(p/n)],check=True)
     subprocess.run(["php8.3",str(target),str(root)],check=True)
+    subprocess.run(["php8.3","-l",str(boot)],check=True)
+    subprocess.run(["php8.3","-r",'require $argv[1]; if(!class_exists("Sokna\\Local\\Domain\\PublicEdge\\PublicUpdateEnvironmentPreflight",false)) throw new RuntimeException("environment class not registered by actual bootstrap"); echo "PASS actual bootstrap class registration\\n";',str(boot)],check=True)
