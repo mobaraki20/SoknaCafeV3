@@ -1,0 +1,80 @@
+name: SCM-OPS C04 exact Public native qualification
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths:
+      - '.github/workflows/sokna-scm-ops-c04-public-native.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_native_c04.py'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_native_adapter_c04.py'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_clean_c04.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public-native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [clean, routine, emergency]
+    env:
+      SOKNA_DB_BACKUP_QA: 'YES'
+      QA_PROFILE: registered-transition
+      QA_ROUTE: ${{ matrix.route }}
+      UPDATE_SHA: ae88fb5a074638482b52160b4b941c360453ccecf773f65c7bab5322c3370c1a
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-SCM-OPS-C03-PUBLIC-QA-NOT-INSTALL
+          run-id: 48897190045
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          run-id: 47892289451
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/origin-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          run-id: 48897360216
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/gate
+      - name: PHP 8.3 and MariaDB native dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring mariadb-client
+      - name: Exact source and archive provenance
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_native_c04.py
+      - name: Real native install or stage activate restart restore commit
+        run: |
+          set -euo pipefail
+          if test "$QA_ROUTE" = clean; then
+            python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_clean_c04.py
+          else
+            python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_native_adapter_c04.py
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C04-PUBLIC-${{ matrix.route }}-NATIVE-RECEIPT-ONLY
+          path: |
+            ${{ runner.temp }}/transition-receipt.json
+            ${{ runner.temp }}/clean-acceptance.json
+          if-no-files-found: warn
+          retention-days: 90
