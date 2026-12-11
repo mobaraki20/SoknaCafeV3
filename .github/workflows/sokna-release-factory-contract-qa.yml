@@ -8,6 +8,7 @@ on:
       - '.github/workflows/sokna-release-candidate-gate.yml'
       - '.github/workflows/sokna-release-factory.yml'
       - '.github/workflows/sokna-release-factory-contract-qa.yml'
+      - 'release-ops/field/**'
       - 'release-ops/local_overlay_field_gate.py'
       - 'release-ops/tests/test_local_overlay_field_gate.py'
       - 'release-ops/local-231hh-home-field-candidate-20261211.json'
@@ -18,6 +19,36 @@ permissions:
   actions: read
 
 jobs:
+  hh-active-slot-windows-diagnostic-qa:
+    name: HH physical recovery slot read-only diagnostic on Windows synthetic junction
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run diagnostic against disposable Windows junction and verify zero SOKNA mutations
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'SOKNA-HH-SYNTHETIC-FIELD-QA'
+          $slot = Join-Path $root 'LocalWeb\releases\fixture-a'
+          $web = Join-Path $root 'Web'
+          $persist = Join-Path $root 'LocalWeb\persistent\public'
+          New-Item -ItemType Directory -Force -Path (Join-Path $slot 'public') | Out-Null
+          New-Item -ItemType Directory -Force -Path $persist | Out-Null
+          [IO.File]::WriteAllText((Join-Path $slot 'public\local-recovery.php'), 'synthetic-only-unalterable-fixture')
+          [IO.File]::WriteAllText((Join-Path $persist 'local-recovery.php'), 'synthetic-only-unalterable-fixture')
+          New-Item -ItemType Junction -Path $web -Target $slot | Out-Null
+          $before = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $slot 'public\local-recovery.php')).Hash
+          $out = Join-Path $env:RUNNER_TEMP 'hh-active-slot-readonly.json'
+          & .\release-ops\field\Collect-HH-ActiveSlot-ReadOnly.ps1 -InstallRoot $root -OutputFile $out
+          $report = Get-Content -LiteralPath $out -Raw | ConvertFrom-Json
+          if (-not $report.active_slot.same_target_as_web_junction) { throw 'ACTIVE_JUNCTION_TARGET_NOT_ATTESTED' }
+          if (-not $report.active_slot.present) { throw 'ACTIVE_OVERLAY_NOT_FOUND' }
+          if ($report.both_trusted_at_snapshot -or $report.production_authorized) { throw 'SYNTHETIC_FIXTURE_WAS_INCORRECTLY_ADMITTED' }
+          if ($report.host_mutation_performed) { throw 'DIAGNOSTIC_FALSELY_CLAIMS_MUTATION' }
+          $after = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $slot 'public\local-recovery.php')).Hash
+          if ($before -ne $after) { throw 'DIAGNOSTIC_CHANGED_FIXTURE' }
+          Write-Host 'PASS_HH_ACTIVE_SLOT_READONLY_WINDOWS_JUNCTION_QA__NOT_FIELD_INSTALL_ACCEPTANCE'
   build-synthetic:
     name: Create tiny fake candidate ZIP + post-build SHA receipt in SAME GitHub run
     runs-on: ubuntu-24.04
