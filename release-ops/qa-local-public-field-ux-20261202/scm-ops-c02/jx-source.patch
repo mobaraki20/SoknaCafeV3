@@ -1,0 +1,600 @@
+--- a/assets/product-ui.css
++++ b/assets/product-ui.css
+@@ -6871,3 +6871,10 @@
+ @media(max-width:980px){
+   .sc-shell__calendar-wrap .sc-shell__calendar-panel{position:fixed;left:12px;right:auto;top:64px;bottom:auto;width:min(360px,calc(100vw - 24px));max-height:calc(100dvh - 80px);margin:0}
+ }
++
++/* Public system workspace: reuse Local panel styling, with long technical values contained. */
++[data-public-health] .sc-system-health-panel,[data-public-health] .sc-system-health-panel>.sc-card__body,[data-public-health] .sc-public-health__metric,[data-public-health] .sc-public-health__row>*{min-inline-size:0}
++[data-public-health] .sc-public-health__metric{padding:12px 14px;border-radius:var(--sc-radius-md,10px);background:var(--sc-surface-subtle)}
++[data-public-health] .sc-public-health__metric strong,[data-public-health] .sc-public-health__metric small,[data-public-health] .sc-public-health__row>*{overflow-wrap:anywhere}
++[data-public-health] .sc-public-health__metrics:not(.sc-public-health__metrics--simple){grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr))}
++[data-public-health] .sc-system-health-panel .sc-section-head p{margin-block:4px 0}
+--- a/assets/scds/guest.css
++++ b/assets/scds/guest.css
+@@ -694,3 +694,12 @@
+  body.sg-body:not(.sg-v-featured-spotlight):not(.sg-v-featured-grid) .sg-featured-rail-shell .sg-featured-rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;grid-auto-columns:auto;overflow:visible;scroll-snap-type:none;padding:2px 0 6px}
+  body.sg-body:not(.sg-v-featured-spotlight):not(.sg-v-featured-grid) .sg-featured-rail-shell .sg-featured-card{grid-template-columns:minmax(100px,35%) minmax(0,1fr)}
+ }
++
++/* OPS-07 category rail: discoverable controls, without page-level overflow. */
++.sg-category-rail{gap:4px;box-sizing:border-box;min-inline-size:0}
++.sg-category-rail .sg-category-scroll{flex:0 0 32px;inline-size:32px;block-size:40px;display:grid;place-items:center;padding:0;border:1px solid var(--sg-line);border-radius:10px;background:var(--sg-surface);color:var(--sg-text);font:700 26px/1 sans-serif;cursor:pointer;touch-action:manipulation}
++.sg-category-rail .sg-category-scroll[hidden]{display:none}
++.sg-category-rail .sg-category-scroll[aria-disabled="true"]{opacity:.42;cursor:default}
++.sg-category-rail .sg-category-scroll:focus-visible{outline:2px solid var(--sg-primary);outline-offset:1px}
++/* Retain the full touch rail on touch-only devices; desktop controls remain on hybrids with a mouse. */
++@media (any-hover:none) and (any-pointer:coarse){.sg-category-rail .sg-category-scroll{display:none}}
+--- a/assets/scds/guest.js
++++ b/assets/scds/guest.js
+@@ -450,14 +450,66 @@
+     else if (linkRect.right > navRect.right - margin) delta = linkRect.right - navRect.right + margin;
+     if (Math.abs(delta) > 1) nav.scrollBy({left:delta, behavior:'smooth'});
+   };
++  // OPS-07: explicit category navigation for mouse and keyboard, preserving touch scrolling.
++  qa('[data-sg-rail="category"]').forEach((nav) => {
++    const rail = nav.closest('.sg-category-rail');
++    if (!rail) return;
++    const makeButton = (step, label) => {
++      const button = document.createElement('button');
++      button.type = 'button'; button.className = 'sg-category-scroll';
++      button.dataset.sgCategoryStep = String(step); button.hidden = true;
++      button.setAttribute('aria-label', label); button.title = label;
++      button.textContent = step < 0 ? '›' : '‹';
++      return button;
++    };
++    const prev = makeButton(-1, 'دسته‌های قبلی');
++    const next = makeButton(1, 'دسته‌های بعدی');
++    nav.before(prev); nav.after(next);
++    const rtl = () => getComputedStyle(nav).direction === 'rtl';
++    const range = () => Math.max(0, nav.scrollWidth - nav.clientWidth);
++    const offset = () => Math.max(0, Math.min(range(), rtl() ? -nav.scrollLeft : nav.scrollLeft));
++    const update = () => {
++      // Measure against the full rail to avoid a self-sustaining overflow caused by buttons.
++      const overflow = nav.scrollWidth > rail.clientWidth - 4 + 1;
++      prev.hidden = next.hidden = !overflow;
++      prev.textContent = rtl() ? '›' : '‹'; next.textContent = rtl() ? '‹' : '›';
++      prev.setAttribute('aria-disabled', String(offset() <= 2));
++      next.setAttribute('aria-disabled', String(offset() >= range() - 2));
++    };
++    const move = (step, edge = false) => {
++      const goal = edge ? (step < 0 ? 0 : range()) : offset() + step * Math.max(80, nav.clientWidth * .8);
++      nav.scrollTo({left: (rtl() ? -1 : 1) * Math.max(0, Math.min(range(), goal)),
++        behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
++    };
++    [prev,next].forEach((button) => button.addEventListener('click', () => {
++      if (button.getAttribute('aria-disabled') !== 'true') move(Number(button.dataset.sgCategoryStep));
++    }));
++    nav.addEventListener('scroll', update, {passive:true});
++    nav.addEventListener('focusin', (event) => {
++      if (event.target.matches('[data-sg-category-link]')) revealCategoryLink(event.target);
++    });
++    rail.addEventListener('keydown', (event) => {
++      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
++      if (range() <= 2) return;
++      event.preventDefault();
++      const step = event.key === 'Home' ? -1 : event.key === 'End' ? 1 : (event.key === 'ArrowLeft' ? (rtl() ? 1 : -1) : (rtl() ? -1 : 1));
++      move(step, event.key === 'Home' || event.key === 'End');
++    });
++    // Native horizontal trackpad and Shift-wheel scrolling remain available.
++    if ('ResizeObserver' in globalThis) {
++      const observer = new ResizeObserver(update); observer.observe(rail); observer.observe(nav);
++    } else globalThis.addEventListener('resize', update, {passive:true});
++    document.fonts?.ready?.then(update); update();
++  });
+   const setActiveCategory = (key, reveal = false) => {
+-    let activeLink = null;
++    let activeLink = null, activeChanged = false;
+     categoryLinks.forEach((link) => {
+       const active = String(link.dataset.sgCategoryLink || '') === String(key || 'all');
++      if (active && !link.classList.contains('is-active')) activeChanged = true;
+       link.classList.toggle('is-active', active);
+       if (active) { link.setAttribute('aria-current', 'true'); activeLink = link; } else link.removeAttribute('aria-current');
+     });
+-    if (reveal && activeLink) revealCategoryLink(activeLink);
++    if (reveal && activeLink && activeChanged) revealCategoryLink(activeLink);
+   };
+   categoryLinks.forEach((link) => link.addEventListener('click', () => setActiveCategory(link.dataset.sgCategoryLink || 'all')));
+   if ('IntersectionObserver' in globalThis && categories.length) {
+--- a/assets/staff-app/hall-workspace.js
++++ b/assets/staff-app/hall-workspace.js
+@@ -473,7 +473,25 @@
+  if(!rounds.some(r=>Number(r.order_id)===orderId))return;
+  await reprintPreparationRound(orderId);
+ }
+-async function reprintCustomerReceiptFromMenu(){const receipts=Array.isArray(financeAccount?.receipts)?financeAccount.receipts:[];if(!receipts.length){toast('هنوز فیش مشتری ثبت‌شده‌ای برای چاپ مجدد وجود ندارد.','warning','چاپ مجدد');return}let settlementId=Number(receipts[0].id||0);if(receipts.length>1){const picked=await SoknaUI.choose('فیش مشتری',receipts.map(r=>({label:`${r.invoice_number||'فیش مشتری'} · ${money(r.total||0)}`,value:String(r.id)})),{message:'کدام سند دوباره چاپ شود؟'});if(picked===null)return;settlementId=Number(picked||0)}if(settlementId<1)return;const j=await financeMutate({action:'receipt_reprint',settlement_id:settlementId,request_id:clientRequestId('receipt-reprint')});const st=String(j.result?.status||'');if(st==='blocked')toast('درخواست ثبت شد اما مقصد چاپ آماده نیست؛ وضعیت چاپ را بررسی کن.','warning','فیش مشتری');else toast('فیش مشتری برای چاپ مجدد ارسال شد.','success','فیش مشتری')}
++async function reprintCustomerReceiptFromMenu(){const receipts=Array.isArray(financeAccount?.receipts)?financeAccount.receipts:[];if(!receipts.length){toast('هنوز فیش مشتری ثبت‌شده‌ای برای چاپ مجدد وجود ندارد.','warning','چاپ مجدد');return}let settlementId=Number(receipts[0].id||0);if(receipts.length>1){const picked=await SoknaUI.choose('فیش مشتری',receipts.map(r=>({label:`${r.invoice_number||'فیش مشتری'} · ${money(r.total||0)}`,value:String(r.id)})),{message:'کدام سند دوباره چاپ شود؟'});if(picked===null)return;settlementId=Number(picked||0)}if(settlementId<1)return;const submit=()=>financeMutate({action:'receipt_reprint',settlement_id:settlementId});const j=navigator.locks?.request?await navigator.locks.request('sokna:receipt-reprint:'+settlementId,{ifAvailable:true},lock=>{if(!lock)throw new Error('درخواست چاپ در تب دیگر در جریان است.');return submit();}):await submit();const st=String(j.result?.status||'');if(st==='blocked')toast('درخواست ثبت شد اما مقصد چاپ آماده نیست؛ وضعیت چاپ را بررسی کن.','warning','فیش مشتری');else toast('فیش مشتری برای چاپ مجدد ارسال شد.','success','فیش مشتری')}
++let previewPrintBusy=false,lastPreviewIntent=0;
++const openPreviewAvailable=()=>canCashier&&featureSettlement&&mutationsAllowed()&&Number(financeAccount?.remaining_total||0)>0&&transport?.canPrintOpenAccount?.()===true;
++async function printCustomerReceiptFromMenu(){
++ if(!openPreviewAvailable())return reprintCustomerReceiptFromMenu();
++ if(previewPrintBusy||Date.now()-lastPreviewIntent<800)return;lastPreviewIntent=Date.now();
++ const sessionId=Number(account?.table?.session_id||0),a=financeAccount;
++ if(sessionId<1||!a||Number(a.session?.id||0)!==sessionId||!String(a.signature||'').trim()){toast('حساب مالی به‌روز نیست؛ ابتدا حساب را دوباره باز کنید.','warning','صورتحساب اولیه');return;}
++ previewPrintBusy=true;
++ try{
++  const submit=()=>financeMutate({action:'account_preview_print',session_id:sessionId,expected_session_id:sessionId,expected_remaining_total:Number(a.remaining_total),expected_signature:String(a.signature)});
++  // Use browser's same-origin lock when supported; the persisted command remains
++  // the source of truth for retries. No new request while another tab owns the lock.
++  const result=navigator.locks?.request?await navigator.locks.request('sokna:account-preview:'+sessionId,{ifAvailable:true},lock=>{if(!lock)throw new Error('درخواست چاپ در تب دیگر در جریان است.');return submit();}):await submit();
++  const status=String(result.result?.status||'');
++  if(status==='blocked')toast('صورتحساب اولیه ثبت شد اما مقصد چاپ آماده نیست. وضعیت چاپ را بررسی کنید.','warning','صورتحساب اولیه');
++  else toast('صورتحساب اولیه (بدون ثبت تسویه) برای چاپ ارسال شد.','success','صورتحساب اولیه');
++ }finally{previewPrintBusy=false;}
++}
+ function closePrintMenu(){const menu=accountPane.querySelector('[data-account-print-menu]'),toggle=accountPane.querySelector('[data-account-print-toggle]');if(menu)menu.hidden=true;if(toggle)toggle.setAttribute('aria-expanded','false')}
+ let accountLoadSeq=0,hallLoadSeq=0;
+ async function loadFinanceAccount(sessionId,loadSeq=accountLoadSeq){
+@@ -781,7 +799,7 @@
+  const hint=!ready?lockedHint:(hasGrant&&!canCorrect?'اصلاح تخفیف مانده در اختیار مدیر مالی است.':(hasGrant?'اصلاح تخفیف مانده':'تخفیف'));
+  return `<button class="sc-button sc-button--secondary sui-account-action ${financial.discount>0||hasGrant?'has-discount':''}" type="button" data-account-discount ${canCorrect?'data-account-discount-correct':''} ${disabled?'disabled':''} title="${esc(hint)}">${uiIcon('tag')}<span>${esc(label)}</span></button>`;
+ }
+-function renderAccount(){const currentBill=accountPane.querySelector('.sc-hall-bill-lines');if(currentBill)accountBillScrollTop=currentBill.scrollTop;if(!account?.table){renderAccountEmpty();return}const t=account.table;if(!Number(t.session_id)){renderAccountEmpty(canOrder?'این میز آزاد است؛ با انتخاب «ثبت سفارش» حساب آن باز می‌شود.':'این میز آزاد است.');if(canOrder){const b=actionButton('ثبت سفارش',()=>openOrder(t.id,'hall-free'),'primary');accountPane.querySelector('.sc-hall-account__empty').append(b)}return}const lastOrder=t.last_order_at?`آخرین سفارش ${ago(t.last_order_at)}`:'هنوز سفارش تأییدشده‌ای ندارد',hasAccounted=Boolean((account.order_rounds||[]).length||(account.lines||[]).length||financeAccount?.fully_credited_empty),canMove=canOrder&&featureTableMove&&!tableMovePending&&tableMoveUncertainSessionId!==Number(t.session_id||0)&&Number(t.pending_order_count||0)===0&&moveTargets(t).length>0,financial=financeSummary(t),financeReady=canCashier&&featureSettlement&&Boolean(financeAccount)&&hasAccounted,lockedHint=financeError||'حساب مالی آماده نیست.',prepAvailable=canOrder&&(account.order_rounds||[]).some(r=>Number(r.order_id)>0&&String(r.status||'accounted')==='accounted'),customerAvailable=canCashier&&Array.isArray(financeAccount?.receipts)&&financeAccount.receipts.length>0,showPrint=featureReprint&&(canOrder||canCashier),liveTable=(snap?.tables||[]).find(x=>Number(x.id)===Number(t.id))||t,st=tableOperationalState(liveTable),recovery=settlementRecoveryBySession.get(Number(t.session_id||0))||null,alert='',summary=`<div class="sc-hall-payable sui-account-summary${financial.discount>0?' is-discounted':''}">${financial.discount>0?`<div class="sc-hall-summary-row"><span>${Number(financeAccount?.receipt_count||0)>0?'جمع اقلام پرداخت‌نشده':'جمع اقلام'}</span><b>${money(financial.gross)}</b></div><div class="sc-hall-summary-row is-discount"><span>تخفیف ${esc(financial.discountLabel)}</span><b>− ${money(financial.discount)}</b></div>`:''}${financial.tax>0?`<div class="sc-hall-summary-row is-tax"><span>مالیات</span><b>+ ${money(financial.tax)}</b></div>`:''}<div class="sc-hall-summary-row is-payable"><span>${esc(financial.label)}</span><strong>${payableMoney(financial.amount)}</strong></div>${financial.paid>0?`<div class="sc-hall-summary-row is-paid"><span>پرداخت‌شده تا این لحظه</span><b>${money(financial.paid)}</b></div>`:''}</div>`,discountType=String(discountDraftType||financeAccount?.session?.discount_type||'percent'),discountValue=Number(financeAccount?.session?.discount_value||0),discountPopover='';accountPane.innerHTML=`<div class="sc-hall-account-card sui-account-panel"><header class="sc-hall-account-head sui-account-head is-selected"><div class="sc-hall-account-number sui-account-table-badge"><small>میز</small><strong>${L.integer(t.table_number||t.id)}</strong></div><div class="sc-hall-account-copy sui-account-identity"><strong class="sc-hall-account-title">حساب میز</strong><div class="sc-hall-account-context sui-account-meta">${String(t.zone_label||'').trim()?`<span>${esc(t.zone_label)}</span><i></i>`:''}<span class="is-emphasis">${esc(duration(t.started_at))}</span></div></div><div class="sc-hall-account-head-actions">${canMove?'<button class="sc-button sc-button--secondary sc-hall-context-action" type="button" data-account-move>تغییر میز</button>':''}${showPrint?`<div class="sc-hall-print-control" data-account-print-control><button class="sc-icon-button sc-hall-print-trigger" type="button" data-account-print-toggle aria-label="چاپ مجدد" aria-haspopup="menu" aria-expanded="false">${uiIcon('print')}</button><div class="sc-hall-print-menu" data-account-print-menu role="menu" hidden><button type="button" role="menuitem" data-account-print-preparation ${prepAvailable?'':'disabled'}><span>فیش آماده‌سازی</span><small>چاپ مجدد فیش ثبت‌شده</small></button><button type="button" role="menuitem" data-account-print-customer ${customerAvailable?'':'disabled'}><span>فیش مشتری</span><small>${customerAvailable?'چاپ مجدد فیش ثبت‌شده':'هنوز فیش مشتری برای این حساب ثبت نشده'}</small></button></div></div>`:''}<button class="sc-icon-button" type="button" data-account-close aria-label="بستن حساب">×</button></div></header>${alert}${accountNotices()}<section class="sc-hall-bill sui-account-content"><div class="sc-hall-bill-head sui-account-section-head"><strong>نوبت‌های سفارش</strong><span>${L.integer((account.lines||[]).length)} قلم · ${L.integer((account.lines||[]).reduce((n,l)=>n+Number(l.quantity||0),0))} عدد${account.order_rounds?.length?` · ${L.integer(account.order_rounds.length)} نوبت`:''}</span></div><div class="sc-order-cart__columns sc-account-columns" aria-hidden="true"><span>آیتم</span><span>تعداد</span><span>مبلغ</span></div><div class="sc-hall-bill-lines">${pendingAccountSummary()}${accountRounds()}</div></section><footer class="sc-hall-checkout sui-account-footer">${summary}${discountPopover}<div class="sc-hall-account-actions sui-account-actions">${canCashier&&featureSettlement?`<button class="sc-button sui-account-action is-primary" type="button" data-account-settle ${financeReady?'':`disabled title="${esc(lockedHint)}"`}>${uiIcon('ticket')}<span>تسویه</span></button>`:''}${canCashier&&featureDiscount?renderDiscountAction(financeReady,lockedHint,financial):''}${canOrder?`<button class="sc-button sc-button--secondary sui-account-action is-soft" type="button" data-account-order>${uiIcon('add')}<span>افزودن سفارش</span></button>`:''}</div>${financeReady&&recovery?`<div class="sc-hall-settlement-recovery"><div><strong>تسویه نیازمند پیگیری است</strong><small>${esc(recovery.message||'تلاش قبلی کامل نشد.')}</small></div><button class="sc-button sc-button--secondary" type="button" data-account-followup-open>ادامه پیگیری</button></div>`:''}</footer></div>`;accountPane.querySelector('[data-account-close]')?.addEventListener('click',()=>closeSelectedAccount());accountPane.querySelectorAll('[data-pending-approve],[data-pending-reject]').forEach(b=>b.addEventListener('click',e=>{const oid=Number(e.currentTarget.dataset.pendingApprove||e.currentTarget.dataset.pendingReject||0),tid=Number(e.currentTarget.dataset.pendingTable||0),order=(account?.pending_orders||[]).find(o=>Number(o.id)===oid);if(!order||tid!==Number(account?.table?.id||0))return;SoknaUI.busy(e.currentTarget,()=>setPendingOrderStatus({...order,table_id:tid},e.currentTarget.hasAttribute('data-pending-reject')?'cancelled':'accounted')).catch(err=>actionError(err,'تعیین تکلیف سفارش انجام نشد'))}));accountPane.querySelector('[data-price-details]')?.addEventListener('click',openAccountPriceChanges);accountPane.querySelector('[data-account-move]')?.addEventListener('click',e=>SoknaUI.busy(e.currentTarget,()=>moveTable(t)).catch(err=>actionError(err,'تغییر میز انجام نشد')));accountPane.querySelector('[data-account-order]')?.addEventListener('click',()=>openOrder(t.id,'account'));accountPane.querySelectorAll('[data-account-line-edit]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openAccountItemEditor(Number(b.dataset.accountLineEdit||0))}));accountPane.querySelectorAll('[data-account-line]').forEach(row=>row.addEventListener('dblclick',e=>{if(e.target.closest('button,input,select,textarea,a'))return;const id=Number(row.dataset.accountLine||0);if(id>0&&row.querySelector('[data-account-line-edit]'))openAccountItemEditor(id)}));accountPane.querySelectorAll('[data-item-stage-delta]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();stageOrderItem(e.currentTarget)}));accountPane.querySelectorAll('[data-item-adjust-cancel]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();{const id=Number(e.currentTarget.dataset.itemAdjustCancel||0);accountAdjustmentDrafts.delete(id);accountAdjustmentReasons.delete(id);accountAdjustmentNotes.delete(id);accountAdjustmentModes.delete(id);accountServiceDistributionDrafts.delete(id);accountItemNoteDrafts.delete(id);}accountEditFeedback=null;renderAccount()}));accountPane.querySelectorAll('[data-item-adjust-reason]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const id=Number(b.dataset.itemId||0),reason=String(b.dataset.itemAdjustReason||'customer');if(id<1)return;accountAdjustmentReasons.set(id,reason);if(reason!=='other')accountAdjustmentNotes.delete(id);renderAccount()}));accountPane.querySelectorAll('[data-item-adjust-note]').forEach(input=>input.addEventListener('input',e=>{e.stopPropagation();const id=Number(e.target.dataset.itemAdjustNote||0);e.target.value=human(e.target.value);if(id>0)accountAdjustmentNotes.set(id,e.target.value)}));accountPane.querySelectorAll('[data-item-adjust-mode]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const id=Number(b.dataset.itemId||0),mode=String(b.dataset.itemAdjustMode||'dine_in');if(id<1||!['dine_in','takeaway'].includes(mode))return;accountAdjustmentModes.set(id,mode);accountEditFeedback=null;renderAccount()}));accountPane.querySelectorAll('[data-item-prep-note]').forEach(input=>{input.addEventListener('click',e=>e.stopPropagation());input.addEventListener('input',e=>{e.stopPropagation();const id=Number(e.target.dataset.itemPrepNote||0);e.target.value=human(e.target.value);if(id>0)accountItemNoteDrafts.set(id,e.target.value);accountEditFeedback=null})});accountPane.querySelectorAll('[data-item-adjust-note]').forEach(input=>input.addEventListener('click',e=>e.stopPropagation()));accountPane.querySelectorAll('[data-item-adjust-apply]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();SoknaUI.busy(e.currentTarget,()=>commitOrderItemAdjustment(e.currentTarget)).catch(err=>actionError(err,'اصلاح سفارش انجام نشد'))}));const printToggle=accountPane.querySelector('[data-account-print-toggle]'),printMenu=accountPane.querySelector('[data-account-print-menu]');printToggle?.addEventListener('click',e=>{e.stopPropagation();discountOpen=false;const next=Boolean(printMenu?.hidden);if(printMenu)printMenu.hidden=!next;printToggle.setAttribute('aria-expanded',next?'true':'false')});printMenu?.addEventListener('click',e=>e.stopPropagation());accountPane.querySelector('[data-account-print-preparation]')?.addEventListener('click',e=>SoknaUI.busy(e.currentTarget,async()=>{closePrintMenu();try{await reprintPreparationFromMenu()}catch(err){toast(err?.message||'درخواست چاپ مجدد انجام نشد.','danger','فیش آماده‌سازی')}}));accountPane.querySelector('[data-account-print-customer]')?.addEventListener('click',e=>SoknaUI.busy(e.currentTarget,async()=>{closePrintMenu();try{await reprintCustomerReceiptFromMenu()}catch(err){toast(err?.message||'درخواست چاپ انجام نشد.','danger','فیش مشتری')}}));accountPane.querySelector('[data-account-discount]')?.addEventListener('click',e=>{e.stopPropagation();closePrintMenu();if(e.currentTarget.hasAttribute('data-account-discount-followup'))SoknaUI.busy(e.currentTarget,followCorrection).catch(err=>actionError(err,'پیگیری اصلاحیه'));else if(e.currentTarget.hasAttribute('data-account-discount-correct'))openCorrectionDialog();else openDiscountDialog()});accountPane.querySelector('[data-account-settle]')?.addEventListener('click',()=>{discountOpen=false;settleHallAccount()});accountPane.querySelector('[data-account-followup-open]')?.addEventListener('click',()=>settleHallAccount());const bill=accountPane.querySelector('.sc-hall-bill-lines');if(bill){bill.scrollTop=accountBillScrollTop;bill.addEventListener('scroll',()=>{accountBillScrollTop=bill.scrollTop},{passive:true})}}
++function renderAccount(){const currentBill=accountPane.querySelector('.sc-hall-bill-lines');if(currentBill)accountBillScrollTop=currentBill.scrollTop;if(!account?.table){renderAccountEmpty();return}const t=account.table;if(!Number(t.session_id)){renderAccountEmpty(canOrder?'این میز آزاد است؛ با انتخاب «ثبت سفارش» حساب آن باز می‌شود.':'این میز آزاد است.');if(canOrder){const b=actionButton('ثبت سفارش',()=>openOrder(t.id,'hall-free'),'primary');accountPane.querySelector('.sc-hall-account__empty').append(b)}return}const lastOrder=t.last_order_at?`آخرین سفارش ${ago(t.last_order_at)}`:'هنوز سفارش تأییدشده‌ای ندارد',hasAccounted=Boolean((account.order_rounds||[]).length||(account.lines||[]).length||financeAccount?.fully_credited_empty),canMove=canOrder&&featureTableMove&&!tableMovePending&&tableMoveUncertainSessionId!==Number(t.session_id||0)&&Number(t.pending_order_count||0)===0&&moveTargets(t).length>0,financial=financeSummary(t),financeReady=canCashier&&featureSettlement&&Boolean(financeAccount)&&hasAccounted,lockedHint=financeError||'حساب مالی آماده نیست.',prepAvailable=canOrder&&(account.order_rounds||[]).some(r=>Number(r.order_id)>0&&String(r.status||'accounted')==='accounted'),customerAvailable=openPreviewAvailable()||(canCashier&&Array.isArray(financeAccount?.receipts)&&financeAccount.receipts.length>0),showPrint=featureReprint&&(canOrder||canCashier),liveTable=(snap?.tables||[]).find(x=>Number(x.id)===Number(t.id))||t,st=tableOperationalState(liveTable),recovery=settlementRecoveryBySession.get(Number(t.session_id||0))||null,alert='',summary=`<div class="sc-hall-payable sui-account-summary${financial.discount>0?' is-discounted':''}">${financial.discount>0?`<div class="sc-hall-summary-row"><span>${Number(financeAccount?.receipt_count||0)>0?'جمع اقلام پرداخت‌نشده':'جمع اقلام'}</span><b>${money(financial.gross)}</b></div><div class="sc-hall-summary-row is-discount"><span>تخفیف ${esc(financial.discountLabel)}</span><b>− ${money(financial.discount)}</b></div>`:''}${financial.tax>0?`<div class="sc-hall-summary-row is-tax"><span>مالیات</span><b>+ ${money(financial.tax)}</b></div>`:''}<div class="sc-hall-summary-row is-payable"><span>${esc(financial.label)}</span><strong>${payableMoney(financial.amount)}</strong></div>${financial.paid>0?`<div class="sc-hall-summary-row is-paid"><span>پرداخت‌شده تا این لحظه</span><b>${money(financial.paid)}</b></div>`:''}</div>`,discountType=String(discountDraftType||financeAccount?.session?.discount_type||'percent'),discountValue=Number(financeAccount?.session?.discount_value||0),discountPopover='';accountPane.innerHTML=`<div class="sc-hall-account-card sui-account-panel"><header class="sc-hall-account-head sui-account-head is-selected"><div class="sc-hall-account-number sui-account-table-badge"><small>میز</small><strong>${L.integer(t.table_number||t.id)}</strong></div><div class="sc-hall-account-copy sui-account-identity"><strong class="sc-hall-account-title">حساب میز</strong><div class="sc-hall-account-context sui-account-meta">${String(t.zone_label||'').trim()?`<span>${esc(t.zone_label)}</span><i></i>`:''}<span class="is-emphasis">${esc(duration(t.started_at))}</span></div></div><div class="sc-hall-account-head-actions">${canMove?'<button class="sc-button sc-button--secondary sc-hall-context-action" type="button" data-account-move>تغییر میز</button>':''}${showPrint?`<div class="sc-hall-print-control" data-account-print-control><button class="sc-icon-button sc-hall-print-trigger" type="button" data-account-print-toggle aria-label="چاپ مجدد" aria-haspopup="menu" aria-expanded="false">${uiIcon('print')}</button><div class="sc-hall-print-menu" data-account-print-menu role="menu" hidden><button type="button" role="menuitem" data-account-print-preparation ${prepAvailable?'':'disabled'}><span>فیش آماده‌سازی</span><small>چاپ مجدد فیش ثبت‌شده</small></button><button type="button" role="menuitem" data-account-print-customer ${customerAvailable?'':'disabled'}><span>فیش مشتری</span><small>${openPreviewAvailable()?'چاپ صورتحساب اولیه بدون ثبت تسویه':customerAvailable?'چاپ مجدد فیش ثبت‌شده':'هنوز فیش مشتری برای این حساب ثبت نشده'}</small></button></div></div>`:''}<button class="sc-icon-button" type="button" data-account-close aria-label="بستن حساب">×</button></div></header>${alert}${accountNotices()}<section class="sc-hall-bill sui-account-content"><div class="sc-hall-bill-head sui-account-section-head"><strong>نوبت‌های سفارش</strong><span>${L.integer((account.lines||[]).length)} قلم · ${L.integer((account.lines||[]).reduce((n,l)=>n+Number(l.quantity||0),0))} عدد${account.order_rounds?.length?` · ${L.integer(account.order_rounds.length)} نوبت`:''}</span></div><div class="sc-order-cart__columns sc-account-columns" aria-hidden="true"><span>آیتم</span><span>تعداد</span><span>مبلغ</span></div><div class="sc-hall-bill-lines">${pendingAccountSummary()}${accountRounds()}</div></section><footer class="sc-hall-checkout sui-account-footer">${summary}${discountPopover}<div class="sc-hall-account-actions sui-account-actions">${canCashier&&featureSettlement?`<button class="sc-button sui-account-action is-primary" type="button" data-account-settle ${financeReady?'':`disabled title="${esc(lockedHint)}"`}>${uiIcon('ticket')}<span>تسویه</span></button>`:''}${canCashier&&featureDiscount?renderDiscountAction(financeReady,lockedHint,financial):''}${canOrder?`<button class="sc-button sc-button--secondary sui-account-action is-soft" type="button" data-account-order>${uiIcon('add')}<span>افزودن سفارش</span></button>`:''}</div>${financeReady&&recovery?`<div class="sc-hall-settlement-recovery"><div><strong>تسویه نیازمند پیگیری است</strong><small>${esc(recovery.message||'تلاش قبلی کامل نشد.')}</small></div><button class="sc-button sc-button--secondary" type="button" data-account-followup-open>ادامه پیگیری</button></div>`:''}</footer></div>`;accountPane.querySelector('[data-account-close]')?.addEventListener('click',()=>closeSelectedAccount());accountPane.querySelectorAll('[data-pending-approve],[data-pending-reject]').forEach(b=>b.addEventListener('click',e=>{const oid=Number(e.currentTarget.dataset.pendingApprove||e.currentTarget.dataset.pendingReject||0),tid=Number(e.currentTarget.dataset.pendingTable||0),order=(account?.pending_orders||[]).find(o=>Number(o.id)===oid);if(!order||tid!==Number(account?.table?.id||0))return;SoknaUI.busy(e.currentTarget,()=>setPendingOrderStatus({...order,table_id:tid},e.currentTarget.hasAttribute('data-pending-reject')?'cancelled':'accounted')).catch(err=>actionError(err,'تعیین تکلیف سفارش انجام نشد'))}));accountPane.querySelector('[data-price-details]')?.addEventListener('click',openAccountPriceChanges);accountPane.querySelector('[data-account-move]')?.addEventListener('click',e=>SoknaUI.busy(e.currentTarget,()=>moveTable(t)).catch(err=>actionError(err,'تغییر میز انجام نشد')));accountPane.querySelector('[data-account-order]')?.addEventListener('click',()=>openOrder(t.id,'account'));accountPane.querySelectorAll('[data-account-line-edit]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openAccountItemEditor(Number(b.dataset.accountLineEdit||0))}));accountPane.querySelectorAll('[data-account-line]').forEach(row=>row.addEventListener('dblclick',e=>{if(e.target.closest('button,input,select,textarea,a'))return;const id=Number(row.dataset.accountLine||0);if(id>0&&row.querySelector('[data-account-line-edit]'))openAccountItemEditor(id)}));accountPane.querySelectorAll('[data-item-stage-delta]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();stageOrderItem(e.currentTarget)}));accountPane.querySelectorAll('[data-item-adjust-cancel]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();{const id=Number(e.currentTarget.dataset.itemAdjustCancel||0);accountAdjustmentDrafts.delete(id);accountAdjustmentReasons.delete(id);accountAdjustmentNotes.delete(id);accountAdjustmentModes.delete(id);accountServiceDistributionDrafts.delete(id);accountItemNoteDrafts.delete(id);}accountEditFeedback=null;renderAccount()}));accountPane.querySelectorAll('[data-item-adjust-reason]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const id=Number(b.dataset.itemId||0),reason=String(b.dataset.itemAdjustReason||'customer');if(id<1)return;accountAdjustmentReasons.set(id,reason);if(reason!=='other')accountAdjustmentNotes.delete(id);renderAccount()}));accountPane.querySelectorAll('[data-item-adjust-note]').forEach(input=>input.addEventListener('input',e=>{e.stopPropagation();const id=Number(e.target.dataset.itemAdjustNote||0);e.target.value=human(e.target.value);if(id>0)accountAdjustmentNotes.set(id,e.target.value)}));accountPane.querySelectorAll('[data-item-adjust-mode]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();const id=Number(b.dataset.itemId||0),mode=String(b.dataset.itemAdjustMode||'dine_in');if(id<1||!['dine_in','takeaway'].includes(mode))return;accountAdjustmentModes.set(id,mode);accountEditFeedback=null;renderAccount()}));accountPane.querySelectorAll('[data-item-prep-note]').forEach(input=>{input.addEventListener('click',e=>e.stopPropagation());input.addEventListener('input',e=>{e.stopPropagation();const id=Number(e.target.dataset.itemPrepNote||0);e.target.value=human(e.target.value);if(id>0)accountItemNoteDrafts.set(id,e.target.value);accountEditFeedback=null})});accountPane.querySelectorAll('[data-item-adjust-note]').forEach(input=>input.addEventListener('click',e=>e.stopPropagation()));accountPane.querySelectorAll('[data-item-adjust-apply]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();SoknaUI.busy(e.currentTarget,()=>commitOrderItemAdjustment(e.currentTarget)).catch(err=>actionError(err,'اصلاح سفارش انجام نشد'))}));const printToggle=accountPane.querySelector('[data-account-print-toggle]'),printMenu=accountPane.querySelector('[data-account-print-menu]');printToggle?.addEventListener('click',e=>{e.stopPropagation();discountOpen=false;const next=Boolean(printMenu?.hidden);if(printMenu)printMenu.hidden=!next;printToggle.setAttribute('aria-expanded',next?'true':'false')});printMenu?.addEventListener('click',e=>e.stopPropagation());accountPane.querySelector('[data-account-print-preparation]')?.addEventListener('click',e=>SoknaUI.busy(e.currentTarget,async()=>{closePrintMenu();try{await reprintPreparationFromMenu()}catch(err){toast(err?.message||'درخواست چاپ مجدد انجام نشد.','danger','فیش آماده‌سازی')}}));accountPane.querySelector('[data-account-print-customer]')?.addEventListener('click',e=>SoknaUI.busy(e.currentTarget,async()=>{closePrintMenu();try{await printCustomerReceiptFromMenu()}catch(err){toast(err?.message||'درخواست چاپ انجام نشد.','danger','فیش مشتری')}}));accountPane.querySelector('[data-account-discount]')?.addEventListener('click',e=>{e.stopPropagation();closePrintMenu();if(e.currentTarget.hasAttribute('data-account-discount-followup'))SoknaUI.busy(e.currentTarget,followCorrection).catch(err=>actionError(err,'پیگیری اصلاحیه'));else if(e.currentTarget.hasAttribute('data-account-discount-correct'))openCorrectionDialog();else openDiscountDialog()});accountPane.querySelector('[data-account-settle]')?.addEventListener('click',()=>{discountOpen=false;settleHallAccount()});accountPane.querySelector('[data-account-followup-open]')?.addEventListener('click',()=>settleHallAccount());const bill=accountPane.querySelector('.sc-hall-bill-lines');if(bill){bill.scrollTop=accountBillScrollTop;bill.addEventListener('scroll',()=>{accountBillScrollTop=bill.scrollTop},{passive:true})}}
+ async function loadAccount(id){
+     const desired=Number(id);
+     if(desired<1||desired!==Number(selectedTableId))return;
+--- a/assets/staff-app/public-hall-transport.js
++++ b/assets/staff-app/public-hall-transport.js
+@@ -6,7 +6,7 @@
+ const uid=(p='staff')=>`${p}-${Date.now().toString(36)}-${Math.random().toString(16).slice(2,10)}`;
+ const now=()=>window.SoknaLocale.nowInstant(),later=(s=120)=>new Date(Date.parse(window.SoknaLocale.nowInstant())+s*1000).toISOString(),sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const TEST=window.__SOKNA_STAFF_TRANSPORT_TEST__||{},OFFLINE_LAN_BOOTSTRAP=body?.dataset.lanOfflineBootstrap==='1',REQUEST_TIMEOUT_MS=Number(TEST.requestTimeoutMs||7000),RESULT_TIMEOUT_MS=Number(TEST.resultTimeoutMs||4500),WORKFLOW_DEADLINE_MS=Number(TEST.workflowDeadlineMs||12000),POLL_INTERVAL_MS=Number(TEST.pollIntervalMs||350),LEDGER_TTL_MS=Number(TEST.ledgerTtlMs||7*24*60*60*1000),LEDGER_MAX=Number(TEST.ledgerMax||100),WATCH_TIMEOUT_MS=Number(TEST.watchTimeoutMs||10500),VISIBILITY_POLL_MS=Number(TEST.visibilityPollMs||1200),LAN_READY_READ_PREFERENCE_MS=Number(TEST.lanReadyReadPreferenceMs||140),LAN_READY_MUTATION_PREFERENCE_MS=Number(TEST.lanReadyMutationPreferenceMs||100);
+-let stale=true,lastSync='',publicCommandReady=false,publicWatchRevalidationRequired=false,correctionContractReady=false,correctionTerminalReady=false;
++let stale=true,lastSync='',publicCommandReady=false,publicWatchRevalidationRequired=false,correctionContractReady=false,correctionTerminalReady=false,previewPrintContractReady=false;
+ const readModelMeta=new Map();
+ const modelMetaFor=key=>readModelMeta.get(key)||{stale:true,last_sync_at:'',transport:'unknown'};
+ function commandReadyFromConnectivity(connectivity){const c=connectivity&&typeof connectivity==='object'?connectivity:{};return c.local_fresh===true&&c.active!==false&&c.remote_enabled!==false}
+@@ -36,7 +36,7 @@
+ }
+ function kickLanProbe(force=false){if(!lanConfigured())return;void probeLan(force).then(ok=>{if(ok)document.dispatchEvent(new CustomEvent('sokna:lan-ready'))}).catch(()=>{})}
+ function liveMutationReady(){return publicCommandReady||lanState==='ready'}
+-function humanError(code){return ({local_unavailable:'ارتباط زنده با سامانه محلی برقرار نیست؛ عملیات حساس موقتاً غیرفعال است.',stale_projection:'نسخه اطلاعات این عملیات با وضعیت فعلی هم‌خوان نیست؛ اطلاعات را تازه کنید و دوباره بررسی کنید.',forbidden:'برای انجام این کار دسترسی ندارید.',session_changed:'جلسه میز تغییر کرده است؛ اطلاعات را تازه کنید.',version_conflict:'اطلاعات از زمان آخرین مشاهده تغییر کرده است؛ دوباره بارگذاری کنید.',prices_changed:'قیمت یکی از آیتم‌ها تغییر کرده است؛ اطلاعات را تازه کنید.',request_pending:'درخواست ثبت شده یا نتیجه آن هنوز نامشخص است؛ وضعیت همان درخواست دوباره بررسی می‌شود.',request_timeout:'پاسخ شبکه در مهلت تعیین‌شده نرسید؛ نتیجه درخواست دوباره بررسی می‌شود.'}[String(code||'')]||'عملیات انجام نشد؛ دوباره تلاش کنید.');}
++function humanError(code){return ({print_request_in_progress:'چاپ قبلی هنوز در حال پیگیری است یا به‌تازگی ثبت شده؛ وضعیت چاپ را بررسی کنید.',local_unavailable:'ارتباط زنده با سامانه محلی برقرار نیست؛ عملیات حساس موقتاً غیرفعال است.',stale_projection:'نسخه اطلاعات این عملیات با وضعیت فعلی هم‌خوان نیست؛ اطلاعات را تازه کنید و دوباره بررسی کنید.',forbidden:'برای انجام این کار دسترسی ندارید.',session_changed:'جلسه میز تغییر کرده است؛ اطلاعات را تازه کنید.',version_conflict:'اطلاعات از زمان آخرین مشاهده تغییر کرده است؛ دوباره بارگذاری کنید.',prices_changed:'قیمت یکی از آیتم‌ها تغییر کرده است؛ اطلاعات را تازه کنید.',request_pending:'درخواست ثبت شده یا نتیجه آن هنوز نامشخص است؛ وضعیت همان درخواست دوباره بررسی می‌شود.',request_timeout:'پاسخ شبکه در مهلت تعیین‌شده نرسید؛ نتیجه درخواست دوباره بررسی می‌شود.'}[String(code||'')]||'عملیات انجام نشد؛ دوباره تلاش کنید.');}
+ function requestError(code,message=''){const e=new Error(message||humanError(code));e.code=String(code||'request_failed');return e;}
+ async function json(url,opt={}){
+  const cfg={...opt},timeoutMs=Number(cfg.timeoutMs||REQUEST_TIMEOUT_MS),externalSignal=cfg.signal||null,method=String(cfg.method||'GET').toUpperCase(),mutating=!['GET','HEAD','OPTIONS'].includes(method);delete cfg.timeoutMs;delete cfg.signal;
+@@ -68,7 +68,7 @@
+ }
+ function storageRemove(key){try{localStorage.removeItem(key)}catch{}try{sessionStorage.removeItem(key);sessionStorage.removeItem(storageFallbackMarker(key))}catch{}}
+ let ledgerCorrupt=false;
+-function readLedger(){try{const raw=JSON.parse(storageGet(ledgerKey)||'[]'),t=Date.now();if(!Array.isArray(raw))throw new Error('ledger_shape');for(const row of raw)if(String(row?.kind||'').startsWith('deferred:')&&(!row.payload||!row.deferred_kind||row.fingerprint!==commandFingerprint(row.kind,row.payload)))throw new Error('deferred_identity');return raw.filter(x=>x&&(['table_draft.finalize_atomic','settlement.commit'].includes(x.kind)||Number(x.keep_until||0)>t))}catch{ledgerCorrupt=true;return []}}
++function readLedger(){try{const raw=JSON.parse(storageGet(ledgerKey)||'[]'),t=Date.now();if(!Array.isArray(raw))throw new Error('ledger_shape');for(const row of raw)if(String(row?.kind||'').startsWith('deferred:')&&(!row.payload||!row.deferred_kind||row.fingerprint!==commandFingerprint(row.kind,row.payload)))throw new Error('deferred_identity');return raw.filter(x=>x&&(['table_draft.finalize_atomic','settlement.commit','settlement.account_preview_print','settlement.receipt_reprint'].includes(x.kind)||Number(x.keep_until||0)>t))}catch{ledgerCorrupt=true;return []}}
+ function writeLedger(rows){const value=JSON.stringify(rows);if(!rows.length){storageRemove(ledgerKey);return true}return storageSet(ledgerKey,value)}
+ function hashText128(value){const seeds=[2166136261,3339675911,2246822519,3266489917],parts=seeds.map(seed=>{let h=seed>>>0;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(16).padStart(8,'0')});return parts.join('')}
+ function commandFingerprint(kind,payload){return hashText128(JSON.stringify(stableValue({kind,payload})))}
+@@ -79,6 +79,11 @@
+ function correctionSupported(){const m=modelMetaFor('operations');return correctionContractReady&&!m.stale&&(publicCommandReady||(lanState==='ready'&&lanRealtimeKinds!==null&&['settlement.discount_correction_preview','settlement.discount_correction','settlement.discount_correction_status'].every(k=>lanRealtimeKinds.has(k))));}
+ function correctionTerminalSupported(){return correctionTerminalReady&&correctionSupported()&&(publicCommandReady||(lanState==='ready'&&lanSupportsRealtime('settlement.discount_correction_abandon')));}
+ function canCorrectDiscount(sessionId){return correctionSupported()&&!pendingCorrectionForSession(sessionId)&&!ledgerCorrupt;}
++const previewKind='settlement.account_preview_print';
++const reprintKind='settlement.receipt_reprint',isCustomerPrint=kind=>kind===previewKind||kind===reprintKind;
++function pendingReprint(settlementId){return readLedger().find(row=>row.kind===reprintKind&&(Number(row.settlement_id||0)===Number(settlementId)||!Number(row.settlement_id||0)))||null;}
++function pendingPreviewForSession(sessionId){const id=Number(sessionId||0);return readLedger().find(row=>row.kind===previewKind&&(Number(row.session_id||0)===id||!Number(row.session_id||0)))||null;}
++function canPrintOpenAccount(){return previewPrintContractReady&&!modelMetaFor('operations').stale&&!ledgerCorrupt&&(publicCommandReady||(lanState==='ready'&&lanRealtimeKinds!==null&&lanRealtimeKinds.has(previewKind)));}
+ function pendingSettlementForSession(sessionId){const id=Number(sessionId||0);return readLedger().find(row=>row.kind==='settlement.commit'&&(Number(row.session_id||0)===id||!Number(row.session_id||0)))||null;}
+ const activeCommands=new Set();
+ // Do not mistake an unreadable/corrupt durable command ledger for an empty one.
+@@ -89,12 +94,12 @@
+   const raw=storageGet(ledgerKey);
+   if(raw===null)return false;
+   const rows=JSON.parse(raw);
+-  return !Array.isArray(rows)||rows.some(x=>!x||typeof x!=='object'||!Number.isFinite(Number(x.keep_until))||['table_draft.finalize_atomic','settlement.commit'].includes(x.kind)||Number(x.keep_until)>Date.now());
++  return !Array.isArray(rows)||rows.some(x=>!x||typeof x!=='object'||!Number.isFinite(Number(x.keep_until))||['table_draft.finalize_atomic','settlement.commit','settlement.account_preview_print','settlement.receipt_reprint'].includes(x.kind)||Number(x.keep_until)>Date.now());
+  }catch{return true}
+ }
+-function rememberCommand(kind,payload,clockEpoch=null){const found=pendingCommand(kind,payload);if(ledgerCorrupt){const e=requestError('command_identity_storage_unavailable','سوابق پیگیری این دستگاه قابل اعتماد نیست؛ ثبت تازه متوقف است.');e.blocked_before_send=true;throw e}if(found.row)return {record:found.row,reused:true};if(found.rows.length>=LEDGER_MAX){const e=requestError('command_recovery_ledger_full','چند درخواست قبلی هنوز تعیین تکلیف نشده‌اند؛ برای جلوگیری از ثبت تکراری، عملیات تازه موقتاً متوقف شد.');e.blocked_before_send=true;throw e}const correctionId=kind==='settlement.discount_correction'?String(payload?.request_id||''):'';if(kind==='settlement.discount_correction'&&(!/^[A-Za-z0-9._:-]{8,96}$/.test(correctionId)||found.rows.some(r=>String(r.request_id)===correctionId)))throw requestError('correction_request_conflict');const row={request_id:correctionId||uid(kind.replace(/[^a-z0-9]+/ig,'-')),kind,session_id:Number(payload?.session_id||payload?.expected_session_id||0),table_id:kind==='table_draft.finalize_atomic'?Number(payload?.table_id||0):0,fingerprint:found.fingerprint,created_at:clockEpoch===null?now():new Date(clockEpoch).toISOString(),expires_at:clockEpoch===null?later(180):new Date(clockEpoch+180000).toISOString(),keep_until:['settlement.commit','settlement.discount_correction','table_draft.finalize_atomic'].includes(kind)?Number.MAX_SAFE_INTEGER:Date.now()+LEDGER_TTL_MS};if(kind==='settlement.commit')row.settlement_destination=String(payload?.destination||'');if(kind==='table_draft.finalize_atomic')Object.assign(row,{route_history_v:1,lan_attempted:false,public_attempted:false});if(kind.startsWith('deferred:'))Object.assign(row,{payload:JSON.parse(JSON.stringify(payload)),deferred_kind:kind.slice(9),resource:deferredResource(kind.slice(9),payload),keep_until:Number.MAX_SAFE_INTEGER});found.rows.push(row);if(!writeLedger(found.rows)){const e=requestError('command_identity_storage_unavailable','شناسه پایدار این عملیات روی دستگاه قابل ذخیره نیست؛ برای جلوگیری از ارسال تکراری عملیات انجام نشد.');e.blocked_before_send=true;throw e}return {record:row,reused:false}}
++function rememberCommand(kind,payload,clockEpoch=null){const found=pendingCommand(kind,payload);if(ledgerCorrupt){const e=requestError('command_identity_storage_unavailable','سوابق پیگیری این دستگاه قابل اعتماد نیست؛ ثبت تازه متوقف است.');e.blocked_before_send=true;throw e}if(found.row)return {record:found.row,reused:true};if(found.rows.length>=LEDGER_MAX){const e=requestError('command_recovery_ledger_full','چند درخواست قبلی هنوز تعیین تکلیف نشده‌اند؛ برای جلوگیری از ثبت تکراری، عملیات تازه موقتاً متوقف شد.');e.blocked_before_send=true;throw e}const correctionId=kind==='settlement.discount_correction'?String(payload?.request_id||''):'';if(kind==='settlement.discount_correction'&&(!/^[A-Za-z0-9._:-]{8,96}$/.test(correctionId)||found.rows.some(r=>String(r.request_id)===correctionId)))throw requestError('correction_request_conflict');const row={request_id:correctionId||uid(kind.replace(/[^a-z0-9]+/ig,'-')),kind,session_id:Number(payload?.session_id||payload?.expected_session_id||0),table_id:kind==='table_draft.finalize_atomic'?Number(payload?.table_id||0):0,fingerprint:found.fingerprint,created_at:clockEpoch===null?now():new Date(clockEpoch).toISOString(),expires_at:clockEpoch===null?later(180):new Date(clockEpoch+180000).toISOString(),keep_until:['settlement.commit','settlement.discount_correction','table_draft.finalize_atomic','settlement.account_preview_print','settlement.receipt_reprint'].includes(kind)?Number.MAX_SAFE_INTEGER:Date.now()+LEDGER_TTL_MS};if(kind===reprintKind)row.settlement_id=Number(payload?.settlement_id||0);if(kind==='settlement.commit')row.settlement_destination=String(payload?.destination||'');if(kind==='table_draft.finalize_atomic')Object.assign(row,{route_history_v:1,lan_attempted:false,public_attempted:false});if(kind.startsWith('deferred:'))Object.assign(row,{payload:JSON.parse(JSON.stringify(payload)),deferred_kind:kind.slice(9),resource:deferredResource(kind.slice(9),payload),keep_until:Number.MAX_SAFE_INTEGER});found.rows.push(row);if(!writeLedger(found.rows)){const e=requestError('command_identity_storage_unavailable','شناسه پایدار این عملیات روی دستگاه قابل ذخیره نیست؛ برای جلوگیری از ارسال تکراری عملیات انجام نشد.');e.blocked_before_send=true;throw e}return {record:row,reused:false}}
+ function forgetCommand(requestId){writeLedger(readLedger().filter(x=>String(x.request_id)!==String(requestId)))}
+-function notifyCommandSettled(row,result=null,error=null){const detail={request_id:String(row.request_id),kind:row.kind,session_id:Number(row.session_id||0),table_id:Number(row.table_id||0),result,error_code:error?.code||'',error_message:error?.message||'',handled:false};document.dispatchEvent(new CustomEvent('sokna:staff-command-settled',{detail}));if(row.kind==='settlement.commit'&&!detail.handled){window.SoknaUI?.toast?.(result?'نتیجهٔ پرداخت قبلی دریافت شد؛ تسویه ثبت شده است.':detail.error_message||'نتیجهٔ پرداخت قبلی دریافت شد؛ تسویه ثبت نشد.',{tone:result?'success':'warning'});}}
++function notifyCommandSettled(row,result=null,error=null){const detail={request_id:String(row.request_id),kind:row.kind,session_id:Number(row.session_id||0),table_id:Number(row.table_id||0),result,error_code:error?.code||'',error_message:error?.message||'',handled:false};document.dispatchEvent(new CustomEvent('sokna:staff-command-settled',{detail}));if(row.kind==='settlement.commit'&&!detail.handled){window.SoknaUI?.toast?.(result?'نتیجهٔ پرداخت قبلی دریافت شد؛ تسویه ثبت شده است.':detail.error_message||'نتیجهٔ پرداخت قبلی دریافت شد؛ تسویه ثبت نشد.',{tone:result?'success':'warning'});}if(isCustomerPrint(row.kind)&&!detail.handled){const blocked=result?.status==='blocked';window.SoknaUI?.toast?.(result?(blocked?'درخواست چاپ قبلی ثبت شده ولی مقصد آماده نیست.':'نتیجه درخواست چاپ قبلی دریافت شد؛ کار چاپ ثبت شده است.'):detail.error_message||'نتیجه درخواست چاپ قبلی: ثبت نشد.',{tone:result&&!blocked?'success':'warning'});}}
+ 
+ const reconciliations=new Map();
+ async function reconcileCommand(row){
+@@ -109,7 +114,7 @@
+ let recoveryRunning=false;const recoverySchedule=new Map();
+ async function recoverPendingCommands(){
+  if(recoveryRunning||document.hidden)return;recoveryRunning=true;
+- try{const rows=readLedger().filter(r=>['table_draft.finalize_atomic','settlement.commit','settlement.discount_correction','settlement.discount_correction_abandon'].includes(r.kind)&&!activeCommands.has(String(r.request_id)));
++ try{const rows=readLedger().filter(r=>['table_draft.finalize_atomic','settlement.commit','settlement.discount_correction','settlement.discount_correction_abandon','settlement.account_preview_print','settlement.receipt_reprint'].includes(r.kind)&&!activeCommands.has(String(r.request_id)));
+  const live=new Set(rows.map(r=>String(r.request_id)));for(const id of recoverySchedule.keys())if(!live.has(id))recoverySchedule.delete(id);
+  const due=rows.filter(r=>(recoverySchedule.get(String(r.request_id))?.next||0)<=Date.now()).sort((a,b)=>(recoverySchedule.get(String(a.request_id))?.last||0)-(recoverySchedule.get(String(b.request_id))?.last||0));
+  const row=due[0];if(!row)return;const id=String(row.request_id),previous=recoverySchedule.get(id)||{failures:0};
+@@ -188,6 +193,14 @@
+  return null;
+ }
+ function requireSettlementReceipt(r,requestId,kind,directReply=false){
++ if(kind===reprintKind){
++  const row=readLedger().find(x=>x.kind===kind&&String(x.request_id)===String(requestId)),item=r?.result?.local??r?.result;
++  if(!row||(r?.request_id!==undefined&&String(r.request_id)!==String(requestId))||!item||!Number.isSafeInteger(item.job_id)||item.job_id<1||!Number.isSafeInteger(item.settlement_id)||item.settlement_id<1||(Number(row.settlement_id||0)>0&&item.settlement_id!==Number(row.settlement_id))||item.request_id!==requestId||typeof item.status!=='string'||!item.status){const e=requestError('request_pending','رسید قطعی چاپ مجدد معتبر نیست؛ دوباره ارسال نکنید.');e.unknown_outcome=true;e.request_id=requestId;e.terminal_result=true;throw e;}return;
++ }
++ if(kind===previewKind){
++  const row=readLedger().find(x=>x.kind===kind&&String(x.request_id)===String(requestId)),item=r?.result?.local??r?.result;
++  if(!row||(!directReply&&String(r?.request_id||'')!==String(requestId))||!item||!Number.isSafeInteger(item.job_id)||item.job_id<1||item.document_role!=='account_preview'||Number(item.session_id)!==Number(row.session_id)||typeof item.status!=='string'||!item.status){const e=requestError('request_pending','رسید قطعی چاپ معتبر نیست؛ درخواست تازه ارسال نشد.');e.unknown_outcome=true;e.request_id=requestId;e.terminal_result=true;throw e;}return;
++ }
+  if(kind!=='settlement.commit')return;
+  const row=readLedger().find(x=>x.kind===kind&&String(x.request_id)===String(requestId)),outer=r?.result,item=outer?.local??outer;
+  const ok=row&&(String(r?.request_id||'')===String(requestId)||(directReply&&r?.request_id===undefined))&&item&&typeof item==='object'&&!Array.isArray(item)&&Number.isSafeInteger(item.settlement_id)&&item.settlement_id>0&&Number.isSafeInteger(item.session_id)&&item.session_id>0&&item.session_id===Number(row.session_id)&&typeof item.invoice_number==='string'&&item.invoice_number.trim()!==''&&typeof item.closes_session==='boolean'&&['direct','subscriber','accommodation'].includes(item.destination)&&(!row.settlement_destination||row.settlement_destination===item.destination);
+@@ -195,7 +208,7 @@
+ }
+ async function readCommandResult(requestId,initialTrace='',deadlineAt=Date.now()+WORKFLOW_DEADLINE_MS,routeHint='',kind=''){if(kind==='table_draft.finalize_atomic')return readFinalizationResult(requestId,initialTrace,deadlineAt);while(Date.now()<deadlineAt){const remaining=deadlineAt-Date.now();if(remaining<=0)break;
+  if(lanState==='ready'&&routeHint!=='public'){try{const lr=await lanJson('realtime_result',{params:{request_id:requestId},timeoutMs:Math.min(900,remaining)});const state=String(lr.state||'');if(['committed','rejected','needs_review','unknown_review','expired','cancelled'].includes(state)){if(state==='committed'){requireSettlementReceipt(lr,requestId,kind);forgetCommand(requestId);if(!['settlement.discount_preview','settlement.discount_correction_preview','settlement.discount_correction_status'].includes(kind))refreshProjectedSurface();return {...(lr.result||{success:true}),_transport:'lan',_trace_id:initialTrace}}if(state==='unknown_review'||state==='needs_review'){const e=requestError('request_pending','نتیجه عملیات نامطمئن است و نیاز به بررسی مسئول دارد؛ دوباره ارسال نکنید.');e.unknown_outcome=true;e.request_id=requestId;e.terminal_result=true;throw e;}if(state==='rejected'||state==='expired'||state==='cancelled'){forgetCommand(requestId);const e=requestError(String(lr.error_code||'request_failed'),String(lr.result?.message||humanError(lr.error_code)));e.details=lr.result?.details||{};e.terminal_result=true;throw e}}}catch(e){if(e?.terminal_result===true)throw e;if(!['not_found','request_timeout','request_failed','lan_failed','lan_invalid_response'].includes(String(e?.code||''))){if(Number(e?.http_status)===401)suspendLan('unauthorized',60000)}}}
+- if(!OFFLINE_LAN_BOOTSTRAP){try{const r=await json(u('/api/staff/realtime/result')+'?request_id='+encodeURIComponent(requestId),{timeoutMs:Math.min(RESULT_TIMEOUT_MS,remaining)});traceResult(r,requestId,initialTrace);const state=String(r.state||'');if(r.terminal||['committed','rejected','needs_review','unknown_review','expired','cancelled'].includes(state)){if(state==='committed'){requireSettlementReceipt(r,requestId,kind);forgetCommand(requestId);return committedResult(r,requestId,initialTrace,kind)}if(state==='unknown_review'||state==='needs_review'||!['rejected','expired','cancelled'].includes(state)){const e=requestError('request_pending','نتیجه درخواست نیاز به بررسی دارد؛ ثبت مجدد همان سفارش ممنوع است.');e.unknown_outcome=true;e.request_id=requestId;throw e;}forgetCommand(requestId);const code=String(r.error_code||'request_failed'),e=requestError(code,String(r.result?.message||humanError(code)));e.details=r.result?.details||{};throw e}}catch(e){if(String(e?.code||'')!=='not_found'&&String(e?.code||'')!=='request_timeout'&&String(e?.code||'')!=='request_failed')throw e}}const after=deadlineAt-Date.now();if(after<=0)break;await sleep(Math.min(POLL_INTERVAL_MS,after))}return null}
++ if(!OFFLINE_LAN_BOOTSTRAP&&!(isCustomerPrint(kind)&&routeHint==='lan')){try{const r=await json(u('/api/staff/realtime/result')+'?request_id='+encodeURIComponent(requestId),{timeoutMs:Math.min(RESULT_TIMEOUT_MS,remaining)});traceResult(r,requestId,initialTrace);const state=String(r.state||'');if(r.terminal||['committed','rejected','needs_review','unknown_review','expired','cancelled'].includes(state)){if(state==='committed'){requireSettlementReceipt(r,requestId,kind);forgetCommand(requestId);return committedResult(r,requestId,initialTrace,kind)}if(state==='unknown_review'||state==='needs_review'||!['rejected','expired','cancelled'].includes(state)){const e=requestError('request_pending','نتیجه درخواست نیاز به بررسی دارد؛ ثبت مجدد همان سفارش ممنوع است.');e.unknown_outcome=true;e.request_id=requestId;throw e;}forgetCommand(requestId);const code=String(r.error_code||'request_failed'),e=requestError(code,String(r.result?.message||humanError(code)));e.details=r.result?.details||{};throw e}}catch(e){if(String(e?.code||'')!=='not_found'&&String(e?.code||'')!=='request_timeout'&&String(e?.code||'')!=='request_failed')throw e}}const after=deadlineAt-Date.now();if(after<=0)break;await sleep(Math.min(POLL_INTERVAL_MS,after))}return null}
+ // A 200 response is not evidence of a usable read model. Missing required
+ // projections must retain the previously painted Hall/Staff data, not become zeros.
+ function requireReadModelShape(key,j){
+@@ -275,6 +288,11 @@
+  const e=requestError('command_clock_unavailable','زمان معتبر سامانه دریافت نشد؛ سفارش ارسال نشده است. ارتباط را بررسی و دوباره اقدام کنید.');e.blocked_before_send=true;throw e;
+ }
+ async function realtime(kind,payload={}){
++ if(isCustomerPrint(kind)){
++  const pending=kind===previewKind?pendingPreviewForSession(payload.session_id):pendingReprint(payload.settlement_id);
++  if(pending){const recovered=await reconcileCommand(pending);if(recovered.state==='committed')return recovered.result;if(recovered.state==='rejected')throw requestError(recovered.error_code||'request_failed');const e=requestError('request_pending','نتیجه چاپ قبلی هنوز قطعی نیست؛ چاپ دوباره ارسال نشد. شناسه: '+pending.request_id);e.request_id=pending.request_id;e.unknown_outcome=true;e.blocked_before_send=true;throw e;}
++  if(kind===previewKind&&!canPrintOpenAccount())throw requestError('local_unavailable','مسیر چاپ صورتحساب اولیه در نسخه فعلی آماده نیست.');
++ }
+  if(kind==='settlement.discount_correction'){const pending=pendingCorrectionForSession(payload.session_id);if(pending){const e=requestError('request_pending','نتیجه اصلاحیه قبلی هنوز قطعی نیست؛ درخواست تازه ارسال نشد. شناسه: '+pending.request_id);e.request_id=pending.request_id;e.unknown_outcome=true;e.blocked_before_send=true;throw e;}if(!canCorrectDiscount(payload.session_id))throw requestError('local_unavailable','مسیر اصلاح تخفیف مانده تأیید نشده است.');}
+  if(kind==='settlement.commit'){
+   const pending=pendingSettlementForSession(payload.session_id||payload.expected_session_id);
+@@ -294,9 +312,10 @@
+  // Do not persist a phantom command when no public or LAN write route can accept it.
+  const remembered=rememberCommand(kind,payload,clockEpoch),record=remembered.record,requestId=String(record.request_id),deadlineAt=Date.now()+WORKFLOW_DEADLINE_MS,envelope={request_id:requestId,kind,created_at:record.created_at||now(),expires_at:record.expires_at||later(180),payload};
+  activeCommands.add(requestId);try{
+- let routeHint=String(record.route||''),recovered=null,correctionLanAttempted=false;if(remembered.reused){recovered=await readCommandResult(requestId,'',Math.min(deadlineAt,Date.now()+900),routeHint,kind);if(recovered)return recovered;}
++ let routeHint=String(record.route||''),recovered=null,correctionLanAttempted=false,previewLanAttempted=false;if(remembered.reused){recovered=await readCommandResult(requestId,'',Math.min(deadlineAt,Date.now()+900),routeHint,kind);if(recovered)return recovered;}
+  if(!OFFLINE_LAN_BOOTSTRAP&&lanConfigured()&&Date.now()>=lanDisabledUntil&&(lanState==='ready'||(stale&&lanState==='unknown'))){try{routeHint=(await raceModelRoute('operations',{preferLanMs:lanState==='ready'?LAN_READY_MUTATION_PREFERENCE_MS:0})).route}catch{}}
+- kickLanProbe(false);if(routeHint!=='public'&&lanState==='ready'&&lanSupportsRealtime(kind)){markCommandRoute(requestId,'lan',kind);routeHint='lan';if(['settlement.discount_correction','settlement.discount_correction_abandon'].includes(kind))correctionLanAttempted=true;try{const direct=await lanJson('realtime',{method:'POST',body:envelope,timeoutMs:Math.min(1600,Math.max(400,deadlineAt-Date.now()))}),state=String(direct.state||'');if(state==='committed'&&(kind!=='table_draft.finalize_atomic'||finalizationCommitted(direct))){requireSettlementReceipt(direct,requestId,kind,true);let result=direct.result||{success:true};if(kind==='table_draft.finalize_atomic'){result=recordFinalizationCommit(requestId,direct);if(!result){const e=requestError('request_pending');e.unknown_outcome=true;e.blocked_before_send=true;throw e;}}else forgetCommand(requestId);stale=false;if(!['settlement.discount_preview','settlement.discount_correction_preview','settlement.discount_correction_status'].includes(kind))refreshProjectedSurface();return {...result,_transport:'lan'};}if(state==='rejected'&&(kind!=='table_draft.finalize_atomic'||finalizationLocalRejected(direct))){forgetCommand(requestId);const e=requestError(String(direct.error_code||'request_failed'),String(direct.result?.message||humanError(direct.error_code)));e.details=direct.result?.details||{};e.definitive=true;throw e}}catch(e){const status=Number(e?.http_status||0),code=String(e?.code||'');if(e?.definitive){forgetCommand(requestId);throw e}if(e?.blocked_before_send||(e?.terminal_result&&e?.unknown_outcome))throw e;if(status===401)suspendLan('unauthorized',60000);else if(code==='unsupported_kind'&&status===422){if(lanRealtimeKinds)lanRealtimeKinds.delete(kind);if(kind==='settlement.discount_correction'){forgetCommand(requestId);throw e;}}else if(!e?.blocked_before_send)suspendLan(code||'write_failed',3000);if(kind!=='table_draft.finalize_atomic'&&code!=='unsupported_kind'&&!e?.unknown_outcome&&status>=400&&status<500&&status!==401){forgetCommand(requestId);throw e}}}
++ kickLanProbe(false);if(routeHint!=='public'&&lanState==='ready'&&lanSupportsRealtime(kind)){markCommandRoute(requestId,'lan',kind);routeHint='lan';if(isCustomerPrint(kind))previewLanAttempted=true;if(['settlement.discount_correction','settlement.discount_correction_abandon'].includes(kind))correctionLanAttempted=true;try{const direct=await lanJson('realtime',{method:'POST',body:envelope,timeoutMs:Math.min(1600,Math.max(400,deadlineAt-Date.now()))}),state=String(direct.state||'');if(state==='committed'&&(kind!=='table_draft.finalize_atomic'||finalizationCommitted(direct))){requireSettlementReceipt(direct,requestId,kind,true);let result=direct.result||{success:true};if(kind==='table_draft.finalize_atomic'){result=recordFinalizationCommit(requestId,direct);if(!result){const e=requestError('request_pending');e.unknown_outcome=true;e.blocked_before_send=true;throw e;}}else forgetCommand(requestId);stale=false;if(!['settlement.discount_preview','settlement.discount_correction_preview','settlement.discount_correction_status'].includes(kind))refreshProjectedSurface();return {...result,_transport:'lan'};}if(state==='rejected'&&(kind!=='table_draft.finalize_atomic'||finalizationLocalRejected(direct))){forgetCommand(requestId);const e=requestError(String(direct.error_code||'request_failed'),String(direct.result?.message||humanError(direct.error_code)));e.details=direct.result?.details||{};e.definitive=true;throw e}}catch(e){const status=Number(e?.http_status||0),code=String(e?.code||'');if(e?.definitive){forgetCommand(requestId);throw e}if(e?.blocked_before_send||(e?.terminal_result&&e?.unknown_outcome))throw e;if(status===401)suspendLan('unauthorized',60000);else if(code==='unsupported_kind'&&status===422){if(lanRealtimeKinds)lanRealtimeKinds.delete(kind);if(kind==='settlement.discount_correction'){forgetCommand(requestId);throw e;}}else if(!e?.blocked_before_send)suspendLan(code||'write_failed',3000);if(!isCustomerPrint(kind)&&kind!=='table_draft.finalize_atomic'&&code!=='unsupported_kind'&&!e?.unknown_outcome&&status>=400&&status<500&&status!==401){forgetCommand(requestId);throw e}}}
++ if(isCustomerPrint(kind)&&previewLanAttempted){const existing=await readCommandResult(requestId,'',Math.min(deadlineAt,Date.now()+2200),'lan',kind);if(existing)return existing;const e=requestError('request_pending','نتیجه چاپ در شبکه داخلی نامعلوم است؛ درخواست جدید ارسال نشد.');e.request_id=requestId;e.unknown_outcome=true;throw e;}
+  if(['settlement.discount_correction','settlement.discount_correction_abandon'].includes(kind)&&correctionLanAttempted){const existing=await readCommandResult(requestId,'',Math.min(deadlineAt,Date.now()+2200),'lan',kind);if(existing)return existing;const e=requestError('request_pending','نتیجه اصلاحیه در شبکه داخلی نامعلوم است؛ درخواست جدید ارسال نشد.');e.request_id=requestId;e.unknown_outcome=true;throw e;}
+  if(['settlement.discount_correction','settlement.discount_correction_abandon'].includes(kind)&&!correctionLanAttempted&&(OFFLINE_LAN_BOOTSTRAP||!publicCommandReady)){forgetCommand(requestId);throw requestError('local_unavailable');}
+  if(OFFLINE_LAN_BOOTSTRAP){const recoveredLan=await readCommandResult(requestId,'',Math.min(deadlineAt,Date.now()+2200),'lan',kind);if(recoveredLan)return recoveredLan;const e=requestError('request_pending','نتیجه عملیات LAN هنوز قطعی نشده است؛ همان درخواست با همان شناسه دوباره بررسی می‌شود.');e.request_id=requestId;e.unknown_outcome=true;throw e;}
+@@ -308,7 +327,7 @@
+  }catch(e){if(readLedger().some(row=>String(row.request_id)===requestId)){e.unknown_outcome=true;e.request_id=requestId;}throw e;}finally{activeCommands.delete(requestId);}
+ }
+ function caps(){return {order:body?.dataset.canOrder==='1',cashier:body?.dataset.canCashier==='1',supervise:body?.dataset.canSupervise==='1'};}
+-async function operations(){const j=await model('operations');requireReadModelShape('operations',j);const p=j.payload,h=committedHall(p.hall,j);correctionContractReady=j.stale!==true&&p.finance_projection?.status==='ready'&&p.finance_projection?.remaining_discount_correction_contract===1;correctionTerminalReady=correctionContractReady&&p.finance_projection?.remaining_discount_correction_terminal_contract===1;return {j,p,h};}
++async function operations(){const j=await model('operations');requireReadModelShape('operations',j);const p=j.payload,h=committedHall(p.hall,j);correctionContractReady=j.stale!==true&&p.finance_projection?.status==='ready'&&p.finance_projection?.remaining_discount_correction_contract===1;correctionTerminalReady=correctionContractReady&&p.finance_projection?.remaining_discount_correction_terminal_contract===1;previewPrintContractReady=j.stale!==true&&p.finance_projection?.status==='ready'&&p.finance_projection?.account_preview_print_contract===1;return {j,p,h};}
+ function validatedProjectedAccount(j,p,sessionId){
+  const unavailable=()=>requestError('finance_projection_unavailable','اطلاعات مالی معتبر و تازه برای این حساب در دسترس نیست؛ تا همگام‌سازی و بررسی سامانه اصلی، تسویه آنلاین غیرفعال است.');
+  if(!Number.isSafeInteger(sessionId)||sessionId<1||j.stale!==false||p.finance_projection?.status!=='ready')throw unavailable();
+@@ -352,9 +371,9 @@
+ };
+ async function correctionStatus(parsed){const session_id=Number(parsed.searchParams.get('session_id')||0),request_id=String(parsed.searchParams.get('request_id')||'');if(!correctionSupported()||session_id<1||!/^[A-Za-z0-9._:-]{8,96}$/.test(request_id))throw requestError('local_unavailable','استعلام اصلاحیه در دسترس نیست.');const result=await realtime('settlement.discount_correction_status',{session_id,request_id});return {success:true,result};}
+ async function financeRequest(url,opt={}){const parsed=absolute(url),action=String(parsed.searchParams.get('action')||'');if(action==='account')return financeAccount(Number(parsed.searchParams.get('session_id')||0));if(action==='discount_correction_status')return correctionStatus(parsed);throw new Error('این خواندن مالی در دسترسی راه‌دور فعال نیست.');}
+-async function financePost(url,payload={}){const p={...payload};delete p.csrf_token;const action=String(p.action||'');delete p.action;if(action==='late_served_catalog'){const result=await realtime('settlement.late_catalog',p);return {success:true,...result}}if(action==='late_served_commit'){const result=await realtime('settlement.late_commit',p);return {success:true,result}}if(action==='review'){const review=await realtime('settlement.review',p);return {success:true,review};}if(action==='discount_correction_abandon'){if(!correctionTerminalSupported())throw requestError('local_unavailable','تعیین تکلیف در نسخه فعلی سامانه اصلی در دسترس نیست.');const result=await realtime('settlement.discount_correction_abandon',p);return {success:true,result};}if(action==='discount_correction_preview'||action==='discount_correction'){if(!canCorrectDiscount(p.session_id))throw requestError('request_pending','مسیر اصلاح تخفیف مانده آماده نیست یا اصلاحیه قبلی تعیین تکلیف نشده است.');const result=await realtime('settlement.'+action,p);return {success:true,result};}if(action==='discount_preview'){const result=await realtime('settlement.discount_preview',p);return {success:true,result};}if(action==='settle'){const result=await realtime('settlement.commit',p);return {success:true,result};}if(action==='discount'){const result=await realtime('settlement.discount',p);return {success:true,result};}if(action==='receipt_reprint'){const result=await realtime('settlement.receipt_reprint',p);return {success:true,result};}if(action==='followup_detach'){const result=await realtime('settlement.followup_detach',p);return {success:true,result};}if(action==='followup_destination'){const result=await realtime('settlement.followup_destination',p);return {success:true,result};}throw new Error('این عملیات مالی در دسترسی راه‌دور فعال نیست.');}
++async function financePost(url,payload={}){const p={...payload};delete p.csrf_token;const action=String(p.action||'');delete p.action;if(action==='late_served_catalog'){const result=await realtime('settlement.late_catalog',p);return {success:true,...result}}if(action==='late_served_commit'){const result=await realtime('settlement.late_commit',p);return {success:true,result}}if(action==='review'){const review=await realtime('settlement.review',p);return {success:true,review};}if(action==='discount_correction_abandon'){if(!correctionTerminalSupported())throw requestError('local_unavailable','تعیین تکلیف در نسخه فعلی سامانه اصلی در دسترس نیست.');const result=await realtime('settlement.discount_correction_abandon',p);return {success:true,result};}if(action==='discount_correction_preview'||action==='discount_correction'){if(!canCorrectDiscount(p.session_id))throw requestError('request_pending','مسیر اصلاح تخفیف مانده آماده نیست یا اصلاحیه قبلی تعیین تکلیف نشده است.');const result=await realtime('settlement.'+action,p);return {success:true,result};}if(action==='discount_preview'){const result=await realtime('settlement.discount_preview',p);return {success:true,result};}if(action==='settle'){const result=await realtime('settlement.commit',p);return {success:true,result};}if(action==='discount'){const result=await realtime('settlement.discount',p);return {success:true,result};}if(action==='account_preview_print'){delete p.request_id;const result=await realtime(previewKind,p);return {success:true,result};}if(action==='receipt_reprint'){delete p.request_id;const result=await realtime(reprintKind,p);return {success:true,result};}if(action==='followup_detach'){const result=await realtime('settlement.followup_detach',p);return {success:true,result};}if(action==='followup_destination'){const result=await realtime('settlement.followup_destination',p);return {success:true,result};}throw new Error('این عملیات مالی در دسترسی راه‌دور فعال نیست.');}
+ const financeAdapter={host:'public',request:financeRequest,post:financePost,pendingSettlementForSession,reconcileSettlement:sessionId=>reconcileCommand(pendingSettlementForSession(sessionId))};
+-const hallAdapter={host:'public',request:hallRequest,mutate:hallMutate,moveStatus:hallMoveStatus,financeMutate:payload=>financePost('',payload),canCorrectDiscount,canResolveCorrection:correctionSupported,canAbandonCorrection:correctionTerminalSupported,pendingCorrectionForSession,confirmCorrectionStatus:(sessionId,requestId)=>{const row=pendingCorrectionForSession(sessionId);if(row&&String(row.request_id)===String(requestId))forgetCommand(requestId);},orderTransport,canMutate:()=>liveMutationReady(),isStale:()=>modelMetaFor('operations').stale,lastSync:()=>lastSync,hasUnresolvedMutations};
++const hallAdapter={host:'public',request:hallRequest,mutate:hallMutate,moveStatus:hallMoveStatus,financeMutate:payload=>financePost('',payload),canPrintOpenAccount,canCorrectDiscount,canResolveCorrection:correctionSupported,canAbandonCorrection:correctionTerminalSupported,pendingCorrectionForSession,confirmCorrectionStatus:(sessionId,requestId)=>{const row=pendingCorrectionForSession(sessionId);if(row&&String(row.request_id)===String(requestId))forgetCommand(requestId);},orderTransport,canMutate:()=>liveMutationReady(),isStale:()=>modelMetaFor('operations').stale,lastSync:()=>lastSync,hasUnresolvedMutations};
+ const preparationAdapter={host:'public',load:async()=>{const j=await model('preparation');return j.payload},mutate:async payload=>{const p={...payload};if(String(p.action||'')==='claim')p.action='claim_order_area';return realtime('preparation.mutate',p)},normalizeAction:action=>String(action||'')==='claim'?'claim_order_area':String(action||''),canMutate:()=>liveMutationReady(),isStale:()=>modelMetaFor('preparation').stale,lastSync:()=>modelMetaFor('preparation').last_sync_at,meta:()=>({...modelMetaFor('preparation'),connectivity:null,mutation_ready:liveMutationReady()})};
+ let watchCursor='',watchStopped=false,watchRunning=false,watchAbort=null,projectionRefreshTimer=0,watchFailureStreak=0;
+ function refreshProjectedSurface(){clearTimeout(projectionRefreshTimer);projectionRefreshTimer=setTimeout(()=>{if(document.hidden)return;window.SoknaSharedHall?.refresh?.();if(body?.dataset.page==='preparation')window.SoknaStaffPreparation?.load?.();},60)}
+--- a/assets/staff-app/public-health.js
++++ b/assets/staff-app/public-health.js
+@@ -25,18 +25,20 @@
+   const active=Number(r.queued||0)+Number(r.claimed||0)+Number(r.claimed_stale||0);
+   const overdue=Number(r.expired_due||0);
+   const connected=c.local_fresh===true&&data.operation_route_available===true&&!r.error;
+-  const problem=!connected||data.relay_stalled===true||overdue>0;
++  const problem=!connected||state!=='ok'||data.relay_stalled===true||overdue>0;
+   summary.className='sc-public-health__operator-status '+(problem?'is-warning':active>0?'is-busy':'is-ok');
+   if(!connected)summary.textContent='ارتباط با سامانهٔ کافه نیازمند بررسی است؛ پیش از ثبت عملیات جدید، وضعیت اتصال را بررسی کنید.';
+   else if(data.relay_stalled===true||overdue>0)summary.textContent='برخی درخواست‌ها نیازمند رسیدگی‌اند. جزئیات در بخش «درخواست‌ها» است.';
++  else if(data.health_reason==='runtime_unverified')summary.textContent='ارتباط برقرار است؛ سلامت Runtime هنوز تأیید نشده است.';
++  else if(state!=='ok')summary.textContent='Heartbeat تازه است؛ تأیید کامل رفت‌وبرگشت در انتظار دریافت نتیجه است.';
+   else if(active>0)summary.textContent=`ارتباط برقرار است؛ ${fa(active)} درخواست در حال انتقال یا پردازش است.`;
+   else summary.textContent='ارتباط با سامانهٔ کافه برقرار است و درخواست معطلی وجود ندارد.';
+ 
+-  setMetric('heartbeat',connected?'متصل':'نیازمند بررسی',c.last_seen_at?`آخرین ارتباط ${age(c.last_seen_at)} پیش`:'هنوز ارتباط تأیید نشده');
++  setMetric('heartbeat',c.local_fresh===true?'متصل':'نیازمند بررسی',c.last_seen_at?`آخرین ارتباط ${age(c.last_seen_at)} پیش`:'هنوز ارتباط تأیید نشده');
+   setMetric('runtime',runtimeLabel(c.runtime_status),c.local_version?`نسخه Local: ${c.local_version}`:'نسخه Local نامشخص');
+   setMetric('queue',r.error?'نامشخص':`${fa(active)} درخواست`,r.error?'خواندن صف انجام نشد':overdue>0?`${fa(overdue)} درخواست دیرکرده`:(active?'در حال پردازش':'درخواستی منتظر نمانده است'));
+   const lastBusinessAt=r.last_successful_at||null;
+-  setMetric('roundtrip',r.error?'نامشخص':lastBusinessAt?'ثبت‌شده':'ثبت نشده',r.error?'خواندن سوابق موفق انجام نشد':lastBusinessAt?`آخرین پاسخ موفق ${age(lastBusinessAt)} پیش`:'هنوز پاسخ موفق ثبت نشده است');
++  setMetric('roundtrip',r.error?'نامشخص':data.relay_round_trip_fresh===true?'تأیید تازه':lastBusinessAt?'فقط سابقه تاریخی':'تأیید نشده',r.error?'خواندن سوابق موفق انجام نشد':lastBusinessAt?`آخرین پاسخ موفق ${age(lastBusinessAt)} پیش`:'هنوز پاسخ موفق ثبت نشده است');
+ 
+   const kindsBox=q('[data-health-queue-kinds]'),rows=(Array.isArray(r.queue_by_kind)?r.queue_by_kind:[]).filter(x=>Number(x.queued||0)+Number(x.claimed||0)+Number(x.claimed_stale||0)+Number(x.expired_due||0)>0);
+   if(r.error||r.detail_error)empty(kindsBox,'اطلاعات دسته‌های صف در دسترس نیست.');else if(!rows.length)empty(kindsBox,'صف فعال یا درخواست دیرکرده‌ای وجود ندارد.');else kindsBox.innerHTML=rows.map(x=>`<div class="sc-public-health__row"><strong>${esc(kindLabel(x.kind))}</strong><span><small>در صف</small><br>${esc(fa(x.queued||0))}</span><span><small>در حال پردازش</small><br>${esc(fa(x.claimed||0))}</span><span><small>پردازش قدیمی</small><br>${esc(fa(x.claimed_stale||0))}</span><span><small>منقضی</small><br>${esc(fa(x.expired_due||0))}</span></div>`).join('');
+--- a/assets/staff-app/public-page-host.js
++++ b/assets/staff-app/public-page-host.js
+@@ -36,7 +36,7 @@
+   try{
+    const j=await json(u('/api/staff/connectivity'),{timeoutMs:5000});
+    healthFailures=0;lastHealthOkAt=Date.now();
+-   const c=j.connectivity||{},relay=j.relay||{},age=Number(j.relay_probe_age_seconds);
++   const c=j.connectivity||{},relay=j.relay||{},age=j.relay_probe_age_seconds===null||j.relay_probe_age_seconds===undefined?NaN:Number(j.relay_probe_age_seconds);
+    const localFresh=c.local_fresh===true;
+    const routeReady=j.operation_route_available===true;
+    const last=String(c.last_seen_at||'');
+@@ -47,7 +47,8 @@
+     const detail=Number.isFinite(age)&&age>=0?` · آخرین آزمون کامل ${age<60?nf.format(Math.round(age))+' ثانیه':nf.format(Math.round(age/60))+' دقیقه'} قبل`:'';
+     const pending=Number(relay.queued||0)+Number(relay.claimed||0)+Number(relay.claimed_stale||0);
+     const tail=pending>0?` · ${nf.format(pending)} درخواست در جریان`:'';
+-    setConnectivity('warning',`Heartbeat تازه است؛ نتیجهٔ رفت‌وبرگشتیِ همین لحظه تأیید نشده است${detail}${tail}.`,last,healthRouteCanMutate(routeReady));return;
++    const reason=j.health_reason==='runtime_unverified'?'Heartbeat تازه است؛ سلامت Runtime هنوز تأیید نشده است':j.health_reason==='route_unavailable'?'Heartbeat تازه است؛ مسیر ثبت عملیات محدود یا متوقف است':'Heartbeat تازه است؛ نتیجهٔ رفت‌وبرگشتیِ همین لحظه تأیید نشده است';
++    setConnectivity('warning',`${reason}${detail}${tail}.`,last,healthRouteCanMutate(routeReady));return;
+    }
+    setConnectivity('error',last?'Heartbeat تازهٔ سیستم کافه دریافت نشده؛ آخرین اطلاعات ممکن است قدیمی باشد.':'هنوز همگام‌سازی معتبری دریافت نشده است.',last,healthRouteCanMutate(false));
+   }catch(e){
+--- a/src/Connectivity/ConnectivityService.php
++++ b/src/Connectivity/ConnectivityService.php
+@@ -35,10 +35,45 @@
+         ]);
+     }
+ 
++    /** Receipt freshness uses Public time and the current authority, not a Local wall clock. */
++    public static function receiptAge(string $value,int $now): ?int
++    {
++        $epoch=$value!==''?(\Sokna\Shared\IranTime::epoch($value,'UTC')?:0):0;
++        return $epoch>0&&$epoch<=$now+5?max(0,$now-$epoch):null;
++    }
++
++    /** Keep operational-route readiness separate from full end-to-end health. */
++    public static function healthDecision(array $c,array $r,int $now): array
++    {
++        $epoch=(int)($c['authority_epoch']??0);
++        $probe=is_array($r['last_terminal_probe']??null)?$r['last_terminal_probe']:[];
++        $probeAge=self::receiptAge((string)($probe['updated_at']??''),$now);
++        $payload=is_array($probe['result']??null)?$probe['result']:[];
++        $probeValid=$epoch>0&&(int)($probe['authority_epoch']??0)===$epoch&&($probe['state']??'')==='committed'&&trim((string)($probe['error_code']??''))===''&&($payload['success']??false)===true&&($payload['kind']??'')==='diagnostics.ping'&&trim((string)($probe['request_id']??''))!==''&&hash_equals((string)$probe['request_id'],(string)($payload['probe_id']??''));
++        $businessAge=null;
++        foreach((array)($r['recent_terminal']??[]) as $row){
++            if(!is_array($row)||$epoch<1||(int)($row['authority_epoch']??0)!==$epoch||($row['kind']??'')==='diagnostics.ping'||($row['state']??'')!=='committed'||trim((string)($row['error_code']??''))!=='')continue;
++            $age=self::receiptAge((string)($row['updated_at']??''),$now);
++            if($age!==null)$businessAge=$businessAge===null?$age:min($businessAge,$age);
++        }
++        $hbAge=self::receiptAge((string)($c['last_seen_at']??''),$now);
++        $localFresh=($c['local_fresh']??false)===true&&$hbAge!==null&&$hbAge<=45;
++        $queueAge=self::receiptAge((string)($r['oldest_queued_at']??''),$now);
++        $stalled=(int)($r['claimed_stale']??0)>0||(int)($r['expired_due']??0)>0||((int)($r['queued']??0)>0&&($queueAge===null||$queueAge>45));
++        $route=$localFresh&&$epoch>0&&empty($r['error'])&&!$stalled&&($c['remote_enabled']??false)===true&&($c['active']??false)===true;
++        $probeFresh=$probeValid&&$probeAge!==null&&$probeAge<=120;
++        $businessFresh=$businessAge!==null&&$businessAge<=120;
++        $roundtrip=$probeFresh||$businessFresh;
++        $runtime=($c['runtime_status']??'')==='observed_recently'&&($c['telemetry']['runtime_unresolved_failure']??null)===false;
++        $proofAge=min($probeValid&&$probeAge!==null?$probeAge:PHP_INT_MAX,$businessAge??PHP_INT_MAX);
++        $reason=!$localFresh?'heartbeat_unavailable':(!$route?'route_unavailable':(!$runtime?'runtime_unverified':(!$roundtrip?'round_trip_unverified':'ready')));
++        return ['state'=>$localFresh?($reason==='ready'?'ok':'heartbeat_only'):($hbAge!==null&&$hbAge<=180?'degraded':'offline'),'health_reason'=>$reason,'heartbeat_age_seconds'=>$hbAge,'relay_probe_age_seconds'=>$probeAge,'relay_probe_fresh'=>$probeFresh,'relay_business_receipt_fresh'=>$businessFresh,'relay_business_receipt_age_seconds'=>$businessAge,'relay_round_trip_fresh'=>$roundtrip,'relay_probe_historical'=>$probeValid&&$probeAge!==null&&$probeAge<=86400,'operation_route_available'=>$route,'relay_stalled'=>$stalled,'relay_oldest_queued_age_seconds'=>$queueAge,'runtime_verified'=>$runtime,'diagnostic_probe_due'=>$route&&empty($r['probe_error'])&&$proofAge>=90];
++    }
++
+     public function status(string $installationId, int $freshSeconds = 45): array
+     {
+         $stmt = $this->pdo->prepare(
+-            'SELECT i.active,i.remote_enabled,h.local_version,h.runtime_status,h.telemetry_json,h.last_seen_at ' .
++            'SELECT i.active,i.remote_enabled,i.authority_epoch,h.local_version,h.runtime_status,h.telemetry_json,h.last_seen_at ' .
+             'FROM installations i LEFT JOIN installation_heartbeats h ON h.installation_id=i.installation_id ' .
+             'WHERE i.installation_id=? LIMIT 1'
+         );
+@@ -66,7 +101,8 @@
+             'known' => true,
+             'active' => (bool)($row['active'] ?? false),
+             'remote_enabled' => (bool)($row['remote_enabled'] ?? false),
+-            'local_fresh' => $lastSeenEpoch >= time() - $fresh,
++            'local_fresh' => $lastSeenEpoch >= time() - $fresh && $lastSeenEpoch <= time() + 5,
++            'authority_epoch' => (int)($row['authority_epoch'] ?? 0),
+             'last_seen_at' => $lastSeen,
+             'local_version' => (string)($row['local_version'] ?? ''),
+             'runtime_status' => (string)($row['runtime_status'] ?? ''),
+--- a/src/Http/PublicHttpKernel.php
++++ b/src/Http/PublicHttpKernel.php
+@@ -294,35 +294,21 @@
+                 $installationId=trim((string)($session['installation_id']??''));
+                 $connectivity=$this->core->connectivity()->status($installationId,45);
+                 $relay=$this->core->realtime()->diagnostics($installationId);
+-                $lastProbe=is_array($relay['last_terminal_probe']??null)?$relay['last_terminal_probe']:(is_array($relay['last_probe']??null)?$relay['last_probe']:null);
+-                $probeAt=(string)($lastProbe['updated_at']??'');$probeEpoch=$probeAt!==''?(\Sokna\Shared\IranTime::epoch($probeAt,'UTC')?:0):0;
+-                $probeAge=$probeEpoch>0?max(0,time()-$probeEpoch):null;
+-                $probeFresh=is_array($lastProbe)&&($lastProbe['state']??'')==='committed'&&$probeAge!==null&&$probeAge<=120;
+-                $probeHistorical=is_array($lastProbe)&&($lastProbe['state']??'')==='committed'&&$probeAge!==null&&$probeAge<=86400;
+-                $localFresh=($connectivity['local_fresh']??false)===true;
+-                $heartbeatAt=(string)($connectivity['last_seen_at']??'');$heartbeatEpoch=$heartbeatAt!==''?(\Sokna\Shared\IranTime::epoch($heartbeatAt,'UTC')?:0):0;
+-                $heartbeatAge=$heartbeatEpoch>0?max(0,time()-$heartbeatEpoch):null;
+-                $oldestQueued=(string)($relay['oldest_queued_at']??'');$oldestEpoch=$oldestQueued!==''?(\Sokna\Shared\IranTime::epoch($oldestQueued,'UTC')?:0):0;
+-                $oldestQueuedAge=$oldestEpoch>0?max(0,time()-$oldestEpoch):null;
+-                $relayStalled=(int)($relay['claimed_stale']??0)>0||(int)($relay['expired_due']??0)>0||((int)($relay['queued']??0)>0&&$oldestQueuedAge!==null&&$oldestQueuedAge>45);
+-                $recentHeartbeatGap=!$localFresh&&$heartbeatAge!==null&&$heartbeatAge<=180;
+-                $businessFresh=false;$businessAge=null;
+-                foreach((array)($relay['recent_terminal']??[]) as $terminal){
+-                    if(!is_array($terminal)||($terminal['state']??'')!=='committed'||trim((string)($terminal['error_code']??''))!=='')continue;
+-                    $at=\Sokna\Shared\IranTime::epoch((string)($terminal['updated_at']??''),'UTC')?:0;
+-                    if($at<=0||$at>time()+5)continue;
+-                    $age=max(0,time()-$at);if($businessAge===null||$age<$businessAge)$businessAge=$age;
+-                    if($age<=120)$businessFresh=true;
++                $health=\Sokna\PublicEdge\Connectivity\ConnectivityService::healthDecision($connectivity,$relay,time());
++                // Only an authenticated staff status read can request this bounded,
++                // server-owned non-business diagnostic. No additional browser polling.
++                if($health['diagnostic_probe_due']===true){
++                    try{
++                        $probe=$relay['last_probe']??null;
++                        $lastCreated=\Sokna\PublicEdge\Connectivity\ConnectivityService::receiptAge((string)($probe['created_at']??''),time());
++                        if(!in_array((string)($probe['state']??''),['queued','claimed'],true)&&($lastCreated===null||$lastCreated>=90)){
++                            $requestId='idle-health-'.bin2hex(random_bytes(12));
++                            $result=$this->core->realtime()->enqueueDiagnosticProbe($installationId,$requestId,$requestId,true);
++                            $health['automatic_probe_state']=(string)($result['body']['state']??'unavailable');
++                        }else $health['automatic_probe_state']='suppressed';
++                    }catch(Throwable){$health['automatic_probe_state']='unavailable';}
+                 }
+-                $roundTripFresh=$probeFresh||$businessFresh;
+-                $state=$localFresh?($roundTripFresh&&!$relayStalled?'ok':'heartbeat_only'):($recentHeartbeatGap?'degraded':'offline');
+-                $routeAvailable=$localFresh&&empty($relay['error'])&&!$relayStalled&&($connectivity['remote_enabled']??false)===true&&($connectivity['active']??false)===true;
+-                return $this->json(['status'=>200,'body'=>[
+-                    'ok'=>true,'state'=>$state,'connectivity'=>$connectivity,'relay'=>$relay,
+-                    'heartbeat_age_seconds'=>$heartbeatAge,'relay_probe_age_seconds'=>$probeAge,'relay_probe_fresh'=>$probeFresh,
+-                    'relay_business_receipt_fresh'=>$businessFresh,'relay_business_receipt_age_seconds'=>$businessAge,'relay_round_trip_fresh'=>$roundTripFresh,'relay_probe_historical'=>$probeHistorical,'operation_route_available'=>$routeAvailable,
+-                    'relay_stalled'=>$relayStalled,'relay_oldest_queued_age_seconds'=>$oldestQueuedAge,
+-                ]]);
++                return $this->json(['status'=>200,'body'=>['ok'=>true,'connectivity'=>$connectivity,'relay'=>$relay]+$health]);
+             }
+             if ($method === 'GET' && $path === '/api/staff/read') {
+                 $result=(new RemoteReadModelHttpAdapter($this->core))->read($this->sessionToken($headers),(string)($query['model']??''));
+--- a/src/Realtime/RealtimeService.php
++++ b/src/Realtime/RealtimeService.php
+@@ -16,7 +16,7 @@
+         'waiter_call.create', 'waiter_call.status', 'waiter_call.cancel',
+         'order.edit', 'order.append', 'order.cancel', 'order.staff_status',
+         'hall.acceptance_update','hall.waiter_status', 'hall.table_move', 'hall.order_reprint', 'hall.order_item_adjust',
+-        'settlement.commit', 'settlement.late_catalog', 'settlement.late_commit', 'settlement.review', 'settlement.discount_preview', 'settlement.discount', 'settlement.discount_correction_preview', 'settlement.discount_correction', 'settlement.discount_correction_status', 'settlement.discount_correction_abandon', 'settlement.receipt_reprint', 'settlement.followup_detach', 'settlement.followup_destination', 'preparation.mutate',
++        'settlement.commit', 'settlement.late_catalog', 'settlement.late_commit', 'settlement.review', 'settlement.discount_preview', 'settlement.discount', 'settlement.discount_correction_preview', 'settlement.discount_correction', 'settlement.discount_correction_status', 'settlement.discount_correction_abandon', 'settlement.account_preview_print', 'settlement.receipt_reprint', 'settlement.followup_detach', 'settlement.followup_destination', 'preparation.mutate',
+         'table_draft.get', 'table_draft.create', 'table_draft.edit', 'table_draft.finalize', 'table_draft.finalize_atomic', 'table_draft.cancel',
+         'notification.push.subscribe', 'notification.push.unsubscribe', 'notification.preferences.save',
+         'account.password_change', 'operations.query',
+@@ -54,6 +54,7 @@
+         'settlement.discount_correction' => '*',
+         'settlement.discount_correction_status' => '*',
+         'settlement.discount_correction_abandon' => '*',
++        'settlement.account_preview_print' => 'finance.settle',
+         'settlement.receipt_reprint' => 'finance.settle',
+         'settlement.followup_detach' => 'finance.settle',
+         'settlement.followup_destination' => 'finance.settle',
+@@ -166,6 +167,19 @@
+                 ]];
+             }
+ 
++            // Same-ID retry has already returned above. Serialize independent browser tabs
++            // on the installation lock, even on clients without Web Locks.
++            if(in_array($kind,['settlement.account_preview_print','settlement.receipt_reprint'],true)){
++                $field=$kind==='settlement.account_preview_print'?'session_id':'settlement_id';
++                $entity=(int)($envelope['payload'][$field]??0);
++                if($entity>0){
++                    $dup=$this->pdo->prepare("SELECT id FROM realtime_requests WHERE installation_id=? AND authority_epoch=? AND kind=?
++                        AND ((state='queued' AND expires_at>UTC_TIMESTAMP()) OR state='claimed' OR (state='committed' AND updated_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 3 SECOND)))
++                        AND JSON_UNQUOTE(JSON_EXTRACT(envelope_json,?))=? LIMIT 1 FOR UPDATE");
++                    $dup->execute([$installationId,$this->currentAuthorityEpoch($installationId),$kind,'$.payload.'.$field,(string)$entity]);
++                    if($dup->fetchColumn()!==false){$this->pdo->rollBack();return $this->error(409,'print_request_in_progress');}
++                }
++            }
+             $insert = $this->pdo->prepare(
+                 'INSERT INTO realtime_requests(installation_id,authority_epoch,request_id,request_hash,kind,actor_projection_id,envelope_json,state,expires_at) ' .
+                 'VALUES(?,?,?,?,?,?,?,?,?)'
+@@ -279,7 +293,7 @@
+      * Internal Local-owned no-op probe. It uses the exact realtime queue/claim/ACK
+      * transport without requiring a staff session or mutating business data.
+      */
+-    public function enqueueDiagnosticProbe(string $installationId,string $requestId,string $correlationId): array
++    public function enqueueDiagnosticProbe(string $installationId,string $requestId,string $correlationId,bool $automatic=false): array
+     {
+         $installationId=trim($installationId);$requestId=trim($requestId);$correlationId=trim($correlationId);
+         if($installationId===''||!preg_match('/^[A-Za-z0-9][A-Za-z0-9._:-]{7,95}$/D',$requestId))return $this->error(400,'invalid_probe_request_id');
+@@ -300,6 +314,24 @@
+ 
+         $this->pdo->beginTransaction();
+         try{
++            // Same installation lock as claim and authority transfer. Staff tabs cannot
++            // create concurrent automatic probes. Explicit administrator probes remain available.
++            $lock=$this->pdo->prepare('SELECT active,remote_enabled,authority_epoch FROM installations WHERE installation_id=? FOR UPDATE');
++            $lock->execute([$installationId]);$owner=$lock->fetch(PDO::FETCH_ASSOC);
++            if(!is_array($owner)||!(bool)$owner['active']||!(bool)$owner['remote_enabled']||(int)$owner['authority_epoch']<1){$this->pdo->rollBack();return $this->error(409,'remote_disabled');}
++            $epoch=(int)$owner['authority_epoch'];
++            if($automatic){
++                // Business work takes precedence over diagnostics, using the same
++                // serialized installation lock. Explicit administrator probes remain unchanged.
++                $busy=$this->pdo->prepare("SELECT id FROM realtime_requests WHERE installation_id=? AND authority_epoch=? AND kind<>'diagnostics.ping' AND state IN ('queued','claimed') AND expires_at>UTC_TIMESTAMP() LIMIT 1");
++                $busy->execute([$installationId,$epoch]);
++                if($busy->fetchColumn()!==false){$this->pdo->commit();return ['status'=>200,'body'=>['ok'=>true,'state'=>'suppressed']];}
++                // No backlog of diagnostics: a pending probe or any probe started in the
++                // last 90s suppresses another attempt, even if its ACK was unsuccessful.
++                $recent=$this->pdo->prepare("SELECT id FROM realtime_requests WHERE installation_id=? AND authority_epoch=? AND kind='diagnostics.ping' AND (state IN ('queued','claimed') OR created_at>=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 90 SECOND)) LIMIT 1");
++                $recent->execute([$installationId,$epoch]);
++                if($recent->fetchColumn()!==false){$this->pdo->commit();return ['status'=>200,'body'=>['ok'=>true,'state'=>'suppressed']];}
++            }
+             $q=$this->pdo->prepare('SELECT request_hash,state FROM realtime_requests WHERE installation_id=? AND request_id=? FOR UPDATE');
+             $q->execute([$installationId,$requestId]);$existing=$q->fetch(PDO::FETCH_ASSOC);
+             if(is_array($existing)){
+@@ -310,7 +342,7 @@
+             $q=$this->pdo->prepare(
+                 "INSERT INTO realtime_requests(installation_id,authority_epoch,request_id,request_hash,kind,actor_projection_id,envelope_json,state,expires_at) VALUES(?,?,?,?,?,?,?,'queued',?)"
+             );
+-            $q->execute([$installationId,$this->currentAuthorityEpoch($installationId),$requestId,$requestHash,'diagnostics.ping','diagnostics:local',$canonical,$expiresAt]);
++            $q->execute([$installationId,$epoch,$requestId,$requestHash,'diagnostics.ping','diagnostics:local',$canonical,$expiresAt]);
+             $this->pdo->commit();
+         }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+         return ['status'=>202,'body'=>['ok'=>true,'request_id'=>$requestId,'state'=>'queued','deduplicated'=>false]];
+@@ -388,25 +420,25 @@
+         // depends on this row, so it must survive an unrelated diagnostic breakdown failure.
+         try{
+             $q=$this->pdo->prepare(
+-                "SELECT request_id,state,error_code,created_at,claimed_at,updated_at,result_json FROM realtime_requests " .
+-                "WHERE installation_id=? AND kind='diagnostics.ping' ORDER BY id DESC LIMIT 1"
+-            );
+-            $q->execute([$installationId]);$probe=$q->fetch(PDO::FETCH_ASSOC);
++                "SELECT request_id,authority_epoch,state,error_code,created_at,claimed_at,updated_at,result_json FROM realtime_requests " .
++                "WHERE installation_id=? AND authority_epoch=? AND kind='diagnostics.ping' ORDER BY id DESC LIMIT 1"
++            );
++            $epoch=$this->currentAuthorityEpoch($installationId);$q->execute([$installationId,$epoch]);$probe=$q->fetch(PDO::FETCH_ASSOC);
+             if(is_array($probe)){
+                 $summary['last_probe']=[
+-                    'request_id'=>(string)$probe['request_id'],'state'=>(string)$probe['state'],'error_code'=>(string)($probe['error_code']??''),
++                    'request_id'=>(string)$probe['request_id'],'authority_epoch'=>(int)$probe['authority_epoch'],'state'=>(string)$probe['state'],'error_code'=>(string)($probe['error_code']??''),
+                     'created_at'=>(string)($probe['created_at']??''),'claimed_at'=>(string)($probe['claimed_at']??''),'updated_at'=>(string)($probe['updated_at']??''),
+                     'result'=>self::decodeObject($probe['result_json']??null)??[],
+                 ];
+             }
+             $qt=$this->pdo->prepare(
+-                "SELECT request_id,state,error_code,created_at,claimed_at,updated_at,result_json FROM realtime_requests " .
+-                "WHERE installation_id=? AND kind='diagnostics.ping' AND state IN ('committed','rejected','expired','cancelled','unknown_review') ORDER BY id DESC LIMIT 1"
+-            );
+-            $qt->execute([$installationId]);$terminalProbe=$qt->fetch(PDO::FETCH_ASSOC);
++                "SELECT request_id,authority_epoch,state,error_code,created_at,claimed_at,updated_at,result_json FROM realtime_requests " .
++                "WHERE installation_id=? AND authority_epoch=? AND kind='diagnostics.ping' AND state IN ('committed','rejected','expired','cancelled','unknown_review') ORDER BY id DESC LIMIT 1"
++            );
++            $qt->execute([$installationId,$epoch]);$terminalProbe=$qt->fetch(PDO::FETCH_ASSOC);
+             if(is_array($terminalProbe)){
+                 $summary['last_terminal_probe']=[
+-                    'request_id'=>(string)$terminalProbe['request_id'],'state'=>(string)$terminalProbe['state'],'error_code'=>(string)($terminalProbe['error_code']??''),
++                    'request_id'=>(string)$terminalProbe['request_id'],'authority_epoch'=>(int)$terminalProbe['authority_epoch'],'state'=>(string)$terminalProbe['state'],'error_code'=>(string)($terminalProbe['error_code']??''),
+                     'created_at'=>(string)($terminalProbe['created_at']??''),'claimed_at'=>(string)($terminalProbe['claimed_at']??''),'updated_at'=>(string)($terminalProbe['updated_at']??''),
+                     'result'=>self::decodeObject($terminalProbe['result_json']??null)??[],
+                 ];
+@@ -450,19 +482,19 @@
+ 
+         try{
+             $q=$this->pdo->prepare(
+-                "SELECT request_id,kind,state,error_code,created_at,claimed_at,updated_at FROM realtime_requests " .
++                "SELECT request_id,authority_epoch,kind,state,error_code,created_at,claimed_at,updated_at FROM realtime_requests " .
+                 "WHERE installation_id=? AND state IN ('committed','rejected','expired','cancelled','unknown_review') ORDER BY updated_at DESC,id DESC LIMIT 16"
+             );
+             $q->execute([$installationId]);$terminal=$q->fetchAll(PDO::FETCH_ASSOC)?:[];
+             foreach($terminal as $row){
+                 $entry=[
+-                    'request_id'=>(string)($row['request_id']??''),'kind'=>(string)($row['kind']??''),'state'=>(string)($row['state']??''),
++                    'request_id'=>(string)($row['request_id']??''),'authority_epoch'=>(int)($row['authority_epoch']??0),'kind'=>(string)($row['kind']??''),'state'=>(string)($row['state']??''),
+                     'error_code'=>(string)($row['error_code']??''),'created_at'=>(string)($row['created_at']??''),'claimed_at'=>(string)($row['claimed_at']??''),
+                     'updated_at'=>(string)($row['updated_at']??''),
+                 ];
+                 $summary['recent_terminal'][]=$entry;
+             }
+-            $q=$this->pdo->prepare("SELECT request_id,kind,state,error_code,created_at,claimed_at,updated_at FROM realtime_requests WHERE installation_id=? AND (state IN ('rejected','expired','cancelled','unknown_review') OR (state='committed' AND COALESCE(error_code,'')<>'')) ORDER BY updated_at DESC,id DESC LIMIT 1");
++            $q=$this->pdo->prepare("SELECT request_id,authority_epoch,kind,state,error_code,created_at,claimed_at,updated_at FROM realtime_requests WHERE installation_id=? AND (state IN ('rejected','expired','cancelled','unknown_review') OR (state='committed' AND COALESCE(error_code,'')<>'')) ORDER BY updated_at DESC,id DESC LIMIT 1");
+             $q->execute([$installationId]);$failure=$q->fetch(PDO::FETCH_ASSOC);
+             if(is_array($failure))$summary['last_failure']=$failure;
+         }catch(Throwable $e){
+@@ -814,6 +846,7 @@
+             'state' => $state,
+             'terminal' => $terminal,
+             'business_terminal' => $terminal,
++            'request_id'=>$requestId,
+             'trace_id'=>$traceId,
+             'trace'=>$trace,
+             'result' => $result,
+--- a/src/Remote/RemoteStaffPageRenderer.php
++++ b/src/Remote/RemoteStaffPageRenderer.php
+@@ -335,12 +335,12 @@
+     {
+         $api=$this->e($this->u('/api/staff/connectivity'));$probe=$this->e($this->u('/api/staff/health/probe'));$system=$this->e($this->u('/api/staff/health/system'));
+         echo '<section class="sc-workspace sc-system-workspace" data-public-health data-health-api="'.$api.'" data-health-probe="'.$probe.'" data-health-system-api="'.$system.'">';
+-        echo '<div class="sc-toolbar sc-local-nav sc-public-health-nav" aria-label="ابزارهای پشتیبانی"><div class="sc-tabs" role="tablist" aria-label="پشتیبانی و نگهداری"><button class="sc-tab is-active" type="button" role="tab" aria-selected="true" data-health-tab="health">وضعیت سامانه</button><button class="sc-tab" type="button" role="tab" aria-selected="false" data-health-tab="relay">درخواست‌ها</button><button class="sc-tab" type="button" role="tab" aria-selected="false" data-health-tab="technical">اطلاعات پشتیبانی</button></div><button class="sc-button sc-button--secondary sc-refresh-action" type="button" data-health-refresh aria-label="بازخوانی اطلاعات" title="بازخوانی اطلاعات"><svg class="sc-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.1-5.2L4 8m0-5v5h5M4 13a8 8 0 0 0 14.1 5.2L20 16m0 5v-5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="sc-alert sc-alert--warning" role="status" data-health-load-error hidden></div>';
+-        echo '<div class="sc-system-health-stack" data-health-panel="health"><div class="sc-public-health__operator-status" role="status" aria-live="polite" data-health-summary>در حال بررسی ارتباط…</div><div class="sc-public-health__metrics sc-public-health__metrics--simple">';
++        echo '<div class="sc-toolbar sc-local-nav sc-public-health-nav" aria-label="ابزارهای پشتیبانی"><div class="sc-tabs" role="tablist" aria-label="پشتیبانی و نگهداری"><button class="sc-tab is-active" type="button" role="tab" aria-selected="true" id="sc-public-health-tab-health" aria-controls="sc-public-health-panel-health" data-health-tab="health">سلامت سامانه</button><button class="sc-tab" type="button" role="tab" aria-selected="false" id="sc-public-health-tab-relay" aria-controls="sc-public-health-panel-relay" data-health-tab="relay">درخواست‌ها</button><button class="sc-tab" type="button" role="tab" aria-selected="false" id="sc-public-health-tab-technical" aria-controls="sc-public-health-panel-technical" data-health-tab="technical">اطلاعات پشتیبانی</button></div><button class="sc-button sc-button--secondary sc-refresh-action" type="button" data-health-refresh aria-label="بازخوانی اطلاعات" title="بازخوانی اطلاعات"><svg class="sc-ui-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11a8 8 0 0 0-14.1-5.2L4 8m0-5v5h5M4 13a8 8 0 0 0 14.1 5.2L20 16m0 5v-5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="sc-alert sc-alert--warning" role="status" data-health-load-error hidden></div>';
++        echo '<div class="sc-system-health-stack" id="sc-public-health-panel-health" role="tabpanel" aria-labelledby="sc-public-health-tab-health" data-health-panel="health"><section class="sc-data-panel sc-system-health-panel"><div class="sc-card__body sc-stack"><div class="sc-section-head"><div><h2>وضعیت کلی</h2><p>سلامت ارتباط با سامانه کافه و وضعیت درخواست‌ها.</p></div></div><div class="sc-public-health__operator-status" role="status" aria-live="polite" data-health-summary>در حال بررسی ارتباط…</div><div class="sc-public-health__metrics sc-public-health__metrics--simple">';
+         foreach([['heartbeat','اتصال به سامانهٔ کافه'],['queue','درخواست‌های در انتظار'],['roundtrip','آخرین ارتباط موفق']] as [$key,$label])echo '<article class="sc-public-health__metric"><small>'.$this->e($label).'</small><strong data-health-metric="'.$this->e($key).'">—</strong><small data-health-helper="'.$this->e($key).'">—</small></article>';
+-        echo '</div></div>';
+-        echo '<div class="sc-system-health-stack" data-health-panel="relay" hidden><section class="sc-data-panel sc-system-health-panel"><div class="sc-data-panel__header"><div><h2>درخواست‌های در راهِ سامانه کافه</h2><p>درخواست‌های در انتظار و در حال رسیدگی را از همین‌جا ببین.</p></div></div><div class="sc-data-panel__body sc-public-health__table" data-health-queue-kinds></div></section><section class="sc-data-panel sc-system-health-panel"><div class="sc-data-panel__header"><div><h2>درخواست‌های منتظر</h2><p>درخواست‌هایی که هنوز پاسخ نهایی نگرفته‌اند.</p></div></div><div class="sc-data-panel__body sc-public-health__table" data-health-pending></div></section><section class="sc-data-panel sc-system-health-panel"><div class="sc-data-panel__header"><div><h2>نتیجهٔ درخواست‌های اخیر</h2><p>وضعیت درخواست‌هایی که بررسی آن‌ها پایان یافته است.</p></div></div><div class="sc-data-panel__body sc-public-health__table" data-health-events></div></section><section class="sc-data-panel sc-system-health-panel"><div class="sc-data-panel__header"><div><h2>آخرین درخواست ناموفق</h2><p>آخرین درخواست ناموفق؛ این رخداد تاریخی لزوماً به معنی ادامه داشتن مشکل نیست.</p></div></div><div class="sc-data-panel__body" data-health-failure></div></section></div>';
+-        echo '<div class="sc-system-health-stack" data-health-panel="technical" hidden><div class="sc-actions"><button class="sc-button sc-button--secondary" type="button" data-health-probe-button>آزمایش ارتباط</button><button class="sc-button sc-button--secondary" type="button" data-health-download>دریافت گزارش فنی</button></div><section class="sc-data-panel sc-system-health-panel"><div class="sc-data-panel__header"><div><h2>اطلاعات مخصوص پشتیبانی</h2><p>این بخش در استفادهٔ روزمره لازم نیست. هنگام گزارش مشکل، فایل فنی را دریافت کنید.</p><p class="sc-muted" data-health-system-readback>در حال دریافت اطلاعات فنی…</p></div></div><div class="sc-data-panel__body"><div class="sc-public-health__metrics"><article class="sc-public-health__metric"><small>نسخهٔ Public</small><strong><bdi dir="auto" data-system-metric="version">—</bdi></strong><small data-system-helper="version">—</small></article><article class="sc-public-health__metric"><small>دیتابیس</small><strong data-system-metric="database">—</strong><small data-system-helper="database">—</small></article><article class="sc-public-health__metric"><small>هویت فایل‌ها</small><strong data-system-metric="tree">—</strong><small data-system-helper="tree">—</small></article><article class="sc-public-health__metric"><small>وضعیت به‌روزرسانی</small><strong data-system-metric="lifecycle">—</strong><small data-system-helper="lifecycle">—</small></article><article class="sc-public-health__metric"><small>سرویس ویندوز</small><strong data-health-metric="runtime">—</strong><small data-health-helper="runtime">—</small></article></div></div></section></div>';
++        echo '</div></div></section></div>';
++        echo '<div class="sc-system-health-stack" id="sc-public-health-panel-relay" role="tabpanel" aria-labelledby="sc-public-health-tab-relay" data-health-panel="relay" hidden><section class="sc-data-panel sc-system-health-panel"><div class="sc-card__body sc-stack"><div class="sc-section-head"><div><h2>درخواست‌های در راهِ سامانه کافه</h2><p>درخواست‌های در انتظار و در حال رسیدگی را از همین‌جا ببین.</p></div></div><div class="sc-public-health__table" data-health-queue-kinds></div></div></section><section class="sc-data-panel sc-system-health-panel"><div class="sc-card__body sc-stack"><div class="sc-section-head"><div><h2>درخواست‌های منتظر</h2><p>درخواست‌هایی که هنوز پاسخ نهایی نگرفته‌اند.</p></div></div><div class="sc-public-health__table" data-health-pending></div></div></section><section class="sc-data-panel sc-system-health-panel"><div class="sc-card__body sc-stack"><div class="sc-section-head"><div><h2>نتیجهٔ درخواست‌های اخیر</h2><p>وضعیت درخواست‌هایی که بررسی آن‌ها پایان یافته است.</p></div></div><div class="sc-public-health__table" data-health-events></div></div></section><section class="sc-data-panel sc-system-health-panel"><div class="sc-card__body sc-stack"><div class="sc-section-head"><div><h2>آخرین درخواست ناموفق</h2><p>آخرین درخواست ناموفق؛ این رخداد تاریخی لزوماً به معنی ادامه داشتن مشکل نیست.</p></div></div><div data-health-failure></div></div></section></div>';
++        echo '<div class="sc-system-health-stack" id="sc-public-health-panel-technical" role="tabpanel" aria-labelledby="sc-public-health-tab-technical" data-health-panel="technical" hidden><div class="sc-actions"><button class="sc-button sc-button--secondary" type="button" data-health-probe-button>آزمایش ارتباط</button><button class="sc-button sc-button--secondary" type="button" data-health-download>دریافت گزارش فنی</button></div><section class="sc-data-panel sc-system-health-panel"><div class="sc-card__body sc-stack"><div class="sc-section-head"><div><h2>اطلاعات مخصوص پشتیبانی</h2><p>این بخش در استفادهٔ روزمره لازم نیست. هنگام گزارش مشکل، فایل فنی را دریافت کنید.</p><p class="sc-muted" data-health-system-readback>در حال دریافت اطلاعات فنی…</p></div></div><div class="sc-public-health__metrics"><article class="sc-public-health__metric"><small>نسخهٔ Public</small><strong><bdi dir="auto" data-system-metric="version">—</bdi></strong><small data-system-helper="version">—</small></article><article class="sc-public-health__metric"><small>دیتابیس</small><strong data-system-metric="database">—</strong><small data-system-helper="database">—</small></article><article class="sc-public-health__metric"><small>هویت فایل‌ها</small><strong data-system-metric="tree">—</strong><small data-system-helper="tree">—</small></article><article class="sc-public-health__metric"><small>وضعیت به‌روزرسانی</small><strong data-system-metric="lifecycle">—</strong><small data-system-helper="lifecycle">—</small></article><article class="sc-public-health__metric"><small>سرویس ویندوز</small><strong data-health-metric="runtime">—</strong><small data-health-helper="runtime">—</small></article></div></div></section></div>';
+         echo '</section><script src="'.ProductShell::asset('assets/staff-app/public-health.js').'" defer></script>';
+     }
+ 

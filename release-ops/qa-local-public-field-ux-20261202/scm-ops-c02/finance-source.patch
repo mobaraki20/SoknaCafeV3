@@ -1,0 +1,91 @@
+--- a/src/Domain/Reporting/ReportingService.php
++++ b/src/Domain/Reporting/ReportingService.php
+@@ -371,6 +371,68 @@
+      * Stable item_id_snapshot keeps renamed products together; returns zeros for selected items without sales.
+      * Quantities and amounts are net of reversal settlement documents.
+      */
++    /** One financial line is attributed once; bundles spanning stations retain a
++     * distinct group rather than assigning fictional component prices.
++     * Same recognition date and reversal semantics as itemSalesReport().
++     * This domain candidate is not yet exposed over HTTP or projection.
++     */
++    public function departmentSalesReport(?string $from,?string $to,array $sections=[]): array
++    {
++        [$from,$to]=$this->range($from,$to);
++        $raw=$this->all("SELECT l.id line_id,l.item_id_snapshot item_id,l.quantity,l.gross_amount,l.discount_amount,l.tax_amount,l.final_amount,
++          r.status,oi.preparation_station,oi.bundle_distribution_origin_id,
++          b.station_list,b.component_count
++          FROM settlement_record_lines l JOIN settlement_records r ON r.id=l.settlement_id
++          JOIN table_sessions ts ON ts.id=r.session_id
++          LEFT JOIN order_items oi ON oi.id=l.order_item_id AND (oi.item_id=l.item_id_snapshot OR oi.item_id IS NULL)
++          LEFT JOIN (SELECT order_item_id,COUNT(*) component_count,
++              GROUP_CONCAT(DISTINCT preparation_station_snapshot ORDER BY preparation_station_snapshot SEPARATOR ',') station_list
++              FROM order_item_bundle_components GROUP BY order_item_id) b ON b.order_item_id=oi.id
++          WHERE ts.business_date BETWEEN ? AND ? AND r.status IN ('completed','reversal')",[$from,$to]);
++        return self::summarizeDepartmentSales($raw,$sections)+['range'=>['from'=>$from,'to'=>$to],
++            'basis'=>'completed_and_reversal_settlement_lines_session_open_day','currency'=>'IRT',
++            'bundle_allocation'=>'single_station_or_explicit_mixed_without_invented_component_prices'];
++    }
++
++    /** Pure aggregation: sections are mutually exclusive; the mixed bucket is
++     * selected explicitly, never charged to each member station. Unknown snapshots
++     * are separate, never silently attributed to today's catalogue.
++     */
++    public static function summarizeDepartmentSales(array $lines,array $sections=[]): array
++    {
++        $known=['kitchen','hot_bar','cold_bar','none','other','unknown'];
++        $allowed=array_merge($known,['mixed']);$selected=array_values(array_unique($sections));
++        foreach($selected as $key)if(!in_array($key,$allowed,true))throw new ReportingException('invalid_department','بخش فروش معتبر نیست.',422);
++        $empty=['quantity'=>0,'gross'=>0,'discount'=>0,'tax'=>0,'net_sales'=>0];
++        $totals=$empty;$all=$empty;$groups=[];$items=[];$membership=[];
++        foreach($lines as $l){
++            $normalize=static fn($v):string=>in_array($v,$known,true)?$v:'unknown';
++            if((int)($l['component_count']??0)>0){
++                $members=array_values(array_unique(array_map($normalize,explode(',',(string)($l['station_list']??'')))));sort($members);
++            }else{
++                $members=[!empty($l['bundle_distribution_origin_id'])?'unknown':$normalize($l['preparation_station']??null)];
++            }
++            $group=count($members)>1?'mixed':$members[0];
++            $sign=($l['status']??'')==='completed'?1:(($l['status']??'')==='reversal'?-1:0);
++            if($sign===0)continue;
++            $row=['quantity'=>$sign*(int)$l['quantity'],'gross'=>$sign*(int)$l['gross_amount'],
++              'discount'=>$sign*(int)$l['discount_amount'],'tax'=>$sign*(int)$l['tax_amount'],'net_sales'=>$sign*(int)$l['final_amount']];
++            foreach($row as $k=>$v)$all[$k]+=$v;
++            if($group==='mixed'){
++                $mk=implode('+',$members);
++                if(!isset($membership[$mk]))$membership[$mk]=['sections'=>$members]+$empty;
++                foreach($row as $k=>$v)$membership[$mk][$k]+=$v;
++            }
++            if($selected!==[]&&!in_array($group,$selected,true))continue;
++            if(!isset($groups[$group]))$groups[$group]=['section'=>$group]+$empty;
++            $item=(int)($l['item_id']??0);$itemKey=$group.':'.$item;
++            if(!isset($items[$itemKey]))$items[$itemKey]=['section'=>$group,'item_id'=>$item>0?$item:null]+$empty;
++            foreach($row as $k=>$v){$totals[$k]+=$v;$groups[$group][$k]+=$v;$items[$itemKey][$k]+=$v;}
++        }
++        ksort($groups);ksort($items);
++        return ['selected'=>$selected,'groups'=>array_values($groups),'items'=>array_values($items),'totals'=>$totals,'all_totals'=>$all,'mixed_membership'=>array_values($membership)];
++    }
++
+     public function itemSalesReport(?string $from,?string $to,array $rawIds,int $maxItems=30): array
+     {
+         [$from,$to]=$this->range($from,$to);
+--- a/src/Domain/Finance/SettlementService.php
++++ b/src/Domain/Finance/SettlementService.php
+@@ -646,7 +646,7 @@
+         }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+     }
+ 
+-    public function settle(array $data,array $user,bool $allowLegacyMissingTender=false): array
++    public function settle(array $data,array $user,bool $allowLegacyMissingTender=false,bool $allowItemizedSubscriber=false): array
+     {
+         $printReceipt=!array_key_exists('print_receipt',$data)||filter_var($data['print_receipt'],FILTER_VALIDATE_BOOLEAN);
+         $ownsTransaction=!$this->pdo->inTransaction();if($ownsTransaction)$this->pdo->beginTransaction();
+@@ -677,7 +677,7 @@
+             $mode=(string)($data['mode']??'full');
+             if(!in_array($mode,['full','itemized'],true))
+                 throw new SettlementException('invalid_mode','نوع تسویه معتبر نیست.',422);
+-            if($destination!=='direct'&&$mode!=='full')
++            if($destination!=='direct'&&$mode!=='full'&&!($allowItemizedSubscriber&&$destination==='subscriber'&&$mode==='itemized'))
+                 throw new SettlementException('adapter_requires_full','تسویه مشتری/اقامتگاه فقط روی کل مانده حساب انجام می‌شود.',409);
+             $selection=$mode==='itemized'?self::normalizeSelection((array)($data['selection']??[])):[];
+             $subscriberId=$destination==='subscriber'?(int)($data['subscriber_id']??0):0;

@@ -1,0 +1,207 @@
+{
+  "checkpoint": "SCM-OPS-C02",
+  "status": "SOURCE_QA_PARTIAL_NOT_INSTALL",
+  "baselines": {
+    "hh": "c82eb662b05ec096b6151fdc4e116927aa20eb7a417df514ea57b080acd18e4b",
+    "jx": "d21089f987792cad499ece798a6df2f42cdaa43a6345676343d98895c1c7d3b6",
+    "c01": "49f393be796120058f3e7f25a711ec6974133adedd3d00a065ed2dd9713bd5a0"
+  },
+  "files": [
+    {
+      "component": "hh",
+      "path": "bootstrap.php",
+      "baseline_sha256": "c569a82d2f08e502387a504c414ac0ed4ecd62f2f89e540c6fbcd43ee124f750",
+      "target_sha256": "e8b3f55d4c42075a03d8efa63da7d48b9fd8902945a0f283975b77f2c8c1bc9e",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "public/assets/order-draft-workspace.js",
+      "baseline_sha256": "778512a0dbfe628299a8b5a4f3c2c38bd482b730b996a38a1e2583d10e8281dd",
+      "target_sha256": "4b6e4e4f6c7b3738c4cab5b032acfa0abdc7c8d1f874ea71e3a288d485fada9d",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "public/assets/scds/guest.css",
+      "baseline_sha256": "d7c7480179b92973669726b94dc78327bd44c74284ccb8bcdd8204f57c005da4",
+      "target_sha256": "bf885a23bb93949c54a77bb62de2f08565952cd29dcf26437fe47b02ac74e90e",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "public/assets/scds/guest.js",
+      "baseline_sha256": "43343409672d4f0027ca68f50d57937b222aed9a12d447a5dd9f37da36ce37b1",
+      "target_sha256": "33661848c261b504b9330b9d387d1bc040824e083a85dcd13b280882a005068f",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "public/assets/staff-app/order-draft-workspace.js",
+      "baseline_sha256": "b798bacda59161062fd8312cf435ac6c40c4b3b6403cfce742e78ee580bfd98d",
+      "target_sha256": "96489b0d933c5142d2df0bc9ebd33d6cffa7a1694e5ae98d9caad6cfdcb37bd4",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/Finance/SettlementService.php",
+      "baseline_sha256": "158b430f72817114f5b99a98fcee2a49071eb3ddc881230ac35a498a2ab638d5",
+      "target_sha256": "c3e097f204c53092205233c230e251608e9cc80d80391a136e11cb3b5cc3ed54",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/LanStaff/LanStaffGatewayService.php",
+      "baseline_sha256": "c1332c7a0b369c290c85e2b5d2e8431b320e794955bd9aa6dc7388108cfcd463",
+      "target_sha256": "5e20af7f649688c9334807b13d3dba742a133a7e6925919545eaf46db81a7183",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/Printing/PrintService.php",
+      "baseline_sha256": "dcaaa8640c6adc8ccdcbbbcfd00b75f05be1bc349c09acdefa25e1663d00ce34",
+      "target_sha256": "7ccc7f03f89b87a3fa7eb6bcfa5dbe689a035ef7972823cd24f66239013754c9",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/PublicEdge/PublicEdgePublisherService.php",
+      "baseline_sha256": "7dfac4369a2c41796ac871182e76b891a79702554d53f70e38e7468c066d18bf",
+      "target_sha256": "84e83e05b4d9248af3a6d2351c3391e09f67e0aaa7df1ce7303752c0a8922735",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/PublicEdge/PublicEdgeSyncClient.php",
+      "baseline_sha256": "8b9550e5a9ad20648b62deca8814cca5ad4ad33ca5fcacc9f6456ffdd93d6d91",
+      "target_sha256": "82e68ded34c11179464db82c0933175d23e6f2f2c28aab5b5577fcaae0bb5de0",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/PublicEdge/PublicProjectionBuilder.php",
+      "baseline_sha256": "87cc64db1d76196ea4867bd8c500d2abb39449834e356f99bee0dbda5b2ddf23",
+      "target_sha256": "0bbf8a6e73894402fd30ba5ca5205d0b7c7d6324d8ca9fdd9a51f4b717c25928",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/PublicEdge/PublicUpdateEnvironmentPreflight.php",
+      "baseline_sha256": null,
+      "target_sha256": "c02755420690c402b6217cc83ede715324ab232e7137a7f61166e9801d4e0d95",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/Reporting/ReportingService.php",
+      "baseline_sha256": "0202e774d233890520d8bae134b92f7b732330141caef422a3a71f8feb131eda",
+      "target_sha256": "11cfb4a6ca6e69b07af07c68a45f54aeb220b6fe75b5a634cd58a12bcd63d4b7",
+      "group": "finance"
+    },
+    {
+      "component": "hh",
+      "path": "src/Relay/RealtimeDispatchService.php",
+      "baseline_sha256": "ac124b0ef57bd929d4e81aeb99b0536b8de83b4f19e2770fcbb93204b8538528",
+      "target_sha256": "1ecc81744f9fe8b823e44ad9d811f5a6969d1465602b35dffe8af326ca85cf26",
+      "group": "hh"
+    },
+    {
+      "component": "hh",
+      "path": "src/Relay/SettlementRealtimeAdapter.php",
+      "baseline_sha256": "2a69628b0e83a678385ff65b31bf3f331ecdf8a30cfadd976bd807b579040922",
+      "target_sha256": "23de79e6d25f8b532d73d1833e3b940ad2a4a176a5013272fcff0d695d5e490a",
+      "group": "hh"
+    },
+    {
+      "component": "jx",
+      "path": "assets/product-ui.css",
+      "baseline_sha256": "4979a97ea33b3c14c5fdf4a0c380b45c4c0246b946847b3532ace4ce7558d3cc",
+      "target_sha256": "7c0f0d5b139481bdd4a2f3fa7f707c135c84ebbfa4717c308abc0e7660f3f193",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "assets/scds/guest.css",
+      "baseline_sha256": "6e97c8e90d3521e6be6721708f7bd082ed529bd5a63367d6049f41e06ce6c38f",
+      "target_sha256": "22cfdfe90a908bffeb1e0eb009410a13cf0692883dd407c8bcde26283ec60d80",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "assets/scds/guest.js",
+      "baseline_sha256": "be2edd8853b454d8b91c45fd38fa6dbfb0055ff353ae795a1fd211bc701310d3",
+      "target_sha256": "1715a20818a2f9faa1b5507902b8a0df62737a4d29cefcc78b7e9e4c35296e8b",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "assets/staff-app/hall-workspace.js",
+      "baseline_sha256": "eec47dc3e8dd85a80b1c49fc228d1a41473ddecbae2219ceedcfa56872095287",
+      "target_sha256": "27f5abb6fb836cab1a4a228e24e76da047aff422882a1bf263d66da7c1996287",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "assets/staff-app/public-hall-transport.js",
+      "baseline_sha256": "3dbed27cc81a10203bae780bc37bbecdc0fa63c9055409bff0bb6984d7fe576d",
+      "target_sha256": "714c368b43d13f8b878921736ed61078cde08a588b92200f65025c54509d1f2b",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "assets/staff-app/public-health.js",
+      "baseline_sha256": "5ce0e92002b5c0362c36ae0f72a38b6413d99c5b5434672e52e89fe1ecbaf295",
+      "target_sha256": "142af1ca2ba809870775ec63591cac1035f68ef9228b014c6b465aeca9e25bdf",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "assets/staff-app/public-page-host.js",
+      "baseline_sha256": "e7baa8178dcb72542584d6eeaf53dfbce43f35236a9971457f7b187e88fb2f5d",
+      "target_sha256": "0381ad948b70d86554902563d66d80188580d427505b6b58ce2b80b36c60c449",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "src/Connectivity/ConnectivityService.php",
+      "baseline_sha256": "a18af7dfcfa526b6103a15eabfd2d240ba534839520cb614452a0dae8ecf9138",
+      "target_sha256": "d922da1d48380219f6ff3f47f19b0e6958b7c58b9ea4098f9749e2e125e245b6",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "src/Http/PublicHttpKernel.php",
+      "baseline_sha256": "4a7298c87199471911354356b4af19776f7c16c60f2b856c9f252584a41e3e9c",
+      "target_sha256": "175d2214c440d82357b188945eed0ff465079cfd7f31290a0e52914543d17763",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "src/Realtime/RealtimeService.php",
+      "baseline_sha256": "5039e559a61d98f07a3b5dfaf7d666bbbf427de433b62c1e3ad2a680216d13f4",
+      "target_sha256": "e56d9be180cc2693bd6043eca42ea61b6fd4fe21de585830953600b52b8b0bd3",
+      "group": "jx"
+    },
+    {
+      "component": "jx",
+      "path": "src/Remote/RemoteStaffPageRenderer.php",
+      "baseline_sha256": "09d393efa0069aab886c40ade5cc8b60d7fc94a848b9a64ef8a36ffb27cdf0e0",
+      "target_sha256": "d14149d129f63e3fa702d5d074a61cdc9705dd75cfe4adab3424850d52b41c15",
+      "group": "jx"
+    },
+    {
+      "component": "hh",
+      "path": "src/Domain/Finance/SettlementService.php",
+      "baseline_sha256": "c3e097f204c53092205233c230e251608e9cc80d80391a136e11cb3b5cc3ed54",
+      "target_sha256": "9e82ecf85e5eb426cc511988bf998c18a71badc3530c7d7a11256b011fed77c3",
+      "group": "finance"
+    }
+  ],
+  "patches": {
+    "hh": "32a18774a40bbc4306f3f7231d60d88b945aef9b3af2e97a40f8624502224576",
+    "finance": "7bca5c04e328664aeaf46b44c4121b9e5a372eb9b709cd844bbadac8fa3ac6ac",
+    "jx": "43af1e37764dcda5b4fc8ee4a2958e7c9613da45aca8174712ed8b0a7e9f04ed"
+  },
+  "finance_not_exposed": true,
+  "factory_used": false
+}
