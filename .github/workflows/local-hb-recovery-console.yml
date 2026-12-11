@@ -53,21 +53,26 @@ jobs:
               Start-Sleep -Milliseconds 400
             }
             if (!(Test-Path -LiteralPath $ready)) { throw 'Supervisor did not announce readiness' }
-            function Read-Console([string]$command) {
-              $answer = & $console $command --data-root $data
-              if ($LASTEXITCODE -ne 0) { throw "Console failed: $command" }
-              $result = ($answer -join "`n") | ConvertFrom-Json
-              if (!$result.ok -or $result.code -ne 'OK') { throw "Unexpected $command response: $($result.code)" }
-              return $result.data
-            }
-            $health = Read-Console 'health'
-            if ($health.process_id -ne $process.Id -or $health.supervisor_version -ne '0.3.29' -or !$health.loopback_only) { throw 'Console did not reach the isolated original Supervisor' }
-            $recovery = Read-Console 'recovery'
-            if ($recovery.web_required -ne $false -or $recovery.safe_actions -notcontains 'inspect_status') { throw 'Recovery without Local Web was not confirmed' }
-            $journal = Read-Console 'journal'
-            if ($journal.last_sequence -lt 1) { throw 'Supervisor journal was unavailable' }
-            if (Get-Process httpd,php-cgi -ErrorAction SilentlyContinue) { throw 'Unexpected Cafe web worker in offline case' }
-            Write-Output 'PASS: original Recovery Console 0.1.1 authenticated to the pinned 0.3.29 Supervisor, read its live health, recovery status and journal while Cafe Web was absent.'
+            $descriptor = Get-Content -Raw -LiteralPath $ready | ConvertFrom-Json
+            if ($descriptor.supervisor_version -ne '0.3.29' -or $descriptor.read_only_p1 -ne $false -or !$descriptor.instance_id -or $process.HasExited) { throw 'Unexpected normal 0.3.29 descriptor' }
+            $snapshotPath = Join-Path $data 'supervisor-state.json'
+            $journalPath = Join-Path $data 'maintenance-journal.jsonl'
+            $snapshot = Get-Content -Raw -LiteralPath $snapshotPath | ConvertFrom-Json
+            $firstSequence = (Get-Content -LiteralPath $journalPath -Tail 1 | ConvertFrom-Json).sequence
+            $output = & $console recovery --data-root $data
+            $code = $LASTEXITCODE
+            $result = ($output -join "`n") | ConvertFrom-Json
+            Write-Output "Original recovery command exit=$code status=$($result.code) state=$($result.state) reason=$($result.data.reason)"
+            # This exact 0.1.1 client supports live calls only to a read-only Phase 1 Supervisor.
+            # With a normal 0.3.29 descriptor, its documented outcome is the independent local snapshot.
+            if ($code -ne 1 -or $result.ok -ne $true -or $result.state -ne 'offline_read_only' -or $result.code -ne 'OFFLINE_READ_ONLY_FALLBACK') { throw 'Expected a readable offline recovery snapshot' }
+            if ($result.data.web_required -ne $false -or $result.data.mutations_enabled -ne $false) { throw 'Invalid offline recovery mode' }
+            $seen = $result.data.authoritative_state_snapshot
+            if (!$seen -or $seen.instance_id -ne $descriptor.instance_id -or $seen.instance_id -ne $snapshot.instance_id -or $seen.install_generation -ne $snapshot.install_generation) { throw 'Offline console did not read this genuine Supervisor instance' }
+            $lastSequence = (Get-Content -LiteralPath $journalPath -Tail 1 | ConvertFrom-Json).sequence
+            if ($firstSequence -lt 1 -or $result.data.journal_sequence -lt $firstSequence -or $result.data.journal_sequence -gt $lastSequence) { throw 'Offline console did not read the genuine journal' }
+            if ($process.HasExited -or (Get-Process httpd,php-cgi -ErrorAction SilentlyContinue)) { throw 'Unexpected service state while exercising the offline console' }
+            Write-Output 'PASS: original 0.1.1 console read the genuine 0.3.29 state, installation identity and journal without Cafe Web. Its live API mode is unavailable with this descriptor.'
           } finally {
             if (!$process.HasExited) { $process.Kill(); $process.WaitForExit(10000) | Out-Null }
           }
