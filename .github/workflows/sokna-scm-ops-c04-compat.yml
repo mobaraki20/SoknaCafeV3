@@ -90,6 +90,7 @@ jobs:
           trap 'kill "$lp" "$pp" 2>/dev/null || true' EXIT
           sleep 2
           php historical-qa/qa/cp160/worker.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/catalog_c03.php "$W" public | tee "$RUNNER_TEMP/proof/catalog.log"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/compat_c04.php "$W" setup | tee "$RUNNER_TEMP/proof/print-setup.log"
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
