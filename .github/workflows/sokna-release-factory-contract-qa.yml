@@ -11,6 +11,7 @@ on:
       - 'release-ops/field/**'
       - 'release-ops/local_overlay_field_gate.py'
       - 'release-ops/tests/test_local_overlay_field_gate.py'
+      - 'release-ops/tests/test_hh_maintenance_universal_contract.py'
       - 'release-ops/local-231hh-home-field-candidate-20261211.json'
   workflow_dispatch:
 
@@ -178,6 +179,9 @@ jobs:
       actions: read
     timeout-minutes: 12
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Download original owner-home artifact from accepted Windows run
         uses: actions/download-artifact@v4
         with:
@@ -185,6 +189,12 @@ jobs:
           run-id: 48754973765
           github-token: ${{ github.token }}
           path: original
+      - name: Verify generic HB-to-HH Maintenance version-range contract against exact original ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 release-ops/tests/test_hh_maintenance_universal_contract.py \
+            --archive original/hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip
       - name: Verify producer receipts and flatten unchanged outer ZIP into same-run contract
         shell: bash
         run: |
