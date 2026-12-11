@@ -1,0 +1,125 @@
+{
+  "all_13_migration_hashes_identical_across_chain": true,
+  "date": "2026-12-11",
+  "decision": "BLOCKED_LEGACY_PRETRANSITION_BACKUP_AUTHORITY_AND_FIELD_EVIDENCE",
+  "environment_candidate_artifact_id": 16534376985,
+  "environment_candidate_artifact_sha256": "c78f0e57956675b522fd35b14d6a93273168f953e690e956b89bf26d8468ad50",
+  "environment_candidate_job_id": 150052809892,
+  "environment_candidate_receipt_sha256": "c32850896b30ea063904bfda95f59c6fbb276e51ea5ae9e292fb16dc85a401d1",
+  "environment_candidate_run_id": 48804992320,
+  "environment_candidate_source_accepted_in_lab": true,
+  "factory_contract_enforced": false,
+  "installed_hh_modified": false,
+  "lab_independent_db_restore_count": 6,
+  "notes": [
+    "File recovery points are not database backups.",
+    "A receiver cannot execute a backup provider that has not been installed.",
+    "No trusted standalone full database backup route was found in the signed legacy update adapter.",
+    "Current owner authorization permits work on the update path, not substitution of missing backup proof.",
+    "The existing factory remains QA-only; this audit is evidence, not a new gate or an operational installer."
+  ],
+  "operator_package_created": false,
+  "production_authorized": false,
+  "schema": "sokna-public-legacy-protection-audit-v1",
+  "scope": "EXACT_SOURCE_AND_EXISTING_LAB_RECEIPT_ONLY",
+  "transitions": [
+    {
+      "field_protection_verified": false,
+      "from": "JO",
+      "lab_sender_pass": true,
+      "required_protection": "INDEPENDENT_PRETRANSITION_BACKUP_RESTORE_REQUIRED",
+      "target_zip_sha256": "686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b",
+      "to": "JT"
+    },
+    {
+      "field_protection_verified": false,
+      "from": "JT",
+      "lab_sender_pass": true,
+      "required_protection": "INDEPENDENT_PRETRANSITION_BACKUP_RESTORE_REQUIRED",
+      "target_zip_sha256": "6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9",
+      "to": "JW"
+    },
+    {
+      "field_protection_verified": false,
+      "from": "JW",
+      "lab_sender_pass": true,
+      "required_protection": "NATIVE_GUARDED_ACTIVATION_AND_RESTORE_EVIDENCE",
+      "target_zip_sha256": "d21089f987792cad499ece798a6df2f42cdaa43a6345676343d98895c1c7d3b6",
+      "to": "JX"
+    }
+  ],
+  "versions": [
+    {
+      "actual_host_backup_verified": false,
+      "automatic_db_backup_provider_bound": false,
+      "classification": "LEGACY_EXTERNAL_BACKUP_EVIDENCE_REQUIRED",
+      "migration_count": 13,
+      "package_sha256": "a0b0ae16c4a79b71d5e05b3f597e4415ea15843276a7fce7e987d38679dad513",
+      "preapply_file_recovery": true,
+      "release": "JO",
+      "source_file_sha256": {
+        "bootstrap": "754c1816285ac99c396ab4c183b51e7c11d7f3400630960e5c8504c7650b040d",
+        "routine_owner": "90d86caa0acdddff69008c07665ffac8b73350721aeae1f86aea45a24c74245f",
+        "signed_local_adapter": "d52635d15417ff75cf91886a9e4b8ca9ad2684be19145beaf526c8d2a8c039e1",
+        "stable_recovery": "e66fe64fa09c8f6c766153714427be97284b95c025a8f0281bfe725a61ec6507"
+      },
+      "standalone_backup_route_in_signed_update_adapter": false,
+      "version": "3.0.0-g3.6-workspace.35jo-disaster-recovery-qa-20261202"
+    },
+    {
+      "actual_host_backup_verified": false,
+      "automatic_db_backup_provider_bound": false,
+      "classification": "LEGACY_EXTERNAL_BACKUP_EVIDENCE_REQUIRED",
+      "migration_count": 13,
+      "package_sha256": "686a12b5ca97f0d6e6aa8de6973e3f541695b0b237efbed0216e6e8cbb4e1c5b",
+      "preapply_file_recovery": true,
+      "release": "JT",
+      "source_file_sha256": {
+        "bootstrap": "754c1816285ac99c396ab4c183b51e7c11d7f3400630960e5c8504c7650b040d",
+        "routine_owner": "bc49d46822f5517c8be6a29f369e9733bc1bbf675a5f6438aa76d5299fc66e50",
+        "signed_local_adapter": "d52635d15417ff75cf91886a9e4b8ca9ad2684be19145beaf526c8d2a8c039e1",
+        "stable_recovery": "e66fe64fa09c8f6c766153714427be97284b95c025a8f0281bfe725a61ec6507"
+      },
+      "standalone_backup_route_in_signed_update_adapter": false,
+      "version": "3.0.0-g3.6-workspace.35jt-ui-only-qa"
+    },
+    {
+      "actual_host_backup_verified": false,
+      "automatic_db_backup_provider_bound": true,
+      "classification": "GUARDED_ACTIVATION_PROVIDER_PRESENT",
+      "migration_count": 13,
+      "package_sha256": "6680fd854b5e2686611d5f209b03b775fa4ca1d94238ab42d8fd686fff0683c9",
+      "preapply_file_recovery": true,
+      "release": "JW",
+      "source_file_sha256": {
+        "bootstrap": "407687ca6f624ee0b4b4f0519db599a4e4febd096add6f0afbf2d737c34b044a",
+        "db_backup_profile": "a0541d92d6346edbca7519910ffec5d98b3bf4fefbe36a6e26c5990f1323825d",
+        "db_backup_provider": "6cf73d324a50cf03cd151f64ff1954a29155d2cce21d8ae1ffc97175e02fa5a0",
+        "routine_owner": "8ca6a3cb47d6b737324f65d45d61375365df53ad9236e6e6fc3bba3c3219685a",
+        "signed_local_adapter": "35ecfcc32b1f4f59d21a4eb18ed5a1b2b2aa9313fcdd386c6f5c09a4a02f2e28",
+        "stable_recovery": "e66fe64fa09c8f6c766153714427be97284b95c025a8f0281bfe725a61ec6507"
+      },
+      "standalone_backup_route_in_signed_update_adapter": false,
+      "version": "3.0.0-g3.6-workspace.35jw-controlled-operator-20261205"
+    },
+    {
+      "actual_host_backup_verified": false,
+      "automatic_db_backup_provider_bound": true,
+      "classification": "GUARDED_ACTIVATION_PROVIDER_PRESENT",
+      "migration_count": 13,
+      "package_sha256": "d21089f987792cad499ece798a6df2f42cdaa43a6345676343d98895c1c7d3b6",
+      "preapply_file_recovery": true,
+      "release": "JX",
+      "source_file_sha256": {
+        "bootstrap": "407687ca6f624ee0b4b4f0519db599a4e4febd096add6f0afbf2d737c34b044a",
+        "db_backup_profile": "a0541d92d6346edbca7519910ffec5d98b3bf4fefbe36a6e26c5990f1323825d",
+        "db_backup_provider": "6cf73d324a50cf03cd151f64ff1954a29155d2cce21d8ae1ffc97175e02fa5a0",
+        "routine_owner": "8ca6a3cb47d6b737324f65d45d61375365df53ad9236e6e6fc3bba3c3219685a",
+        "signed_local_adapter": "35ecfcc32b1f4f59d21a4eb18ed5a1b2b2aa9313fcdd386c6f5c09a4a02f2e28",
+        "stable_recovery": "e66fe64fa09c8f6c766153714427be97284b95c025a8f0281bfe725a61ec6507"
+      },
+      "standalone_backup_route_in_signed_update_adapter": false,
+      "version": "3.0.0-g3.6-workspace.35jx-n06-correction-qa-20261207"
+    }
+  ]
+}
