@@ -1,7 +1,7 @@
-name: Public controlled candidate - exact HH sender continuation QA ONLY
+name: Public automatic environment preflight - source candidate native QA ONLY
 on:
   push:
-    branches: [qa/public-hh-sender-continuity-20261211]
+    branches: [qa/public-universal-environment-preflight-20261211]
     paths:
       - '.github/workflows/sokna-public-clean-preintegration-qa.yml'
   workflow_dispatch:
@@ -10,7 +10,7 @@ permissions:
   actions: read
 jobs:
   exact-hh-sender-continuity:
-    name: Exact installed HH sender over HTTPS - JO JT JW JX - disposable only
+    name: Environment preflight source candidate over HTTPS - disposable only
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -220,6 +220,84 @@ jobs:
           sudo apache2ctl configtest
           sudo service apache2 restart
           curl --noproxy '*' -fsS https://native.sokna.test:18443/setup/api.php?action=status > "$RUNNER_TEMP/proof/setup-status.json"
+      - name: Apply exact pinned environment compatibility source candidate and run 29 regressions
+        run: |
+          set -euo pipefail
+          echo '0437c6fbb7fd44fb54074346127f64ad5c82dbd7ce015cd40b88fb4dbb5ff1d4  release-ops/qa-local-public-field-ux-20261202/sokna_public_environment_preflight_candidate.py' | sha256sum -c -
+          python "release-ops/qa-local-public-field-ux-20261202/sokna_public_environment_preflight_candidate.py" /var/www/sokna-ui-native-qa/local/web "$RUNNER_TEMP/test_environment.php" | tee "$RUNNER_TEMP/proof/environment-preflight.log"
+          grep -q '^PASS ENVIRONMENT_COMPATIBILITY_SCOPE_ONLY        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,pathlib
+          p=pathlib.Path('original-sender-driver/release-ops/qa-local-public-field-ux-20261202/ui-native/test_foundation_browser_driver.php')
+          src=p.read_text()
+          old="$bridge=$fixture.'/bridge-QA-NOT-INSTALL.zip';$successor=$fixture.'/successor-QA-NOT-INSTALL.zip';"
+          new="$bridge=$fixture.'/PUBLIC-35JT-FOUNDATION-EXACT-HISTORICAL-QA-NOT-INSTALL.zip';$successor=$fixture.'/PUBLIC-35JW-CONTROLLED-CANDIDATE-UPDATE-NOT-INSTALL.zip';"
+          assert src.count(old)==1
+          src=src.replace(old,new)
+          start=src.index(" foreach(['sokna_ui_local'=>$p,'sokna_ui_public'=>$pdo] as $schema=>$db0){")
+          stop=src.index(" browserQa('foundation',$bridge);")
+          block=src[start:stop]
+          assert block.count("$copy=$schema.'_backup';")==1 and block.count("'/'.$schema.'.sql'")==1
+          block=block.replace("$copy=$schema.'_backup';","$copy=$schema.'_backup_'.$suffix;").replace("'/'.$schema.'.sql'","'/'.$schema.'_'.$suffix.'.sql'")
+          tail=r"""
+           $proveBackup=static function(string $suffix)use($p,$pdo,$pass):void{
+          """+block+r"""
+           };
+           $proofFile=getenv('RUNNER_TEMP').'/proof/sender-receipt.json';
+           $proof=['status'=>'IN_PROGRESS','scope'=>'ENVIRONMENT_PREFLIGHT_SOURCE_CANDIDATE_DISPOSABLE_ONLY','baseline_hh_outer_sha256'=>$receipt['hh_outer_sha256'],'baseline_hh_web_sha256'=>$receipt['hh_web_sha256'],'candidate_script_sha256'=>'0437c6fbb7fd44fb54074346127f64ad5c82dbd7ce015cd40b88fb4dbb5ff1d4','modified_source_candidate'=>true,'receiver_run_id'=>$receipt['receiver_run_id'],'receiver_receipt_sha256'=>$receipt['receiver_receipt_sha256'],'origin'=>$receipt['origin']['version'],'steps'=>[],'production_authorized'=>false,'field_host_tested'=>false];
+           $persist=static function()use(&$proof,$proofFile):void{file_put_contents($proofFile,json_encode($proof,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));};
+           $persist();
+           $current=$receipt['origin']['version'];
+           try{
+            foreach($receipt['steps'] as $i=>$step){
+             $proveBackup('hop'.($i+1));
+             $path=$fixture.'/'.$step['file'];
+             ck(hash_file('sha256',$path)===$step['sha256'],'exact input before stage '.$step['file']);
+             $s0=$state();ck(($s0['active_version']??'')===$current&&($s0['pending_verification']??null)===null,'expected pre-stage version '.$current);
+             $u=$upload($path);
+             if($i===0)ck(($u['legacy_bridge_input_sha256']??'')===$step['sha256']&&($u['legacy_bridge_target_product_tree_sha256']??'')===$step['tree'],'actual HH legacy bridge provenance');
+             $s1=$state();ck(($s1['active_version']??'')===$current&&($s1['staged']['version']??'')===$step['version'],'actual stage with origin still active');
+             if($i>0)ck(($s1['staged']['package_sha256']??'')===$step['sha256'],'same exact input transmitted');
+             $api('public_update_activate');
+             $checkCommitted($step['version'],$step['tree']);
+             $s2=$state();ck(($s2['activation_journal']??null)===null&&($s2['staged']??null)===null&&($s2['db_forward_fence']??null)===null,'no pending transaction after commit');
+             foreach($keep as $n=>$h)ck(readHash($publicWeb.'/'.$n)===$h,'preserved '.$n);
+             ck(fp($p,$localTables)===$localBefore,'Local business and migration rows unchanged');
+             ck(fp($pdo,$publicTables)===$publicBefore,'Public business, pairing and migration rows unchanged');
+             ck(hash_file('sha256',$path)===$step['sha256'],'exact original package unchanged');
+             $proof['steps'][]=['origin'=>$current,'target'=>$step['version'],'package_sha256'=>$step['sha256'],'target_tree_sha256'=>$step['tree'],'local_sender_stage_activate_commit'=>true,'independent_pretransition_db_restore'=>true,'protected_files_unchanged'=>true,'business_and_ledger_rows_unchanged'=>true];
+             $persist();$current=$step['version'];
+            }
+            ck(count($proof['steps'])===3,'three sequential source-candidate sender commits on one paired Public');
+            $proof['status']='PASS_ENVIRONMENT_PREFLIGHT_CANDIDATE_SENDER_ONLY';
+            $proof['final_version']=$current;$persist();
+            echo 'PASS ENVIRONMENT_PREFLIGHT_CANDIDATE_SENDER_ONLY'.PHP_EOL;
+           }catch(Throwable $e){$proof['status']='FAIL';$proof['failure_type']=get_class($e);$proof['completed_steps']=count($proof['steps']);$persist();throw $e;}
+          }finally{proc_terminate($proc);proc_close($proc);}
+          """
+          src=src[:start]+tail
+          out=pathlib.Path(os.environ['RUNNER_TEMP'])/'hh-sender-driver.php'
+          out.write_text(src)
+          PY
+          php8.3 -l "$RUNNER_TEMP/hh-sender-driver.php"
+      - name: Patched HH source candidate authenticated sender; HTTPS and MariaDB synthetic only
+        run: |
+          set -euo pipefail
+          export NO_PROXY='native.sokna.test,127.0.0.1' no_proxy='native.sokna.test,127.0.0.1'
+          /usr/bin/php8.3 -d openssl.cafile=/etc/ssl/certs/ca-certificates.crt -d curl.cainfo=/etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/hh-sender-driver.php" | tee "$RUNNER_TEMP/proof/sender.log"
+          grep -q '^PASS ENVIRONMENT_PREFLIGHT_CANDIDATE_SENDER_ONLY$' "$RUNNER_TEMP/proof/sender.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-PUBLIC-ENVIRONMENT-PREFLIGHT-CANDIDATE-RECEIPT-ONLY
+          path: |
+            ${{ runner.temp }}/proof/sender-receipt.json
+            ${{ runner.temp }}/proof/sender.log
+            ${{ runner.temp }}/proof/environment-preflight.log
+          if-no-files-found: warn
+          retention-days: 90
+ "$RUNNER_TEMP/proof/environment-preflight.log"
       - name: Adapt accepted historical sender harness to exact HH and pinned three-hop input; no product edits
         run: |
           set -euo pipefail
@@ -241,7 +319,7 @@ jobs:
           """+block+r"""
            };
            $proofFile=getenv('RUNNER_TEMP').'/proof/sender-receipt.json';
-           $proof=['status'=>'IN_PROGRESS','scope'=>'EXACT_HH_SENDER_HTTP_DISPOSABLE_ONLY','hh_outer_sha256'=>$receipt['hh_outer_sha256'],'hh_web_sha256'=>$receipt['hh_web_sha256'],'receiver_run_id'=>$receipt['receiver_run_id'],'receiver_receipt_sha256'=>$receipt['receiver_receipt_sha256'],'origin'=>$receipt['origin']['version'],'steps'=>[],'production_authorized'=>false,'field_host_tested'=>false];
+           $proof=['status'=>'IN_PROGRESS','scope'=>'ENVIRONMENT_PREFLIGHT_SOURCE_CANDIDATE_DISPOSABLE_ONLY','hh_outer_sha256'=>$receipt['hh_outer_sha256'],'hh_web_sha256'=>$receipt['hh_web_sha256'],'receiver_run_id'=>$receipt['receiver_run_id'],'receiver_receipt_sha256'=>$receipt['receiver_receipt_sha256'],'origin'=>$receipt['origin']['version'],'steps'=>[],'production_authorized'=>false,'field_host_tested'=>false];
            $persist=static function()use(&$proof,$proofFile):void{file_put_contents($proofFile,json_encode($proof,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));};
            $persist();
            $current=$receipt['origin']['version'];
@@ -266,9 +344,9 @@ jobs:
              $persist();$current=$step['version'];
             }
             ck(count($proof['steps'])===3,'three sequential HH sender commits on one paired Public');
-            $proof['status']='PASS_EXACT_HH_SENDER_CONTINUITY_ONLY';
+            $proof['status']='PASS_ENVIRONMENT_PREFLIGHT_CANDIDATE_SENDER_ONLY';
             $proof['final_version']=$current;$persist();
-            echo 'PASS EXACT_HH_SENDER_CONTINUITY_ONLY'.PHP_EOL;
+            echo 'PASS ENVIRONMENT_PREFLIGHT_CANDIDATE_SENDER_ONLY'.PHP_EOL;
            }catch(Throwable $e){$proof['status']='FAIL';$proof['failure_type']=get_class($e);$proof['completed_steps']=count($proof['steps']);$persist();throw $e;}
           }finally{proc_terminate($proc);proc_close($proc);}
           """
@@ -282,7 +360,7 @@ jobs:
           set -euo pipefail
           export NO_PROXY='native.sokna.test,127.0.0.1' no_proxy='native.sokna.test,127.0.0.1'
           /usr/bin/php8.3 -d openssl.cafile=/etc/ssl/certs/ca-certificates.crt -d curl.cainfo=/etc/ssl/certs/ca-certificates.crt "$RUNNER_TEMP/hh-sender-driver.php" | tee "$RUNNER_TEMP/proof/sender.log"
-          grep -q '^PASS EXACT_HH_SENDER_CONTINUITY_ONLY$' "$RUNNER_TEMP/proof/sender.log"
+          grep -q '^PASS ENVIRONMENT_PREFLIGHT_CANDIDATE_SENDER_ONLY$' "$RUNNER_TEMP/proof/sender.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
