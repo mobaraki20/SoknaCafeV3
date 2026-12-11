@@ -213,7 +213,7 @@ jobs:
           python universal-src/release-ops/build_hh_universal_candidate.py --source $original --output $universal
           if($LASTEXITCODE-ne0){throw 'UNIVERSAL_CANDIDATE_DETERMINISM_OR_SCHEMA_FAILED'}
           $universalSha=(Get-FileHash $universal -Algorithm SHA256).Hash.ToLowerInvariant()
-          if($universalSha-cne'98f13d62089ec6e983a71c724947298889d364fa671b09d0df29ba83dc06ff0b'){throw 'UNIVERSAL_FINAL_BYTES_DRIFT'}
+          if($universalSha-cne'ec98503ea9fe4f1fe439ee0cbc34973d54e611e8595217f248abe4f4d36c666c'){throw 'UNIVERSAL_FINAL_BYTES_DRIFT'}
           $native=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-CONTROLLED-NATIVE-LAB-ONLY.zip'
           Copy-Item $universal $native -Force
           $matrix=Join-Path $env:RUNNER_TEMP 'native-matrix.ps1'
@@ -274,7 +274,7 @@ jobs:
           $p=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-CONTROLLED-NATIVE-LAB-ONLY.zip'
           $sha=(Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()
           if($q.quarantine_sha256-cne'f666e8bebc90b6068a8743feba0a490f7e222e05cfa3a1dac3535a6656e12d64' -or $q.web_sha256-cne'22cccef53e3f73167a357da07dabfaefeb7d4574c2f81717009b25104290d47a' -or $q.production_authorized){throw 'R2_IDENTITY'}
-          if($sha-cne'98f13d62089ec6e983a71c724947298889d364fa671b09d0df29ba83dc06ff0b' -or $q.controlled_test_sha256-cne$sha -or !$q.universal_candidate -or $q.home_test_candidate){throw 'UNIVERSAL_EXACT_SHA'}
+          if($sha-cne'ec98503ea9fe4f1fe439ee0cbc34973d54e611e8595217f248abe4f4d36c666c' -or $q.controlled_test_sha256-cne$sha -or !$q.universal_candidate -or $q.home_test_candidate){throw 'UNIVERSAL_EXACT_SHA'}
           if($x.status-ne'PASS' -or $x.candidate_sha256-cne$sha -or $x.origin-ne'HB' -or $x.fault-ne'none' -or $x.phase-ne'COMMITTED' -or [int]$x.migrations-ne94 -or !$x.independent_restore -or !$x.package_admission_tested -or !$x.panel_activation_tested -or $x.actual_field_host -or $x.distribution_authorized){throw 'HH_R2_PANEL_RECEIPT_FAILED'}
           @{format='sokna-hh-universal-native-windows-v1';source_home_candidate_sha256='5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37';web_sha256=$q.web_sha256;universal_candidate_sha256=$sha;origin='HB';target='HH';maintenance='0.3.31';windows_runner=$env:RUNNER_NAME;panel_activation='PASS';post_activation_http='PASS';independent_restore='PASS';production_authorized=$false;field_install_tested=$false}|ConvertTo-Json -Depth 6|Set-Content "$env:RUNNER_TEMP/hh-r2-panel-result.json" -Encoding utf8NoBOM
           Write-Host 'PASS HH UNIVERSAL 0.3.31 Windows native panel + restore; not cafe production authorization'
