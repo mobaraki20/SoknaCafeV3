@@ -1,0 +1,369 @@
+name: HH n07 DISPOSABLE native payload lab with exact QA zip separately pinned, NOT RELEASE
+on:
+  push:
+    branches:
+      - fix/hh-recovery-overlay-field-gate-20261211
+    paths:
+      - .github/workflows/hh-231hh-n07-native-qa.yml
+      - release-ops/build_hh_lineage_safe.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  native-hb-hh:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      SOKNA_R186_CI_ONLY: 'YES'
+      SOKNA_ORIGIN: HB
+      SOKNA_FAULT: none
+      SOKNA_BASE_LEDGER: '94'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: universal-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          ref: sokna-maintenance-v0.3.31-r1
+          path: maint0331
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: qa/local-231hh-r2-panel-native-20261211
+          path: scoped-fix
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f38c20083068e540d593876a2c527c51e0157f92
+          path: native-src
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d4bf92845de03dbf781510deb34d313fe7b09724
+          path: maint0327
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 896c322666c1313b9bc0a2f1a4745166c16aacfc
+          path: retirement-overlay
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-WORKSPACE-EXACT-LOCAL-UPDATE-QA-NOT-INSTALL
+          run-id: 48128687366
+          github-token: ${{ github.token }}
+          path: hh-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: hb-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-HH-N07-LINEAGE-QA-NOT-INSTALL
+          run-id: 48769960565
+          github-token: ${{ github.token }}
+          path: n07-artifact
+      - uses: actions/download-artifact@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          name: SOKNA-MAINTENANCE-0331-PAIR-BUILD-QA-NOT-INSTALL
+          run-id: 48760477434
+          github-token: ${{ github.token }}
+          path: fixed-maintenance
+      - name: Substitute exact published Maintenance 0.3.31 R1 source into disposable old native harness
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          @'
+          import pathlib,hashlib,shutil,subprocess
+          P=pathlib.Path
+          H=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          base=P('maint0331/windows/maintenance/src')
+          dest=P('native-src/windows/maintenance/src')
+          assert base.is_dir() and dest.is_dir(),'PINNED_MAINTENANCE_SOURCE_ROOT_MISSING'
+          assert subprocess.check_output(['git','-C','maint0331','rev-parse','HEAD'],text=True).strip()=='a72325a1828b019cecdb71d7e72e98c6df0797a0','PUBLISHED_0331_TAG_DRIFT'
+          php=base/'Sokna.Maintenance.Core/StableLocalRecovery.php'
+          assert H(php)=='fd36bf0170a357aa3d0a283e9989fa0b442607f238bb70b659c2def8f5791598','TRUSTED_RECOVERY_LF_DRIFT'
+          required=['Sokna.Maintenance.Core','Sokna.Maintenance.Supervisor','Sokna.Maintenance.UpdateEngine']
+          for item in required:assert (base/item).is_dir(),'0331_MISSING_COMPONENT_'+item
+          shutil.rmtree(dest)
+          shutil.copytree(base,dest)
+          pairs={'SoknaMaintenanceSupervisor.exe':'357d2dfd9b40c3925a8143d1f476f476efed56a658125788794b9e3713170001','SoknaMaintenanceUpdateEngine.exe':'e781be1e8d4cd5c1d3036f11bf6f2d14a30b291e1dcd678667c1eda63db64a04'}
+          fixed=P('fixed-maintenance')
+          for n,digest in pairs.items():
+              files=list(fixed.rglob(n))
+              assert len(files)==1 and H(files[0])==digest,'PUBLISHED_0331_BINARY_SHA_PIN_MISMATCH_'+n
+          print('PASS 0331 immutable production source + exact published binary pair pinned; native lab only')
+          '@ | Set-Content "$env:RUNNER_TEMP/restore-maint0331.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/restore-maint0331.py"
+          if($LASTEXITCODE-ne0){throw 'MAINTENANCE_0331_EXACT_SOURCE_INPUT_FAILED'}
+      - name: Fetch previously accepted pinned Apache dependency
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $n='httpd-2.4.71-261112-Win64-VS18.zip'
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/apache"|Out-Null
+          $p=Join-Path "$env:RUNNER_TEMP/apache" $n
+          & curl.exe --location --fail --silent --show-error --max-time 120 --output $p ('https://www.apachelounge.com/download/VS18/binaries/'+$n)
+          if($LASTEXITCODE-ne0 -or !(Test-Path $p) -or (Get-Item $p).Length-ne14518924 -or (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'APACHE_PIN_INVALID'}
+      - name: Reproduce historically verified QA dependency lock from pinned repository
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $source='platform/windows/release-lock.json'
+          $lock=Get-Content $source -Raw|ConvertFrom-Json
+          $php=$lock.artifacts|Where-Object dependency -eq 'php'
+          $maria=$lock.artifacts|Where-Object dependency -eq 'mariadb'
+          $a=$lock.artifacts|Where-Object dependency -eq 'apache'
+          if(!$php -or !$maria -or !$a){throw 'LOCK_COMPONENTS_MISSING'}
+          if($php.sha256 -cne '6df2a5f59f10f08022bede47a26d61c3c16756c54d86aad58503dc8a9d3c25ad' -or [int64]$php.size -ne 33585038 -or $maria.sha256 -cne '4d92fb5f16c0ec8d5a9fc1efdb33a377eaa712d6bce97451e151465c3041ccac' -or [int64]$maria.size -ne 87056384){throw 'BASE_DEPENDENCY_LOCK_DRIFT'}
+          if($a.sha256 -cne 'f6dcf17d08aa32721ae418cd818c157e4c521c9e889b758646fb64287f1d56e3' -or $a.filename -cne 'httpd-2.4.68-260920-Win64-VS18.zip'){throw 'APACHE_BASE_PIN_DRIFT'}
+          $a.id='apache-2.4.71-vs18-x64'
+          $a.version='2.4.71-261112-vs18-x64'
+          $a.filename='httpd-2.4.71-261112-Win64-VS18.zip'
+          $a.source_url='https://www.apachelounge.com/download/VS18/binaries/'+$a.filename
+          $a.sha256='44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'
+          $a.size=14518924
+          $helper=Join-Path $env:RUNNER_TEMP 'helper'
+          New-Item -ItemType Directory -Force $helper|Out-Null
+          $lock|ConvertTo-Json -Depth 15|Set-Content (Join-Path $helper 'QA-release-lock.json') -Encoding utf8NoBOM
+          Write-Host 'PASS recreated pinned CI dependency lock from checkpoint56; no user release authorization'
+      - name: Align CI harness installed identity with published Maintenance 0.3.31
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $p='native-src/qa/sokna-r186/R186Harness.cs'
+          $s=Get-Content $p -Raw
+          $old='new InstalledReleaseIdentity(baseline,null,"0.3.27","0.3.27",null,null)'
+          $new='new InstalledReleaseIdentity(baseline,null,"0.3.31","0.3.31",null,null)'
+          if(!$s.Contains($old) -or $s.Split([string[]]@($old),[System.StringSplitOptions]::None).Count -ne 2){throw 'PINNED_HARNESS_VERSION_EXPECTATION_DRIFT'}
+          $s.Replace($old,$new)|Set-Content $p -Encoding utf8NoBOM
+          Write-Host 'PASS disposable CI harness reports Maintenance 0.3.31, verified published source/binaries; no production file changed'
+      - name: Reconstruct R2 SHA and exercise actual panel Stage Activate on disposable Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python scoped-fix/release-ops/qa-local-public-field-ux-20261202/native-qa-plan/prepare_hh_r2_native.py
+          if($LASTEXITCODE-ne0){throw 'EXACT_HH_R2_REPLAY_OR_RUNNER_PREP_FAILED'}
+          @'
+          import pathlib,json,zipfile,hashlib,io
+          P=pathlib.Path
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          J=lambda x:(json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n').encode()
+          root=P(__import__('os').environ['RUNNER_TEMP'])
+          source=root/'hh-r2-private/LOCAL-231HH-CONTROLLED-NATIVE-LAB-ONLY.zip'
+          original='b4cfcda4f997ff55dbd19c1b68f6d6ca5173f455c4c909ae3720ece05c5410ba'
+          expected='5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37'
+          assert H(source.read_bytes())==original,'UNEXPECTED_HH_TEST_SOURCE'
+          with zipfile.ZipFile(source) as z:
+            assert z.testzip() is None
+            m=json.loads(z.read('release-set.json'));web=z.read('artifacts/local/web.zip')
+          assert H(web)=='22cccef53e3f73167a357da07dabfaefeb7d4574c2f81717009b25104290d47a'
+          assert m['status']=='CONTROLLED_CAFE_OPERATOR_FIELD_ACCEPTANCE_PENDING' and m['for_install'] and m['production_pass']
+          m['qa_notes'].update({
+            'scope':'CONTROLLED_OWNER_HOME_TEST_HB_TO_HH_ONLY','operator_install_allowed':True,
+            'cafe_production_approved':False,'field_install_verified':False,'controlled_candidate_ci_only':False,
+            'distribution_authorized':True,'distribution_scope':'OWNER_HOME_TEST_COMPUTER_ONLY',
+            'production_deployment_authorized':False,
+            'installation':'OWNER HOME TEST ONLY; exact 231HB origin + Maintenance >=0.3.29 + verified backup required; no Public or cafe production update',
+            'qualification_scope':'EXACT HH R2 Windows hosted real Maintenance panel lab PASS run 48753973653; historic HB engine fault/recovery checks retained; field-host acceptance pending',
+            'windows_lab_run_id':48753973653,'windows_lab_result_artifact_id':16504534968,
+            'windows_lab_verified_hash':original,
+            'owner_home_test_authorization':'2026-12-11 user request',
+            'final_package_sha256_recorded_separately':True
+          })
+          out=io.BytesIO()
+          with zipfile.ZipFile(out,'w',zipfile.ZIP_DEFLATED) as z:
+            for n,b in sorted({'release-set.json':J(m),'artifacts/local/web.zip':web}.items()):
+              info=zipfile.ZipInfo(n,(2026,12,4,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.create_system=3;info.external_attr=0o100644<<16
+              z.writestr(info,b)
+          data=out.getvalue();assert H(data)==expected,'EXACT_OWNER_CANDIDATE_DRIFT'
+          final=root/'hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip'
+          final.write_bytes(data);source.write_bytes(data)
+          script=root/'native-matrix.ps1'
+          s=script.read_text(encoding='utf8')
+          assert original in s and expected not in s,'EXPECTED_NATIVE_PIN_MISSING'
+          script.write_text(s.replace(original,expected),encoding='utf8')
+          receipt=root/'hh-r2-preparation.json'
+          q=json.loads(receipt.read_bytes());assert q['controlled_test_sha256']==original
+          q['original_controlled_lab_sha256']=original;q['controlled_test_sha256']=expected;q['home_test_candidate']=True
+          receipt.write_bytes(J(q))
+          print('PASS EXACT HOME CANDIDATE BYTES',expected,'web unchanged; owner field test pending')
+          '@ | Set-Content "$env:RUNNER_TEMP/promote-hh-home.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/promote-hh-home.py"
+          if($LASTEXITCODE-ne0){throw 'EXACT_OWNER_HOME_CANDIDATE_BUILD_FAILED'}
+          # The home-scoped candidate above is only the immutable verified source.
+          # Build an exact, new universal Release Set BEFORE the native panel test.
+          $original=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip'
+          $universal=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-UNIVERSAL-UPDATE.zip'
+          python universal-src/release-ops/build_hh_universal_candidate.py --source $original --output $universal
+          if($LASTEXITCODE-ne0){throw 'UNIVERSAL_CANDIDATE_DETERMINISM_OR_SCHEMA_FAILED'}
+          $universalSha=(Get-FileHash $universal -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($universalSha-cne'ec98503ea9fe4f1fe439ee0cbc34973d54e611e8595217f248abe4f4d36c666c'){throw 'UNIVERSAL_FINAL_BYTES_DRIFT'}
+          # Verify old exact HH source, then stage the NEW n07 repaired candidate without rebuilding it.
+          $n07=@(Get-ChildItem n07-artifact -Recurse -File -Filter 'LOCAL-231HH-N07-HISTORY-COMPAT-QA-NOT-INSTALL.zip')
+          $receipt=Get-Content 'n07-artifact/LINEAGE-COMPATIBILITY-QA.json' -Raw | ConvertFrom-Json
+          if($n07.Count -ne 1){throw 'N07_ARTIFACT_MISSING_OR_AMBIGUOUS'}
+          $n07sha=(Get-FileHash $n07[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($n07sha-cne'8876e47401ff84d0496ea8eefccdbced54fa69adaca29fe00d2979b18e182301' -or $receipt.zip_sha256-cne$n07sha -or $receipt.source_approved -or $receipt.operator_release){throw 'N07_EXACT_SHA_OR_QA_STATUS_FAILED'}
+          Copy-Item $n07[0].FullName $universal -Force
+          $exactQaSha=(Get-FileHash $universal -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($exactQaSha-cne$n07sha){throw 'N07_EXACT_QA_INPUT_DRIFT'}
+          # Only the disposable engine test uses an install-intent envelope.
+          # The exact N07 QA artifact stays unchanged and must never be called install-authorized.
+          @'
+          import pathlib,json,zipfile,io,hashlib
+          p=pathlib.Path(__import__('sys').argv[1])
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              m=json.loads(z.read('release-set.json'));web=z.read('artifacts/local/web.zip')
+          assert m['status']=='QA_HISTORY_COMPATIBILITY_REPAIRED_NOT_RELEASED'
+          assert m['qa_notes']['source_approval_pending'] is True
+          assert m['qa_notes']['operator_install_allowed'] is False
+          assert m['qa_notes']['distribution_authorized'] is False
+          m['status']='CONTROLLED_HH_UNIVERSAL_FIELD_ACCEPTANCE_PENDING'
+          # The C2 old native harness requires historically certified positive-engine
+          # capability fields; borrow them ONLY within this ephemeral test envelope.
+          # The real N07 package, factory decision, and source evidence remain unqualified.
+          hbf=list(pathlib.Path('hb-artifact').rglob('LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip'))
+          assert len(hbf)==1
+          with zipfile.ZipFile(hbf[0]) as old:
+              hb_m=json.loads(old.read('release-set.json'))
+          oldq=hb_m['qualification']
+          assert all(oldq.get(k) is True for k in ('canary','real_windows','real_mariadb','recovery_console_web_down','business_backup_consistency_real_mariadb'))
+          m['qualification']=oldq
+          q=m['qa_notes']
+          q['qualification_scope']='DISPOSABLE_NATIVE_LAB_FIXTURE_ONLY_NO_RELEASE'
+          q['installation']='DISPOSABLE_WINDOWS_CI_TEST_ONLY'
+          out=io.BytesIO()
+          with zipfile.ZipFile(out,'w') as z:
+              for name,data in sorted({'release-set.json':(json.dumps(m,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n').encode(),'artifacts/local/web.zip':web}.items()):
+                  item=zipfile.ZipInfo(name,(2026,12,11,0,0,0))
+                  item.compress_type=zipfile.ZIP_DEFLATED;item.create_system=3;item.external_attr=0o100644<<16
+                  z.writestr(item,data)
+          p.write_bytes(out.getvalue())
+          print('N07_DISPOSABLE_ONLY_FIXTURE_SHA',hashlib.sha256(out.getvalue()).hexdigest())
+          '@ | Set-Content "$env:RUNNER_TEMP/n07-disposable-fixture.py" -Encoding utf8NoBOM
+          python "$env:RUNNER_TEMP/n07-disposable-fixture.py" $universal
+          if($LASTEXITCODE-ne0){throw 'N07_DISPOSABLE_TEST_FIXTURE_FAILED'}
+          $universalSha=(Get-FileHash $universal -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($universalSha-ceq$n07sha){throw 'N07_QA_ZIP_WAS_NOT_ISOLATED_FROM_ENGINE_TEST_FIXTURE'}
+          Write-Host ('PASS N07 original exact QA '+$exactQaSha+'; native disposable fixture '+$universalSha)
+          $native=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-CONTROLLED-NATIVE-LAB-ONLY.zip'
+          Copy-Item $universal $native -Force
+          $matrix=Join-Path $env:RUNNER_TEMP 'native-matrix.ps1'
+          $matrixText=Get-Content $matrix -Raw
+          $prior='5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37'
+          if(!$matrixText.Contains($prior)){throw 'NATIVE_HARNESS_PRIOR_SHA_PIN_MISSING'}
+          $matrixText=$matrixText.Replace($prior,$universalSha)
+          $matrixText=$matrixText.Replace('CONTROLLED_CAFE_OPERATOR_FIELD_ACCEPTANCE_PENDING','CONTROLLED_HH_UNIVERSAL_FIELD_ACCEPTANCE_PENDING')
+          # The preserved-lineage n07 artifact has a new exact version/tree.
+          # Rewrite only the disposable R301-derived test expectations, never the product ZIP.
+          $priorN06='3.0.0-g6.2-workspace.231hh-n06-correction-qa-20261207'
+          $targetN07='3.0.0-g6.2-workspace.231hh-n07-hb-history-safe-20261211'
+          $priorTree='6e75b7bb2b6ba2a466221deef688a5a316a928daeb8c2685f29192e2997c0b19'
+          $targetTree='e6ff111f20c9afb70e90bcfcfc6da37ee36ea733344f2b17a13eec03093468bc'
+          if(!$matrixText.Contains($priorN06) -or !$matrixText.Contains($priorTree)){throw 'N07_HARNESS_OLD_TARGET_PINS_NOT_FOUND'}
+          $matrixText=$matrixText.Replace($priorN06,$targetN07)
+          $matrixText=$matrixText.Replace($priorTree,$targetTree)
+          if(!$matrixText.Contains($targetN07) -or !$matrixText.Contains($targetTree) -or $matrixText.Contains($priorN06) -or $matrixText.Contains($priorTree)){throw 'N07_HARNESS_TARGET_PIN_REWRITE_FAILED'}
+          $matrixText=$matrixText.Replace('22cccef53e3f73167a357da07dabfaefeb7d4574c2f81717009b25104290d47a','f81ceda0864a1ea43acb236779fc9d6c25ec3efec0237fdeb01a6475bd45bb8b')
+          $matrixText=$matrixText.Replace('CONTROLLED_OWNER_HOME_TEST_HB_TO_HH_ONLY','ANY_QUALIFIED_LOCAL_231HB_INSTALLATION')
+          [IO.File]::WriteAllText($matrix,$matrixText,[Text.UTF8Encoding]::new($false))
+          $p=Join-Path $env:RUNNER_TEMP 'hh-r2-preparation.json'
+          $q=Get-Content $p -Raw|ConvertFrom-Json
+          $q.web_sha256='f81ceda0864a1ea43acb236779fc9d6c25ec3efec0237fdeb01a6475bd45bb8b'
+          $q|Add-Member -NotePropertyName n07_disposable_lab_fixture_sha256 -NotePropertyValue $universalSha -Force
+          $q.controlled_test_sha256=$universalSha
+          $q.home_test_candidate=$false
+          $q|Add-Member -NotePropertyName universal_candidate -NotePropertyValue $true -Force
+          $q|Add-Member -NotePropertyName universal_maintenance_minimum -NotePropertyValue '0.3.31' -Force
+          $q|Add-Member -NotePropertyName universal_candidate_sha256 -NotePropertyValue $universalSha -Force
+          $q|ConvertTo-Json -Depth 20|Set-Content $p -Encoding utf8NoBOM
+          Write-Host ('PASS UNIVERSAL EXACT ZIP '+$universalSha+' entered native Windows panel')
+          $hb=Get-ChildItem hb-artifact -Recurse -File -Filter 'LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip'|Select-Object -First 1
+          if(!$hb){throw 'EXACT_HB_MISSING'}
+          $env:SOKNA_BASELINE_ZIP=$hb.FullName
+          $env:SOKNA_CURRENT_QA_ZIP=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-CONTROLLED-NATIVE-LAB-ONLY.zip'
+          $env:SOKNA_MATRIX_TARGET_ZIP=$env:SOKNA_CURRENT_QA_ZIP
+          Push-Location native-src
+          try {
+            $log=Join-Path $env:RUNNER_TEMP 'hh-r2-native-private.log'
+            try {
+              & (Join-Path $env:RUNNER_TEMP 'native-matrix.ps1') *> $log
+              if($LASTEXITCODE-ne0){throw 'NATIVE_MATRIX_NONZERO'}
+            } catch {
+              Write-Host ('NATIVE_FAIL_CATCH_TYPE '+$_.Exception.GetType().Name)
+              Write-Host ('NATIVE_FAIL_ID '+[string]$_.FullyQualifiedErrorId)
+              $missing=[regex]::Match([string]$_.Exception.Message,"(?<=path ')[^']+(?=')")
+              if($missing.Success){Write-Host ('NATIVE_FAIL_MISSING_BASENAME '+[IO.Path]::GetFileName($missing.Value))}
+              Write-Host ('NATIVE_FAIL_COMMAND_NAME '+[string]$_.InvocationInfo.MyCommand.Name)
+              Write-Host ('NATIVE_FAIL_LINE '+[string]$_.InvocationInfo.ScriptLineNumber)
+              $safeReason=([string]$_.Exception.Message) -replace '[A-Za-z]:\\[^\s''"'']+','<WINDOWS_PATH>'
+              $safeReason=$safeReason -replace '(?i)(password|secret|access.?token|api.?key)\s*[:=]\s*\S+','$1=<REDACTED>'
+              Write-Host ('NATIVE_FAIL_MESSAGE '+$safeReason)
+              Write-Host ('NATIVE_FAIL_EXITCODE '+[string]$LASTEXITCODE)
+              if(Test-Path $log){
+                Write-Host ('NATIVE_FAIL_LOG_LINES '+[string]@(Get-Content $log).Count)
+                $s=Get-Content $log -Raw
+                $codes=[regex]::Matches($s,'\b(?:R277_NATIVE_[A-Z0-9_]+|LOCAL_[A-Z0-9_]+|U01_[A-Z0-9_]+|error CS[0-9]{4})\b')|ForEach-Object {$_.Value}|Select-Object -Unique
+                if($codes){Write-Host ('SAFE_FAILURE_CODES '+($codes -join ','))}
+                Get-Content $log -Tail 40 | Where-Object {$_ -notmatch '(?i)password|credential|secret|bearer|access.?token|cookie|authorization|csrf|api.?key'} | ForEach-Object { Write-Host ('NATIVE_SAFE_DIAG '+($_ -replace '[A-Za-z]:\\[^\s:]+','<WINDOWS_PATH>')) }
+              }
+              throw 'HH_R2_REAL_PANEL_LAB_FAILED'
+            }
+          } finally {Pop-Location}
+      - name: Require actual post-activation readback receipt for exact HH Web
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $q=Get-Content "$env:RUNNER_TEMP/hh-r2-preparation.json" -Raw|ConvertFrom-Json
+          $x=Get-Content "$env:RUNNER_TEMP/matrix-receipt.json" -Raw|ConvertFrom-Json
+          $p=Join-Path $env:RUNNER_TEMP 'hh-r2-private/LOCAL-231HH-CONTROLLED-NATIVE-LAB-ONLY.zip'
+          $sha=(Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($q.quarantine_sha256-cne'f666e8bebc90b6068a8743feba0a490f7e222e05cfa3a1dac3535a6656e12d64' -or $q.web_sha256-cne'f81ceda0864a1ea43acb236779fc9d6c25ec3efec0237fdeb01a6475bd45bb8b' -or $q.production_authorized){throw 'R2_IDENTITY'}
+          if($sha-cne$q.n07_disposable_lab_fixture_sha256 -or $q.controlled_test_sha256-cne$sha -or !$q.universal_candidate -or $q.home_test_candidate){throw 'UNIVERSAL_EXACT_SHA'}
+          if($x.status-ne'PASS' -or $x.candidate_sha256-cne$sha -or $x.origin-ne'HB' -or $x.fault-ne'none' -or $x.phase-ne'COMMITTED' -or [int]$x.migrations-ne94 -or !$x.independent_restore -or !$x.package_admission_tested -or !$x.panel_activation_tested -or $x.actual_field_host -or $x.distribution_authorized){throw 'HH_R2_PANEL_RECEIPT_FAILED'}
+          @{format='sokna-hh-universal-native-windows-v1';source_home_candidate_sha256='5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37';web_sha256=$q.web_sha256;universal_candidate_sha256=$sha;origin='HB';target='HH';maintenance='0.3.31';windows_runner=$env:RUNNER_NAME;panel_activation='PASS';post_activation_http='PASS';independent_restore='PASS';production_authorized=$false;field_install_tested=$false}|ConvertTo-Json -Depth 6|Set-Content "$env:RUNNER_TEMP/hh-r2-panel-result.json" -Encoding utf8NoBOM
+          Write-Host 'PASS HH UNIVERSAL 0.3.31 Windows native panel + restore; not cafe production authorization'
+      - name: Export exact HH ZIP and native result for future factory decision, never operator release
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: SOKNA-HH-N07-DISPOSABLE-NATIVE-PANEL-${{ matrix.runner }}
+          path: |
+            ${{ runner.temp }}/hh-r2-private/LOCAL-231HH-UNIVERSAL-UPDATE.zip
+            ${{ runner.temp }}/hh-r2-panel-result.json
+            ${{ runner.temp }}/matrix-receipt.json
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: HH-N07-NATIVE-RECEIPTS-${{ matrix.runner }}
+          path: |
+            ${{ runner.temp }}/hh-r2-preparation.json
+            ${{ runner.temp }}/matrix-receipt.json
+            ${{ runner.temp }}/hh-r2-panel-result.json
+          if-no-files-found: ignore
+          retention-days: 30

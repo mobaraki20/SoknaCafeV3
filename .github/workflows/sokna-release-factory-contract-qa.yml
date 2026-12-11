@@ -8,6 +8,11 @@ on:
       - '.github/workflows/sokna-release-candidate-gate.yml'
       - '.github/workflows/sokna-release-factory.yml'
       - '.github/workflows/sokna-release-factory-contract-qa.yml'
+      - 'release-ops/field/**'
+      - 'release-ops/local_overlay_field_gate.py'
+      - 'release-ops/tests/test_local_overlay_field_gate.py'
+      - 'release-ops/tests/test_hh_maintenance_universal_contract.py'
+      - 'release-ops/local-231hh-home-field-candidate-20261211.json'
   workflow_dispatch:
 
 permissions:
@@ -15,12 +20,141 @@ permissions:
   actions: read
 
 jobs:
+  hh-maintenance-recovery-resource-lineage-qa:
+    name: Reproduce 0.3.30 R2 vs 0.3.31 R1 Windows source byte consistency
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          ref: sokna-maintenance-v0.3.30-r2
+          path: maintenance-0330
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          ref: sokna-maintenance-v0.3.31-r1
+          path: maintenance-0331
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Run published Maintenance 0.3.31 source version-range gate with older and future versions
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $project='maintenance-0331/windows/maintenance/src/Sokna.Maintenance.Core/Sokna.Maintenance.Core.csproj'
+          dotnet build $project -c Release -v quiet
+          if($LASTEXITCODE-ne0){throw 'PUBLISHED_MAINTENANCE_CORE_BUILD_FAILED'}
+          $dll='maintenance-0331/windows/maintenance/src/Sokna.Maintenance.Core/bin/Release/net8.0-windows/SoknaMaintenanceCore.dll'
+          $asm=[Reflection.Assembly]::LoadFrom((Resolve-Path $dll).Path)
+          $t=$asm.GetType('Sokna.Maintenance.Core.ReleaseSetVerifierStager',$true)
+          $method=$t.GetMethod('ValidateMinimumVersion',[Reflection.BindingFlags]::NonPublic -bor [Reflection.BindingFlags]::Static)
+          if(!$method){throw 'MINIMUM_VERSION_METHOD_MISSING'}
+          $cases=@(
+            @{ver='0.3.28';allow=$false},
+            @{ver='0.3.29';allow=$true},
+            @{ver='0.3.30';allow=$true},
+            @{ver='0.3.31-r1';allow=$true},
+            @{ver='0.3.32';allow=$true},
+            @{ver='0.3.33';allow=$true},
+            @{ver='0.3.34-r2';allow=$true},
+            @{ver='0.4.0';allow=$true},
+            @{ver='0.3.2';allow=$false}
+          )
+          foreach($case in $cases){
+            $success=$true
+            try{[void]$method.Invoke($null,[object[]]@($case.ver,'0.3.29','Maintenance Supervisor'))}
+            catch { if($_.Exception.Message -notmatch 'does not meet the Release Set minimum version'){ throw }; $success=$false }
+            if($success-ne$case.allow){throw ('VERSION_RANGE_WRONG_'+$case.ver)}
+            Write-Host ('VERSION_RANGE_VERIFIED_'+$case.ver+'_'+$success)
+          }
+          Write-Host 'PASS_HH_MAINTENANCE_NUMERIC_RANGE_NO_R1_R2_PIN__NOT_FUTURE_CAPABILITY_PROOF'
+      - name: Verify trusted byte-for-byte Recovery source on real Windows checkout
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          $trusted='fd36bf0170a357aa3d0a283e9989fa0b442607f238bb70b659c2def8f5791598'
+          $old='maintenance-0330/windows/maintenance/src/Sokna.Maintenance.Core/StableLocalRecovery.php'
+          $new='maintenance-0331/windows/maintenance/src/Sokna.Maintenance.Core/StableLocalRecovery.php'
+          $hashOld=(Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash.ToLowerInvariant()
+          $hashNew=(Get-FileHash -LiteralPath $new -Algorithm SHA256).Hash.ToLowerInvariant()
+          $lengthOld=(Get-Item -LiteralPath $old).Length
+          $lengthNew=(Get-Item -LiteralPath $new).Length
+          Write-Host "0330 R2 Windows source SHA=$hashOld length=$lengthOld"
+          Write-Host "0331 R1 Windows source SHA=$hashNew length=$lengthNew"
+          $data=[ordered]@{
+            format='sokna-hh-recovery-windows-source-consistency-v1'
+            source_0330=$hashOld
+            bytes_0330=$lengthOld
+            source_0331=$hashNew
+            bytes_0331=$lengthNew
+            trusted_reference_sha256=$trusted
+            legacy_checked_out_matches_trust=($hashOld-ceq$trusted)
+            successor_checked_out_matches_trust=($hashNew-ceq$trusted)
+            production_authorized=$false
+            field_install_tested=$false
+          }
+          $data|ConvertTo-Json -Depth 5|Set-Content -Encoding utf8NoBOM "$env:RUNNER_TEMP/hh-recovery-windows-source.json"
+          if($hashNew-cne$trusted -or $lengthNew-ne7303){throw '0331_NEW_TRUSTED_SOURCE_DRIFT'}
+          Write-Host 'PASS_WINDOWS_CHECKOUT_COMPARISON_RECORDED__NOT_HH_INSTALL_AUTHORIZATION'
+      - name: Classify legacy 0330 Windows checkout CRLF hypothesis (non-blocking evidence)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $expectedCrlf='4bf5124742ae8ad981b23b76497481c10c09278c140135fac77bda8be412970c'
+          $old='maintenance-0330/windows/maintenance/src/Sokna.Maintenance.Core/StableLocalRecovery.php'
+          $actual=(Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash.ToLowerInvariant()
+          if($actual-cne$expectedCrlf){throw "HYPOTHESIS_NOT_REPRODUCED_0330_WINDOWS_CHECKOUT_SHA_$actual"}
+          Write-Host 'REPRODUCED_0330_WINDOWS_CHECKOUT_CRLF_7328_BYTES__PUBLISHED_BINARY_PROVENANCE_STILL_REQUIRED'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SOKNA-HH-RECOVERY-WINDOWS-SOURCE-COMPARISON-QA-ONLY
+          path: ${{ runner.temp }}/hh-recovery-windows-source.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  hh-active-slot-windows-diagnostic-qa:
+    name: HH physical recovery slot read-only diagnostic on Windows synthetic junction
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run diagnostic against disposable Windows junction and verify zero SOKNA mutations
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = Join-Path $env:RUNNER_TEMP 'SOKNA-HH-SYNTHETIC-FIELD-QA'
+          $slot = Join-Path $root 'LocalWeb\releases\fixture-a'
+          $web = Join-Path $root 'Web'
+          $persist = Join-Path $root 'LocalWeb\persistent\public'
+          New-Item -ItemType Directory -Force -Path (Join-Path $slot 'public') | Out-Null
+          New-Item -ItemType Directory -Force -Path $persist | Out-Null
+          [IO.File]::WriteAllText((Join-Path $slot 'public\local-recovery.php'), 'synthetic-only-unalterable-fixture')
+          [IO.File]::WriteAllText((Join-Path $persist 'local-recovery.php'), 'synthetic-only-unalterable-fixture')
+          New-Item -ItemType Junction -Path $web -Target $slot | Out-Null
+          $before = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $slot 'public\local-recovery.php')).Hash
+          $out = Join-Path $env:RUNNER_TEMP 'hh-active-slot-readonly.json'
+          & .\release-ops\field\Collect-HH-ActiveSlot-ReadOnly.ps1 -InstallRoot $root -OutputFile $out
+          $report = Get-Content -LiteralPath $out -Raw | ConvertFrom-Json
+          if (-not $report.active_slot.same_target_as_web_junction) { throw 'ACTIVE_JUNCTION_TARGET_NOT_ATTESTED' }
+          if (-not $report.active_slot.present) { throw 'ACTIVE_OVERLAY_NOT_FOUND' }
+          if ($report.both_trusted_at_snapshot -or $report.production_authorized) { throw 'SYNTHETIC_FIXTURE_WAS_INCORRECTLY_ADMITTED' }
+          if ($report.host_mutation_performed) { throw 'DIAGNOSTIC_FALSELY_CLAIMS_MUTATION' }
+          $after = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $slot 'public\local-recovery.php')).Hash
+          if ($before -ne $after) { throw 'DIAGNOSTIC_CHANGED_FIXTURE' }
+          Write-Host 'PASS_HH_ACTIVE_SLOT_READONLY_WINDOWS_JUNCTION_QA__NOT_FIELD_INSTALL_ACCEPTANCE'
   build-synthetic:
     name: Create tiny fake candidate ZIP + post-build SHA receipt in SAME GitHub run
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - name: Local HH Recovery Overlay field regression (read-only, no install)
+        shell: bash
+        run: python3 -m unittest -v release-ops/tests/test_local_overlay_field_gate.py
       - name: Build NONINSTALLABLE synthetic Public format fixture and SHA manifest
         shell: bash
         run: |
@@ -70,3 +204,88 @@ jobs:
     permissions:
       contents: read
       actions: read
+
+  hh-original-producer-intake:
+    name: Verify exact original HH archive and hand the SAME ZIP bytes to factory (no rebuild)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Download original owner-home artifact from accepted Windows run
+        uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-LOCAL-231HH-OWNER-HOME-UPDATE-ZIP
+          run-id: 48754973765
+          github-token: ${{ github.token }}
+          path: original
+      - name: Verify generic HB-to-HH Maintenance version-range contract against exact original ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 release-ops/tests/test_hh_maintenance_universal_contract.py \
+            --archive original/hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip
+      - name: Verify producer receipts and flatten unchanged outer ZIP into same-run contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p normalized
+          python3 - <<'PY'
+          import hashlib,json,pathlib,shutil
+          root=pathlib.Path('original')
+          names=sorted(p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file())
+          expected=['hh-r2-panel-result.json',
+                    'hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip',
+                    'matrix-receipt.json']
+          assert names==sorted(expected), 'ORIGINAL_ARTIFACT_SHAPE_UNEXPECTED'
+          package=root/'hh-r2-private/LOCAL-231HH-CONTROLLED-UPDATE.zip'
+          digest=hashlib.sha256(package.read_bytes()).hexdigest()
+          trusted='5d9ef1784941f1b0cc1601e4d9a1c4f85896e2324347c0456f4e837049df5a37'
+          assert digest==trusted, 'ORIGINAL_OUTER_ZIP_SHA256_CHANGED'
+          panel=json.loads((root/'hh-r2-panel-result.json').read_text())
+          matrix=json.loads((root/'matrix-receipt.json').read_text())
+          assert panel['controlled_lab_sha256']==trusted and matrix['candidate_sha256']==trusted
+          assert panel['field_install_tested'] is False and matrix['actual_field_host'] is False
+          assert panel['production_authorized'] is False and matrix['distribution_authorized'] is False
+          assert panel['panel_activation']=='PASS' and matrix['phase']=='COMMITTED'
+          target=pathlib.Path('normalized/LOCAL-231HH-CONTROLLED-UPDATE.zip')
+          shutil.copyfile(package,target)
+          assert hashlib.sha256(target.read_bytes()).hexdigest()==trusted
+          contract={
+            'schema':'sokna-candidate-contract-v1','component':'local',
+            'producer':{'run_id':'same_run','artifact':'SOKNA-HH-EXACT-ORIGINAL-FACTORY-INTAKE'},
+            'source_authority':{
+              'approved_checkpoint':'UNVERIFIED_HH_HOME_FIELD_QA_ONLY',
+              'source_sha256':'c50d52cda6d0cf3ab5c988d776771a30f0d1f6a3d4c3357b542bee1ba6096084'},
+            'packages':[{'file':target.name,'sha256':trusted,'component':'local',
+                         'kind':'local-update',
+                         'version':'3.0.0-g6.2-workspace.231hh-n06-correction-qa-20261207'}],
+            'production_authorized':False}
+          pathlib.Path('normalized/candidate-contract.json').write_text(
+            json.dumps(contract,indent=2,sort_keys=True))
+          print('PASS_HH_ORIGINAL_OUTER_BYTE_IDENTITY__NOT_PRODUCTION_AUTHORIZED',trusted)
+          PY
+      - name: Same-run official candidate handoff, no private host evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-HH-EXACT-ORIGINAL-FACTORY-INTAKE
+          path: normalized/*
+          if-no-files-found: error
+          retention-days: 30
+
+  hh-original-factory-candidate-gate:
+    needs: [hh-original-producer-intake]
+    name: Existing unified factory validates exact original HH ZIP (QA ONLY)
+    uses: ./.github/workflows/sokna-release-factory.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-HH-EXACT-ORIGINAL-FACTORY-INTAKE

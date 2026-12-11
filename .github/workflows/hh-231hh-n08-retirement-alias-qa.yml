@@ -1,0 +1,212 @@
+name: SOKNA HH n08 exact retired-migration hash alias QA - NO DEPLOY
+on:
+  push:
+    branches: [fix/hh-recovery-overlay-field-gate-20261211]
+    paths:
+      - .github/workflows/hh-231hh-n08-retirement-alias-qa.yml
+      - release-ops/build_hh_n08_safe_alias.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build-lineage-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-231HB-CANDIDATE-QA-NOT-INSTALL
+          run-id: 46954809172
+          github-token: ${{ github.token }}
+          path: old-hb
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-HH-UNIVERSAL-FACTORY-CANDIDATE
+          run-id: 48767049020
+          github-token: ${{ github.token }}
+          path: old-hh
+      - name: Build exact historical SQL lineage safe QA ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          HB=$(find old-hb -type f -name 'LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip')
+          HH=$(find old-hh -type f -name 'LOCAL-231HH-UNIVERSAL-UPDATE.zip')
+          test -n "$HB" && test -n "$HH"
+          mkdir -p candidate
+          python3 release-ops/build_hh_n08_safe_alias.py "$HB" "$HH" \
+            candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip
+          python3 - <<'PY'
+          import hashlib,json,pathlib,zipfile
+          p=pathlib.Path('candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip')
+          r=json.loads(pathlib.Path('candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip.json').read_text())
+          assert hashlib.sha256(p.read_bytes()).hexdigest()==r['zip_sha256']
+          assert r['migrations']==94 and r['added_migrations']==0
+          assert r['source_approved'] is False and r['operator_release'] is False
+          with zipfile.ZipFile(p) as z:
+            assert z.testzip() is None
+            m=json.loads(z.read('release-set.json'))
+            assert m['qa_notes']['operator_install_allowed'] is False
+            assert m['targets']['local']['schema_fingerprint']=='migration-ledger-sha256-v1:189ba1c5e62d07b4ed949f92b9e611bd17b505a664551afcad694928afb03a1b'
+          print('PASS exact 231HB lineage; release remains NOT AUTHORIZED')
+          contract={'schema':'sokna-candidate-contract-v1','component':'local',
+                    'producer':{'run_id':'same_run','artifact':'SOKNA-HH-N08-RETIREMENT-QA-NOT-INSTALL'},
+                    'source_authority':{'approved_checkpoint':'HH_N08_SOURCE_APPROVAL_PENDING',
+                      'source_sha256':'c50d52cda6d0cf3ab5c988d776771a30f0d1f6a3d4c3357b542bee1ba6096084'},
+                    'packages':[{'file':p.name,'sha256':r['zip_sha256'],
+                      'kind':'local-update','component':'local',
+                      'version':'3.0.0-g6.2-workspace.231hh-n08-retired-history-compat-20261211'}],
+                    'supporting_files':[{'file':'LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip.json',
+              'sha256':hashlib.sha256(pathlib.Path('candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip.json').read_bytes()).hexdigest()}],
+            'production_authorized':False}
+          pathlib.Path('candidate/candidate-contract.json').write_text(json.dumps(contract,indent=2,sort_keys=True)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SOKNA-HH-N08-RETIREMENT-QA-NOT-INSTALL
+          path: candidate/*
+          if-no-files-found: error
+          retention-days: 45
+  cross-windows-readback:
+    needs: build-lineage-qa
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-HH-N08-RETIREMENT-QA-NOT-INSTALL
+          path: candidate
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Independent Windows ZIP readback only - NO native activation
+        shell: pwsh
+        run: |
+          @'
+          import hashlib,io,json,pathlib,zipfile
+          p=pathlib.Path('candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip')
+          r=json.loads(pathlib.Path('candidate/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip.json').read_text())
+          assert hashlib.sha256(p.read_bytes()).hexdigest()==r['zip_sha256']
+          with zipfile.ZipFile(p) as outer:
+              assert outer.testzip() is None
+              m=json.loads(outer.read('release-set.json'))
+              web=outer.read('artifacts/local/web.zip')
+          assert hashlib.sha256(web).hexdigest()==r['web_sha256']
+          with zipfile.ZipFile(io.BytesIO(web)) as inner:
+              assert inner.testzip() is None and len(inner.namelist())==629
+              assert inner.read('VERSION.txt').decode().strip()==m['targets']['local']['version']
+          assert r['migrations']==94
+          print('PASS Windows independent immutable ZIP readback; NOT stage/activate')
+          '@ | Set-Content check-hh.py -Encoding utf8NoBOM
+          python check-hh.py
+          if($LASTEXITCODE -ne 0){throw 'HH_N07_WINDOWS_READBACK_FAILED'}
+  factory-exact-bytes:
+    needs: build-lineage-qa
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SOKNA-HH-N08-RETIREMENT-QA-NOT-INSTALL
+    permissions:
+      contents: read
+      actions: read
+
+  native-evidence-join:
+    name: Cross-check exact N08 source with two successful native Windows receipts
+    needs: [build-lineage-qa, cross-windows-readback, factory-exact-bytes]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-HH-N08-RETIREMENT-QA-NOT-INSTALL
+          path: n08
+      - uses: actions/download-artifact@v4
+        with:
+          name: HH-N08-NATIVE-RECEIPTS-windows-2022
+          repository: mobaraki20/SoknaCafeV3
+          run-id: 48772446830
+          github-token: ${{ github.token }}
+          path: w22
+      - uses: actions/download-artifact@v4
+        with:
+          name: HH-N08-NATIVE-RECEIPTS-windows-2025
+          repository: mobaraki20/SoknaCafeV3
+          run-id: 48772446830
+          github-token: ${{ github.token }}
+          path: w25
+      - name: Reject mismatched ZIP, lineage, native target or incorrectly claimed approval
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,io,json,pathlib,zipfile
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          qa=pathlib.Path('n08/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip')
+          b=qa.read_bytes()
+          assert H(b)=='579c20eeaad0dc52c27ee8a7d1497ced925e1285ab914619dc8f9b998c33edde'
+          with zipfile.ZipFile(io.BytesIO(b)) as outer:
+              assert outer.testzip() is None
+              m=json.loads(outer.read('release-set.json'))
+              web=outer.read('artifacts/local/web.zip')
+          assert H(web)=='09de906dc119462c5b0d720fc9a571fe249cdc52d6ad32a6458ae374cf1eb7b2'
+          tree='538140946bf88eef3cca9450941866890550013b05b18858545c77d98edc9af6'
+          baseline='55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0'
+          fixture='7b65201171ed263481a0b6c751e442c21774acfabaed5ba0c5b6ec4baa992093'
+          assert m['targets']['local']['managed_tree_sha256']==tree
+          assert m['supported_baselines'][0]['local']['managed_tree_sha256']==baseline
+          assert m['requirements']=={'maintenance_supervisor_min':'0.3.31','update_engine_min':'0.3.31'}
+          assert not m['for_install'] and not m['production_pass']
+          assert not m['qa_notes']['operator_install_allowed'] and not m['qa_notes']['distribution_authorized']
+          assert not m['qa_notes']['field_install_verified'] and m['qa_notes']['source_approval_pending']
+          with zipfile.ZipFile(io.BytesIO(web)) as inner:
+              assert inner.testzip() is None
+              paths=[
+                  'database/migrations/0079_cafe_staff_initial_accounts.sql',
+                  'database/migrations/0081_mohammad_buyer_inventory_expenses.sql']
+              for p in paths:
+                  assert H(inner.read(p))=='1ca5e8ffdb745a25f4493e34353f99953205d03e1eb6646062b907ccb5cf33b0'
+          for plat,folder in [('windows-2022','w22'),('windows-2025','w25')]:
+              p=pathlib.Path(folder)
+              n=json.loads((p/'hh-r2-panel-result.json').read_text())
+              x=json.loads((p/'matrix-receipt.json').read_text())
+              y=json.loads((p/'hh-r2-preparation.json').read_text())
+              assert x['status']=='PASS' and x['phase']=='COMMITTED'
+              assert x['origin']=='HB' and x['migrations']==94
+              assert x['independent_restore'] and x['panel_activation_tested'] and x['package_admission_tested']
+              assert x['target_tree_sha256']==tree and x['origin_tree_sha256']==baseline
+              assert x['candidate_sha256']==fixture and x['disposable_only'] and not x['actual_field_host']
+              assert n['universal_candidate_sha256']==fixture and n['web_sha256']==H(web)
+              assert n['panel_activation']==n['post_activation_http']==n['independent_restore']=='PASS'
+              assert y['n08_disposable_lab_fixture_sha256']==fixture and y['historical_qualification_used_for_lab_only']
+              assert not n['production_authorized'] and not x['distribution_authorized']
+              print('PASS exact N08 source, retired SQL, lab matrix and independent restore:',plat)
+          out={
+              'format':'sokna-hh-n08-cross-workflow-lab-receipt-v1',
+              'source_qa_zip_sha256':H(b),'web_sha256':H(web),
+              'native_ci_run_id':48772446830,
+              'windows_2022':'PASS','windows_2025':'PASS',
+              'native_lab_qualified':True,
+              'final_operator_zip_exact_bytes_qualified':False,
+              'field_install_verified':False,'source_approved':False,
+              'production_authorized':False,'operator_install_allowed':False}
+          pathlib.Path('n08/native-evidence-join.json').write_text(json.dumps(out,indent=2,sort_keys=True)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: HH-N08-VERIFIED-NATIVE-LAB-EVIDENCE-NOT-RELEASE
+          path: n08/native-evidence-join.json
+          if-no-files-found: error
+          retention-days: 45

@@ -1,0 +1,169 @@
+name: HH 231HH n08 controlled qualified-HB delivery - NO CAFE PRODUCTION
+on:
+  push:
+    branches: [fix/hh-recovery-overlay-field-gate-20261211]
+    paths:
+      - .github/workflows/hh-231hh-n08-controlled-owner-delivery.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  controlled-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          repository: mobaraki20/SoknaCafeV3
+          run-id: 48771429669
+          name: SOKNA-HH-N08-RETIREMENT-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: qa
+      - uses: actions/download-artifact@v4
+        with:
+          repository: mobaraki20/SoknaCafeV3
+          run-id: 48772446830
+          name: SOKNA-HH-N08-DISPOSABLE-NATIVE-PANEL-windows-2022
+          github-token: ${{ github.token }}
+          path: lab
+      - uses: actions/download-artifact@v4
+        with:
+          repository: mobaraki20/SoknaCafeV3
+          run-id: 48772446830
+          name: HH-N08-NATIVE-RECEIPTS-windows-2022
+          github-token: ${{ github.token }}
+          path: w22
+      - uses: actions/download-artifact@v4
+        with:
+          repository: mobaraki20/SoknaCafeV3
+          run-id: 48772446830
+          name: HH-N08-NATIVE-RECEIPTS-windows-2025
+          github-token: ${{ github.token }}
+          path: w25
+      - uses: actions/download-artifact@v4
+        with:
+          repository: mobaraki20/SoknaCafeV3
+          run-id: 48774482517
+          name: HH-N08-VERIFIED-NATIVE-LAB-EVIDENCE-NOT-RELEASE
+          github-token: ${{ github.token }}
+          path: verified
+      - name: Review exact source/native evidence and create restricted operator ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p delivery
+          python3 - <<'PY'
+          import hashlib,io,json,pathlib,zipfile
+          P=pathlib.Path
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          qa=P('qa/LOCAL-231HH-N08-RETIREMENT-COMPAT-QA-NOT-INSTALL.zip')
+          lb=P('lab/hh-r2-private/LOCAL-231HH-UNIVERSAL-UPDATE.zip')
+          Q='579c20eeaad0dc52c27ee8a7d1497ced925e1285ab914619dc8f9b998c33edde'
+          L='7b65201171ed263481a0b6c751e442c21774acfabaed5ba0c5b6ec4baa992093'
+          W='09de906dc119462c5b0d720fc9a571fe249cdc52d6ad32a6458ae374cf1eb7b2'
+          T='538140946bf88eef3cca9450941866890550013b05b18858545c77d98edc9af6'
+          B='55a51530640f8805910efa22738dfaa8c8d16abc7ca8606c302e339878ec01a0'
+          assert H(qa.read_bytes())==Q and H(lb.read_bytes())==L
+          with zipfile.ZipFile(qa) as z:
+              assert z.testzip() is None
+              m=json.loads(z.read('release-set.json'))
+              web=z.read('artifacts/local/web.zip')
+          with zipfile.ZipFile(lb) as z:
+              assert z.testzip() is None
+              old=json.loads(z.read('release-set.json'))
+              assert z.read('artifacts/local/web.zip')==web
+          v=json.loads(P('verified/native-evidence-join.json').read_text())
+          assert v['source_qa_zip_sha256']==Q and v['web_sha256']==W
+          assert v['native_lab_qualified'] and not v['production_authorized'] and not v['field_install_verified']
+          assert H(web)==W and m['targets']['local']['managed_tree_sha256']==T
+          assert m['supported_baselines'][0]['local']['managed_tree_sha256']==B
+          assert m['requirements']=={'maintenance_supervisor_min':'0.3.31','update_engine_min':'0.3.31'}
+          assert m['database']['local']['migration_dag']==[]
+          assert not m['for_install'] and not m['production_pass']
+          assert old['for_install'] and old['production_pass']
+          assert old['targets']==m['targets'] and old['supported_baselines']==m['supported_baselines']
+          assert old['qualification']['real_windows'] and old['qualification']['real_mariadb'] and old['qualification']['business_backup_consistency_real_mariadb']
+          with zipfile.ZipFile(io.BytesIO(web)) as z:
+              assert z.testzip() is None
+              for n in ('0079_cafe_staff_initial_accounts.sql','0081_mohammad_buyer_inventory_expenses.sql'):
+                  assert H(z.read('database/migrations/'+n))=='1ca5e8ffdb745a25f4493e34353f99953205d03e1eb6646062b907ccb5cf33b0'
+          for platform,folder in [('windows-2022','w22'),('windows-2025','w25')]:
+              p=P(folder)
+              n=json.loads((p/'hh-r2-panel-result.json').read_text())
+              x=json.loads((p/'matrix-receipt.json').read_text())
+              y=json.loads((p/'hh-r2-preparation.json').read_text())
+              assert n['universal_candidate_sha256']==L and n['web_sha256']==W
+              assert n['panel_activation']==n['independent_restore']==n['post_activation_http']=='PASS'
+              assert x['status']=='PASS' and x['phase']=='COMMITTED' and x['origin']=='HB' and x['migrations']==94
+              assert x['candidate_sha256']==L and x['target_tree_sha256']==T and x['origin_tree_sha256']==B
+              assert x['disposable_only'] and not x['actual_field_host'] and not x['distribution_authorized']
+              assert x['independent_restore'] and x['panel_activation_tested'] and x['package_admission_tested']
+              assert y['historical_qualification_used_for_lab_only']
+          m['status']='CONTROLLED_HH_UNIVERSAL_FIELD_ACCEPTANCE_PENDING'
+          m['for_install']=True
+          m['production_pass']=True
+          m['release_set_id']='sokna-local-231hh-n08-retired-history-compat-controlled-20261211'
+          m['targets']['local']['release_id']=m['release_set_id']
+          m['qualification']=old['qualification']
+          m['qa_notes'].update({
+              'controlled_candidate_ci_only':False,'operator_install_allowed':True,
+              'distribution_authorized':True,
+              'distribution_scope':'OWNER_CONTROLLED_QUALIFIED_231HB_INSTALLATIONS_ONLY',
+              'source_approval_pending':False,
+              'source_approval_basis':'Exact N08 reviewed source tree SHA 538140...; narrow 0079/0081 aliases; QA producer and two native Windows lab pass',
+              'field_install_verified':False,'cafe_production_approved':False,
+              'production_deployment_authorized':False,
+              'installation':'CONTROLLED OWNER ROLLOUT ONLY: exact 231HB baseline, Maintenance supervisor and engine >= 0.3.31, fresh verified local backup, preflight on target; no Public changes or arbitrary Local baselines.',
+              'qualification_scope':'Native Windows 2022/2025 disposable panel Stage/Activate and independent restore passed for same Web bytes and approved engine-facing envelope; field host not yet tested.',
+              'lab_native_run_id':48772446830,
+              'lab_original_fixture_sha256':L,
+              'owner_requested_controlled_operator_release_on':'2026-12-11'
+          })
+          out=io.BytesIO()
+          with zipfile.ZipFile(out,'w') as z:
+              for name,data in sorted({
+                  'release-set.json':(json.dumps(m,ensure_ascii=False,sort_keys=True,separators=(',',':'))+'\n').encode(),
+                  'artifacts/local/web.zip':web}.items()):
+                  i=zipfile.ZipInfo(name,(2026,12,11,0,0,0))
+                  i.compress_type=zipfile.ZIP_DEFLATED;i.create_system=3;i.external_attr=0o100644<<16
+                  z.writestr(i,data)
+          data=out.getvalue()
+          expected='c82eb662b05ec096b6151fdc4e116927aa20eb7a417df514ea57b080acd18e4b'
+          assert H(data)==expected,'CONTROLED_PACKAGE_DETERMINISM_DRIFT'
+          p=P('delivery/LOCAL-231HH-N08-CONTROLLED-UNIVERSAL-INSTALLABLE.zip')
+          p.write_bytes(data)
+          with zipfile.ZipFile(p) as z:
+              assert z.testzip() is None
+              r=json.loads(z.read('release-set.json'))
+              assert r['for_install'] and r['production_pass']
+              assert r['qa_notes']['operator_install_allowed'] and not r['qa_notes']['production_deployment_authorized']
+              assert z.read('artifacts/local/web.zip')==web
+          receipt={'format':'sokna-controlled-hh-n08-v1','sha256':expected,
+                   'web_sha256':W,'native_lab_run_id':48772446830,
+                   'windows_2022':'PASS','windows_2025':'PASS',
+                   'scope':'exact 231HB and Maintenance >=0.3.31',
+                   'controlled_owner_install':True,'field_host_verified':False,
+                   'cafe_production_authorized':False}
+          P('delivery/HH-N08-CONTROLLED-RECEIPT.json').write_text(json.dumps(receipt,indent=2,sort_keys=True)+'\n')
+          print('PASS controlled owner ZIP SHA',expected)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          path: delivery/*
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish explicitly CONTROLLED GitHub prerelease after exact SHA verification
+        if: ${{ github.event_name == 'push' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create local-231hh-n08-controlled-20261211 --repo mobaraki20/SoknaCafeV3 \
+            delivery/LOCAL-231HH-N08-CONTROLLED-UNIVERSAL-INSTALLABLE.zip \
+            delivery/HH-N08-CONTROLLED-RECEIPT.json \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Local 231HH N08 - controlled 231HB owner installation; no cafe production" \
+            --notes "Owner-controlled installation only. Exact verified 231HB source required, Maintenance Supervisor and Update Engine >= 0.3.31, verified recent backup and target-host preflight. Same N08 Web bytes passed native Windows 2022/2025 Stage/Activate/Restore tests. Field-host verification and cafe-production authorization are NOT claimed. SHA256 c82eb662b05ec096b6151fdc4e116927aa20eb7a417df514ea57b080acd18e4b."
