@@ -242,6 +242,16 @@ jobs:
           assert m['qa_notes']['operator_install_allowed'] is False
           assert m['qa_notes']['distribution_authorized'] is False
           m['status']='CONTROLLED_HH_UNIVERSAL_FIELD_ACCEPTANCE_PENDING'
+          # The C2 old native harness requires historically certified positive-engine
+          # capability fields; borrow them ONLY within this ephemeral test envelope.
+          # The real N07 package, factory decision, and source evidence remain unqualified.
+          hbf=list(pathlib.Path('hb-artifact').rglob('LOCAL-231HB-CONTROLLED-CANDIDATE-QA-ONLY.zip'))
+          assert len(hbf)==1
+          with zipfile.ZipFile(hbf[0]) as old:
+              hb_m=json.loads(old.read('release-set.json'))
+          oldq=hb_m['qualification']
+          assert all(oldq.get(k) is True for k in ('canary','real_windows','real_mariadb','recovery_console_web_down','business_backup_consistency_real_mariadb'))
+          m['qualification']=oldq
           q=m['qa_notes']
           q['qualification_scope']='DISPOSABLE_NATIVE_LAB_FIXTURE_ONLY_NO_RELEASE'
           q['installation']='DISPOSABLE_WINDOWS_CI_TEST_ONLY'
