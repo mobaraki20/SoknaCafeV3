@@ -1,0 +1,40 @@
+    /** Separate request identity and authoritative reservation for each partial transfer. */
+    public function prepareItemized(int $sessionId,string $reservationCode,array $selection,array $expected,string $requestId,array $user): array
+    {
+        return $this->transport->withEnabled(function()use($sessionId,$reservationCode,$selection,$expected,$requestId,$user):array{
+            $actor=$this->assertCashier($user);
+            $code=strtoupper(trim($reservationCode));$selection=HouseChargeContract21::selection($selection);
+            if($sessionId<1||$code===''||strlen($code)>40||!preg_match('/^[A-Za-z0-9._:-]{1,96}$/D',$requestId))
+                throw new IntegrationException('invalid_transfer_request','شناسه انتقال معتبر نیست.',422);
+            $fingerprint=hash('sha256',json_encode([$sessionId,$code,$selection,(int)($expected['expected_session_id']??0),(int)($expected['expected_remaining_total']??-1),(string)($expected['expected_signature']??'')],JSON_THROW_ON_ERROR));
+            $find=function()use($requestId,$fingerprint):?array{
+                $q=$this->pdo->prepare('SELECT * FROM accommodation_transfers WHERE prepare_request_id=? FOR UPDATE');
+                $q->execute([$requestId]);$r=$q->fetch(PDO::FETCH_ASSOC);
+                if(!is_array($r))return null;
+                if(!hash_equals((string)$r['prepare_fingerprint'],$fingerprint))throw new IntegrationStateConflict('transfer_request_conflict','شناسه درخواست برای انتقال دیگری استفاده شده است.',409);
+                return $r+['idempotent'=>true];
+            };
+            // Resolve exact retry before making any external lookup. Never hold a DB lock during network I/O.
+            $this->pdo->beginTransaction();
+            try{
+                $this->settlements->lockExternalSessionTx($sessionId);
+                $old=$find();$this->pdo->commit();if($old!==null)return $old;
+            }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+            $reservation=HouseChargeContract21::reservation($this->transport->reservation($code),$code);
+            $this->pdo->beginTransaction();
+            try{
+                $this->settlements->lockExternalSessionTx($sessionId);
+                $old=$find();if($old!==null){$this->pdo->commit();return $old;}
+                if($this->bySessionTx($sessionId)!==null)throw new IntegrationStateConflict('transfer_conflict','ابتدا انتقال باز قبلی را تعیین تکلیف کن.',409);
+                $prepared=$this->settlements->prepareExternalItemizedTx($sessionId,(int)$actor['id'],$selection,$expected);
+                $account=$prepared['account'];$snapshot=self::canonicalArray($prepared['snapshot']);$wire=HouseChargeContract21::wireSnapshot($snapshot);
+                $external='CAFE-P-'.bin2hex(random_bytes(24));$amount=(int)$prepared['review']['total'];
+                $hash=self::payloadHash(self::chargePayloadBase($external,$code,$amount,$wire));
+                $stmt=$this->pdo->prepare("INSERT INTO accommodation_transfers(session_id,financial_period_id,external_order_id,reservation_code,guest_name_snapshot,room_name_snapshot,phone_hint_snapshot,amount,invoice_number,invoice_snapshot_json,account_signature,payload_hash,status,operator_user_id,allocation_mode,prepare_request_id,prepare_fingerprint,expected_remaining_total,selection_json,wire_invoice_snapshot_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'pending',?,'itemized',?,?,?,?,?)");
+                $stmt->execute([$sessionId,(int)$prepared['issued']['period']['id'],$external,$code,self::clip($reservation['guest_name'],160),self::clip($reservation['room_name'],240),self::clip($reservation['phone_hint'],40)?:null,$amount,(string)$prepared['issued']['invoice_number'],self::canonicalJson($snapshot),(string)$account['signature'],$hash,(int)$actor['id'],$requestId,$fingerprint,(int)$account['remaining_total'],json_encode($selection,JSON_THROW_ON_ERROR),self::canonicalJson($wire)]);
+                $id=(int)$this->pdo->lastInsertId();
+                $this->audit('accommodation.itemized_transfer_prepared','accommodation_transfer',$id,(int)$actor['id'],['session_id'=>$sessionId,'reservation_code'=>$code,'amount'=>$amount,'request_id'=>$requestId]);
+                $row=$this->byIdTx($id);$this->pdo->commit();return ($row??[])+['idempotent'=>false];
+            }catch(Throwable $e){if($this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+        });
+    }
