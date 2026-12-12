@@ -1,0 +1,16 @@
+name: C07 Local exact candidate gate
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c07-local-gate.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/local-finance-c07-contract.json']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  factory:
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/local-finance-c07-contract.json
+      candidate_run_id: '48981804017'
+      candidate_artifact: SCM-OPS-C07-LOCAL-EXACT-CANDIDATE

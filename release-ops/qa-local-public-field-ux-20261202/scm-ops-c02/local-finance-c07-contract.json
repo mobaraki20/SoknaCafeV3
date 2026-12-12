@@ -23,6 +23,10 @@
     {
       "file": "source-receipt.json",
       "sha256": "af0325ef2f27020ca7d75e8680043b3b3d718f6ccd34ba504932cd761a50e346"
+    },
+    {
+      "file": "candidate-contract.json",
+      "sha256": "9b0ef45e7e59f160632cb86c48c3efded4100e288445cfd167cdecf8ca9c5bd7"
     }
   ]
 }
