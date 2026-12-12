@@ -71,7 +71,7 @@ jobs:
            assert z.testzip() is None;z.extractall(r/'ops'/dest)
           PY
           W="$RUNNER_TEMP/ops"
-          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-patch-c07.py "$W/public"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-build-c07.py
           export TMPDIR="$W" SOKNA_GATE_WORK="$W"
           php historical-qa/qa/cp148/preflight.php
           php historical-qa/qa/cp160/fixture.php "$W/local" | tee "$RUNNER_TEMP/proof/local-setup.log"
@@ -98,7 +98,7 @@ jobs:
           PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:18766 -t "$W/public" "$W/router.php" >"$W/public-http.log" 2>&1 & pp=$!
           trap 'kill "$server" "$proxy" "$lp" "$pp" "$tls" 2>/dev/null || true' EXIT
           sleep 2
-          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-exact-pair-c07.py "$W" | tee "$RUNNER_TEMP/proof/pairing.log"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-pair-c07.py "$W" | tee "$RUNNER_TEMP/proof/pairing.log"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-exact-auth-c07.php "$W/local" | tee "$RUNNER_TEMP/proof/auth.log"
           php historical-qa/qa/cp160/worker.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
           python -m pip install playwright==1.51.0
@@ -106,6 +106,13 @@ jobs:
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-ui-c07.py "$W" | tee "$RUNNER_TEMP/proof/public-ui.log"
           grep -q 'COMMIT_ACK_DROPPED' "$RUNNER_TEMP/proof/lost-ack-proxy.log"
           grep -q 'EXACT_REPLAY.*idempotent=True' "$RUNNER_TEMP/proof/lost-ack-proxy.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C07-PUBLIC-LAN-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/candidate-public/
+          if-no-files-found: warn
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
