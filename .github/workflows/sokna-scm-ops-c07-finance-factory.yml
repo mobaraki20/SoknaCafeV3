@@ -254,7 +254,7 @@ jobs:
         run: |
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/prepare-next.py
       - name: Real MariaDB historical setup and actual notification worker
-        if: '!contains(github.event.head_commit.message, ''[c21-browser-only]'') && !contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'')'
+        if: '!contains(github.event.head_commit.message, ''[c21-browser-only]'') && !contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'') && !contains(github.event.head_commit.message, ''[c23-public-report-only]'')'
         run: |
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-qa.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
@@ -264,7 +264,7 @@ jobs:
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c22-migration.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
       - name: Real Chromium registered service worker and purchase DOM rendering
-        if: '!contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'')'
+        if: '!contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'') && !contains(github.event.head_commit.message, ''[c23-public-report-only]'')'
         run: |
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
@@ -277,6 +277,24 @@ jobs:
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c22-report-browser.py "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-proof"
+      - name: Actual Public paired report fallback and authorization
+        if: contains(github.event.head_commit.message, '[c23-public-report-only]')
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/next-c21"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$W/HK" "$W/base/HK" "$RUNNER_TEMP/next-proof"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c22-report-seed.php "$W/HK" "$W/base/HK" "$RUNNER_TEMP/next-proof"
+          touch "$W/.disposable-gate"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c23-public-report.php "$W" prepare "$RUNNER_TEMP/next-proof"
+          printf '%s\n' '<?php $p=parse_url($_SERVER["REQUEST_URI"],PHP_URL_PATH);if(in_array($p,["/setup/api.php","/setup/index.php","/emergency.php","/recovery.php"],true))return false;require __DIR__."/KA/index.php";' > "$W/router.php"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18766 -t "$W/KA" "$W/router.php" > "$RUNNER_TEMP/next-proof/public-http.log" 2>&1 &
+          pp=$!
+          trap 'kill "$pp" 2>/dev/null || true' EXIT
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-pair-c07.py "$W"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c23-public-report.php "$W" sync "$RUNNER_TEMP/next-proof"
+          python -m pip install playwright==1.51.0
+          export SOKNA_CHROMIUM="$(command -v google-chrome)"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c23-public-report.py "$W" "$RUNNER_TEMP/next-proof"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
