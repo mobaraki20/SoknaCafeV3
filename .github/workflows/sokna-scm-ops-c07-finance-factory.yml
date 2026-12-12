@@ -1,0 +1,59 @@
+name: SCM-OPS C07 exact financial candidate factory intake
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c07-finance-factory.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-final-*.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SCM_OPS_C07_INTEGRATED: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48903976365
+          name: SCM-OPS-C04-LOCAL-HJ-CONTROLLED-OWNER-INSTALLABLE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hj
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48951896402
+          name: SCM-OPS-C05-JY-CONTROLLED-OWNER-DELIVERY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jy
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: zlib, zip, pdo_mysql, mbstring
+          coverage: none
+      - name: Compose exact new financial source and manifests
+        run: |
+          php -r 'if(!extension_loaded("zlib"))exit(2);'
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-final-build-c07.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C07-LOCAL-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/candidate-local/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C07-PUBLIC-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/candidate-public/
+          if-no-files-found: error
+          retention-days: 90
+  existing-public-factory:
+    needs: prepare
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SCM-OPS-C07-PUBLIC-EXACT-CANDIDATE
