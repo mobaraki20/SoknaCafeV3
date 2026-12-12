@@ -6,6 +6,8 @@ def change(p,a,b):
  s=p.read_text();assert s.count(a)==1,(str(p),a);p.write_text(s.replace(a,b))
 for root,path,name in [(local,'src/Domain/Reporting/PublicDepartmentSalesSnapshot.php','department-snapshot-c05.php'),(public,'src/Remote/PublicDepartmentSalesArchive.php','department-archive-c05.php'),(public,'assets/department-report-c05.js','department-report-c05.js')]:
  p=root/path;assert not p.exists();p.write_bytes((here/name).read_bytes())
+change(local/'bootstrap.php',"require_once __DIR__ . '/src/Domain/Reporting/PublicItemSalesSnapshot.php';","require_once __DIR__ . '/src/Domain/Reporting/PublicItemSalesSnapshot.php';\nrequire_once __DIR__ . '/src/Domain/Reporting/PublicDepartmentSalesSnapshot.php';")
+change(public/'bootstrap.php',"require_once __DIR__ . '/src/Remote/PublicItemSalesArchive.php';","require_once __DIR__ . '/src/Remote/PublicItemSalesArchive.php';\nrequire_once __DIR__ . '/src/Remote/PublicDepartmentSalesArchive.php';")
 change(local/'src/Domain/PublicEdge/PublicProjectionBuilder.php',"$report['item_sales_archive']=$sales;","""$report['item_sales_archive']=$sales;
             $department=['format'=>'sokna-department-sales-v1','status'=>'unavailable'];
             try{$department=\\Sokna\\Local\\Domain\\Reporting\\PublicDepartmentSalesSnapshot::build($this->pdo,$businessDate);}catch(\\Throwable){/* independent report availability */}
