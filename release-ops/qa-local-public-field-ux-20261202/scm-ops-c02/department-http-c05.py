@@ -30,9 +30,14 @@ with sync_playwright() as pw:
  try: j=r.json()
  except Exception: j={}
  print('DEPARTMENT_HTTP',json.dumps({'status':r.status,'code':j.get('code',j.get('error')),'stale':j.get('staff_meta',{}).get('stale'),'freshness_reason':(j.get('staff_meta',{}).get('freshness') or {}).get('reason'),'diagnostic':j.get('diagnostic')}),flush=True)
- ck(r.ok,'signed archive all 60 days')
+ ck(r.ok,'signed archive all 366 days')
  ck(r.json()['department_sales']['totals']==Q['all'],'exact Local/Public total including positive tax')
  r=query('hot_bar,kitchen');ck(r.ok and r.json()['department_sales']['totals']==Q['selected'],'combined selection no duplicate mixed sale')
+ raw=c.request.get(P+'/api/staff/read?model=reports')
+ ck(raw.ok and 'department_sales_archive' not in raw.json().get('payload',{}),'raw staff report archive withheld')
+ for params in ({},{'from':Q['to'],'to':Q['to']},{'action':'sales_support'}):
+  r=c.request.get(url,params=params)
+  ck(r.ok and 'department_sales_archive' not in r.text(),'ordinary report/support does not disclose archive')
  ck(query('invalid').status==409,'invalid selection refused')
  ck(query('','1900-01-01').status==409,'out-of-scope range refused')
  p.goto(P+'/staff/reports');panel=p.locator('[data-department-report]');panel.locator('summary').click()

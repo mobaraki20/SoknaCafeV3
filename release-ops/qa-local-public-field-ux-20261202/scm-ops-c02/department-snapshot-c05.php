@@ -7,7 +7,7 @@ final class PublicDepartmentSalesSnapshot {
  public static function build(PDO $pdo,string $day):array {
   $date=\DateTimeImmutable::createFromFormat('!Y-m-d',$day);
   if(!$date||$date->format('Y-m-d')!==$day)throw new \InvalidArgumentException('day');
-  $from=$date->modify('-59 days')->format('Y-m-d');
+  $from=$date->modify('-365 days')->format('Y-m-d');
   $q=$pdo->prepare("SELECT ts.business_date day,oi.preparation_station,CASE WHEN oi.bundle_distribution_origin_id IS NOT NULL AND oi.bundle_distribution_origin_id<>0 THEN 1 ELSE 0 END bundle_distribution_origin_id, b.station_list,CASE WHEN b.component_count>0 THEN 1 ELSE 0 END component_count,
   SUM(IF(r.status='completed',l.quantity,-l.quantity)) quantity,
   SUM(IF(r.status='completed',l.gross_amount,-l.gross_amount)) gross_amount,
@@ -26,6 +26,8 @@ final class PublicDepartmentSalesSnapshot {
    foreach($report['groups'] as $row){if($row['section']==='mixed')continue;$row['sections']=[$row['section']];$facts[]=['day'=>$d]+$row;}
    foreach($report['mixed_membership'] as $row){$row['section']='mixed';$facts[]=['day'=>$d]+$row;}
   }
-  return ['format'=>'sokna-department-sales-v1','status'=>'available','range'=>['from'=>$from,'to'=>$day],'currency'=>'IRT','basis'=>'completed_and_reversal_settlement_lines_session_open_day','daily'=>$facts];
+  $out=['format'=>'sokna-department-sales-v1','status'=>'available','range'=>['from'=>$from,'to'=>$day],'currency'=>'IRT','basis'=>'completed_and_reversal_settlement_lines_session_open_day','daily'=>$facts];
+  if(strlen(json_encode($out,JSON_THROW_ON_ERROR))>524288)throw new \OverflowException('department archive byte budget');
+  return $out;
  }
 }

@@ -9,7 +9,7 @@ final class PublicDepartmentSalesArchive {
   if(($meta['stale']??true)!==false||($a['format']??'')!=='sokna-department-sales-v1'||($a['status']??'')!=='available'||($a['currency']??'')!=='IRT'||($a['basis']??'')!=='completed_and_reversal_settlement_lines_session_open_day')return null;
   $first=$a['range']['from']??null;$last=$a['range']['to']??null;
   if(!self::day($from)||!self::day($to)||!self::day($first)||!self::day($last)||$from>$to||$from<$first||$to>$last||$first>$last)return null;
-  if((new \DateTimeImmutable($first))->diff(new \DateTimeImmutable($last))->days!==59)return null;
+  if((new \DateTimeImmutable($first))->diff(new \DateTimeImmutable($last))->days!==365)return null;
   if($sections===[''])$sections=[];$sections=array_values(array_unique($sections));if(array_diff($sections,self::SECTIONS))return null;
   $facts=$a['daily']??null;if(!is_array($facts)||count($facts)>12000)return null;
   $empty=array_fill_keys(self::FIELDS,0);$total=$empty;$groups=[];$seen=[];
