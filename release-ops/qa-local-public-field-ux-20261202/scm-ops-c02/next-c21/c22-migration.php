@@ -4,6 +4,10 @@ if(PHP_SAPI!=='cli'||getenv('SOKNA_QA_DISPOSABLE')!=='YES'||getenv('RUNNER_ENVIR
 $root=realpath($argv[1]);$base=realpath($argv[2]);$out=$argv[3];
 if(!$root||!$base||basename($root)!=='HK'||basename($base)!=='HK'||!str_starts_with($root,getenv('RUNNER_TEMP').DIRECTORY_SEPARATOR))exit(2);
 $pdo=new PDO('mysql:host=127.0.0.1;port=3306;dbname=sokna_c21_notification;charset=utf8mb4','root',getenv('QA_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+// Use the SAME already-installed synthetic config and media vault, as a
+// Maintenance sibling-slot migration would. No weakening of photo preflight.
+if(!is_file(dirname($base).'/config.php')||file_exists(dirname($root).'/config.php'))throw new RuntimeException('fixture config mismatch');
+if(!copy(dirname($base).'/config.php',dirname($root).'/config.php'))throw new RuntimeException('fixture config copy failed');
 require $root.'/bootstrap.php';
 $checks=[];function ck($ok,$label){global $checks;if(!$ok)throw new RuntimeException($label);$checks[]=$label;echo "PASS $label\n";}
 $m=new \Sokna\Local\Core\Migrations($pdo,$root.'/database/migrations');
