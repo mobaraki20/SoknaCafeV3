@@ -26,6 +26,11 @@ def account(c):
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('SOKNA_CHROMIUM') or None,headless=True)
  c,p=login(b,L);cp,pp=login(b,P,True)
+ # CP160's worker omitted the subscribers model. Project it through the real V2 publisher before search.
+ subprocess.run(['php',str(pathlib.Path(__file__).with_name('subscriber-sync-c06.php')),str(W/'local')],check=True)
+ lookup=cp.request.get(P+'/staff/subscriber-adapter?action=settlement_search&q=QA%20C05')
+ data=lookup.json();print(json.dumps({'subscriber_search_http':lookup.status,'code':data.get('code'),'row_count':len(data.get('rows',[]))}),flush=True)
+ ck(lookup.ok and any(int(x['id'])==int(Q['subs'][0]) for x in data.get('rows',[])),'actual signed subscriber projection available')
  # Real signed worker, same authority and fixture as C05; no intercepted financial replies.
  worker=subprocess.Popen(['php','historical-qa/qa/cp160/worker.php',str(W/'local')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  try:
