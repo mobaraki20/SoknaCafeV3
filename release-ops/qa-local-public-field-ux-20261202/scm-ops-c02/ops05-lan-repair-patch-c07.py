@@ -54,4 +54,29 @@ async function financeRequest(url,opt={}){""")
     f.write_text(s,encoding='utf-8')
     subprocess.run(['node','--check',str(f)],check=True)
     print('PASS scoped Public external financial transport syntax')
+    h=pathlib.Path(root)/'assets/staff-app/hall-workspace.js'
+    s=h.read_text(encoding='utf-8')
+    s=change(s,"let accountLoadSeq=0,hallLoadSeq=0;","let accountLoadSeq=0,hallLoadSeq=0,accountLoadTask=null,settlementOpening=false;")
+    s=change(s,"async function loadAccount(id){","""function loadAccount(id){
+ const desired=Number(id);if(desired<1||desired!==Number(selectedTableId))return Promise.resolve();
+ if(accountLoadTask?.table===desired)return accountLoadTask.promise;
+ const task={table:desired,promise:null};accountLoadTask=task;
+ task.promise=loadAccountInternal(desired).finally(()=>{if(accountLoadTask===task)accountLoadTask=null});
+ return task.promise;
+}
+async function loadAccountInternal(id){""")
+    s=change(s,"async function settleHallAccount(){if(!financeAccount||!featureSettlement)return;","""async function settleHallAccount(){if(settlementOpening)return;settlementOpening=true;try{
+ const table=Number(selectedTableId);
+ if(!canCashier||!featureSettlement||table<1)throw new Error('این حساب برای تسویه آماده نیست.');
+ if(accountLoadTask?.table===table)await accountLoadTask.promise;
+ if(!financeAccount&&table===Number(selectedTableId))await loadAccount(table);
+ if(table!==Number(selectedTableId)||!financeAccount||Number(account?.table?.session_id)!==Number(financeAccount.session?.id))throw new Error(financeError||'حساب مالی آماده نیست؛ دوباره بررسی کنید.');
+""")
+    s=change(s,"await load()}})}\nasync function detachAccountForFollowup","await load()}})}finally{settlementOpening=false;}}\nasync function detachAccountForFollowup")
+    s=change(s,"discountOpen=false;settleHallAccount()","discountOpen=false;settleHallAccount().catch(err=>actionError(err,'تسویه'))")
+    s=change(s,"()=>settleHallAccount());const bill","()=>settleHallAccount().catch(err=>actionError(err,'پیگیری تسویه')));const bill")
+    h.write_text(s,encoding='utf-8')
+    subprocess.run(['node','--check',str(h)],check=True)
+    print('PASS coalesced Hall account refresh and observable settlement failure')
+
 if __name__=='__main__':patch(sys.argv[1])
