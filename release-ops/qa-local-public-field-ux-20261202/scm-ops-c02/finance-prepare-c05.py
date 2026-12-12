@@ -42,3 +42,11 @@ p=public/'src/Remote/RemoteStaffPageRenderer.php'
 s=p.read_text();bad="'/staff/subscriber-adapter'";assert s.count(bad)==2
 p.write_text(s.replace(bad,"'/staff/subscribers-adapter'"))
 subprocess.run(['php','-l',str(p)],check=True)
+
+# Settlement modal uses the finance adapter for its subscriber lookup. Reuse the
+# already authorized read path, never add a generic financial read passthrough.
+p=public/'assets/staff-app/public-hall-transport.js'
+a="async function financeRequest(url,opt={}){const parsed=absolute(url),action=String(parsed.searchParams.get('action')||'');"
+b=a+"if(parsed.origin===location.origin&&parsed.pathname.endsWith('/staff/subscribers-adapter')&&action==='settlement_search'&&caps().cashier)return hallRequest(url,opt);"
+change(p,a,b)
+subprocess.run(['node','--check',str(p)],check=True)
