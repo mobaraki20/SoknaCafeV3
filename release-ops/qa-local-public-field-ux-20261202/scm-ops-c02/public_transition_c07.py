@@ -7,4 +7,4 @@ replacement="    # C05 adapter: exact controlled metadata pair validated by exis
 s=s[:a]+replacement+s[b:]
 s=s.replace("'PASS_REGISTERED_GUARDED_ORIGIN_FIXTURE_ONLY' if registered","'PASS_C07_CONTROLLED_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY' if registered")
 q=p.with_name('test_c07_exact_tmp.py');q.write_text(s)
-subprocess.run([sys.executable,str(q)],check=True)
+subprocess.run([sys.executable,str(q)],check=True,env={**os.environ,'SOKNA_DB_BACKUP_QA':'YES','QA_PROFILE':'registered-transition'})
