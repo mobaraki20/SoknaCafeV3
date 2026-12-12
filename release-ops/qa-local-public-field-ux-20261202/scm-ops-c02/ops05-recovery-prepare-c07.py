@@ -44,7 +44,14 @@ change(p,"            if((int)($transfer['suspicious_response']??0)===1 || ((str
 # Re-use immutable metadata from the prepared wire invoice for every partial send.
 change(p,"$this->transport->charge($chargePayload+['payload_hash'=>$payloadHash,'requested_at'=>date(DATE_ATOM)])","$this->transport->charge($chargePayload+['payload_hash'=>$payloadHash,'requested_at'=>$partial?(string)$snapshot['issued_at']:date(DATE_ATOM)])")
 # Any unsuccessful replay remains ambiguous: do not convert an earlier uncertain commit into a definite failure.
-change(p,"$ambiguous=(bool)($result['ambiguous']??false);$code=self::clip((string)($result['code']??'remote_error'),80);","$ambiguous=$recoveryRequestId!==null||(bool)($result['ambiguous']??false);$code=self::clip((string)($result['code']??'remote_error'),80);")
+# Charge and void have similar failure paths; modify only the charge method.
+s=p.read_text()
+a=s.index('    private function attemptChargeEnabled(')
+b=s.index('    public function finalizeLocal(',a)
+part=s[a:b];old="$ambiguous=(bool)($result['ambiguous']??false);$code=self::clip((string)($result['code']??'remote_error'),80);"
+assert part.count(old)==1
+p.write_text(s[:a]+part.replace(old,"$ambiguous=$recoveryRequestId!==null||(bool)($result['ambiguous']??false);$code=self::clip((string)($result['code']??'remote_error'),80);")+s[b:])
+
 # The recovery entry point is guarded by the same finance HTTP authorization and CSRF.
 p=local/'public/finance/api.php'
 change(p,"    if($action==='accommodation_charge')","    if($action==='accommodation_recover')$respondAccommodation($core->accommodation()->recoverItemizedCharge((int)($data['transfer_id']??0),(string)($data['prepare_request_id']??''),$user),'بازیابی نتیجه انتقال کامل نشد.');\n    if($action==='accommodation_charge')")
