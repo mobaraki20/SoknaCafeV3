@@ -15,7 +15,6 @@ jobs:
       QA_DB_PASSWORD: synthetic-cp116-ci-only
       SOKNA_QA_DISPOSABLE: 'YES'
       SCM_OPS_C07_INTEGRATED: 'YES'
-      DB_CONTAINER: ${{ job.services.db.id }}
     services:
       db:
         image: mariadb:11.4.12
@@ -59,6 +58,8 @@ jobs:
           extensions: pdo_mysql, mbstring, gd, curl, zip
           coverage: none
       - name: Actual exact paired Web payloads and signed projection
+        env:
+          DB_CONTAINER: ${{ job.services.db.id }}
         run: |
           set -euo pipefail
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/house-prepare-c06.py
