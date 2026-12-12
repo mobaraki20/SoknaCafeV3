@@ -23,13 +23,19 @@ def payload(a,dest,sub,rid,qty=1):
  return dict(session_id=Q['session'],expected_session_id=Q['session'],expected_remaining_total=a['remaining_total'],expected_signature=a['signature'],mode='itemized',destination=dest,subscriber_id=sub,selection=[dict(order_item_id=Q['line'],quantity=qty)],request_id=rid,print_receipt=False)
 def account(c):
  r=c.request.get(L+'/finance/api.php?action=account&session_id='+str(Q['session']));assert r.ok,r.text();return r.json()['account']
+def poll(page,expression,timeout=45000):
+ end=time.monotonic()+timeout/1000
+ while time.monotonic()<end:
+  if page.evaluate(expression):return
+  time.sleep(0.25)
+ raise AssertionError('condition not met: '+expression)
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('SOKNA_CHROMIUM') or None,headless=True)
  c,p=login(b,L);cp,pp=login(b,P,True)
  worker=subprocess.Popen(['php','historical-qa/qa/cp160/worker.php',str(W/'local')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  try:
   pp.goto(P+'/staff/operator/')
-  pp.wait_for_function("() => typeof window.SoknaHallSettlement?.open === 'function'")
+  poll(pp,"() => typeof window.SoknaHallSettlement?.open === 'function'")
   a=account(c)
   ck(pp.evaluate("(a)=>window.SoknaHallSettlement.open(a,{accommodationEnabled:true,printPreferences:{direct:false,itemized:false,subscriber:false,accommodation:false}})",a),'actual Public hall modal open')
   pp.locator('[data-settle-view="itemized"]').first.click()
@@ -42,14 +48,14 @@ with sync_playwright() as pw:
   pp.screenshot(path=str(pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'/'public-house-partial.png'))
   pp.locator('[data-settle-submit="accommodation"]').click()
   pp.locator('[data-settle-check-status]').wait_for(timeout=45000)
-  pp.wait_for_function("()=>Number(JSON.parse(sessionStorage.getItem('sokna.hall.finance.pending.v1')||'{}').transfer_id)>0",timeout=45000)
+  poll(pp,"()=>Number(JSON.parse(sessionStorage.getItem('sokna.hall.finance.pending.v1')||'{}').transfer_id)>0",timeout=45000)
   ck(account(c)['remaining_total']==a['remaining_total'],'public lost acknowledgement leaves Local balance unchanged')
   pp.reload()
-  pp.wait_for_function("() => typeof window.SoknaHallSettlement?.open === 'function'")
+  poll(pp,"() => typeof window.SoknaHallSettlement?.open === 'function'")
   pp.evaluate("(a)=>window.SoknaHallSettlement.open(a,{accommodationEnabled:true,printPreferences:{accommodation:false}})",a)
   pp.locator('[data-settle-check-status]').click()
   pp.locator('[data-settle-house-resume]').click(timeout=45000)
-  pp.wait_for_function("sessionStorage.getItem('sokna.hall.finance.pending.v1')===null",timeout=45000)
+  poll(pp,"sessionStorage.getItem('sokna.hall.finance.pending.v1')===null",timeout=45000)
   after=account(c);ck(0<after['remaining_total']<a['remaining_total'],'Public browser signed exact recovery commits Local partial receipt')
   print(json.dumps(dict(before=a['remaining_total'],after=after['remaining_total'],scope='actual Public browser, signed relay, real independent House API loss and replay; LAN browser not exercised')))
  finally:
