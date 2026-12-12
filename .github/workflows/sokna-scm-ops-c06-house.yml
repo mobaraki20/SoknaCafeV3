@@ -63,6 +63,16 @@ jobs:
           W="$RUNNER_TEMP/ops"
           export TMPDIR="$W" SOKNA_GATE_WORK="$W"
           php historical-qa/qa/cp148/preflight.php
+          # Disposable diagnostic only: preserve the installation exception and expose its migration cause.
+          python - "$W/local/src/Setup/BrowserSetupService.php" <<'PY'
+          import sys,pathlib
+          p=pathlib.Path(sys.argv[1]);s=p.read_text()
+          a="            if ($e instanceof SetupException) throw $e;"
+          assert s.count(a)>=1
+          s=s.replace(a,a+"\n            if ($e instanceof \\Sokna\\Local\\Core\\MigrationExecutionException) fwrite(STDERR, 'QA_MIGRATION '+'' );",0) if False else s
+          s=s.replace(a,a+"\n            if ($e instanceof \\Sokna\\Local\\Core\\MigrationExecutionException) fwrite(STDERR, 'QA_MIGRATION '.$e->migrationVersion.' '.$e->statementOrdinal.' '.$e->mysqlErrno.' '.$e->databaseMessage.PHP_EOL);",1)
+          p.write_text(s)
+          PY
           php historical-qa/qa/cp160/fixture.php "$W/local" | tee "$RUNNER_TEMP/proof/local-setup.log"
           touch "$W/.disposable-gate"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-seed-c05.php "$W/local"
