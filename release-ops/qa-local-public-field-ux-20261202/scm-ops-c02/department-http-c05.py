@@ -22,6 +22,11 @@ with sync_playwright() as pw:
  def query(sections,frm=Q['from']):
   return c.request.get(url,params={'action':'department_sales','from':frm,'to':Q['to'],'sections':sections})
  r=query('')
+ ck(r.status==409 and r.json().get('staff_meta',{}).get('freshness',{}).get('reason')=='replication_lag','unacked V1 archive stays stale')
+ import subprocess
+ helper=pathlib.Path(__file__).with_name('department-sync-c06.php')
+ subprocess.run(['php',str(helper),str(W/'local')],check=True)
+ r=query('')
  try: j=r.json()
  except Exception: j={}
  print('DEPARTMENT_HTTP',json.dumps({'status':r.status,'code':j.get('code',j.get('error')),'stale':j.get('staff_meta',{}).get('stale'),'freshness_reason':(j.get('staff_meta',{}).get('freshness') or {}).get('reason'),'diagnostic':j.get('diagnostic')}),flush=True)
