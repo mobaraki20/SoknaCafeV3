@@ -104,7 +104,7 @@ jobs:
           sleep 2
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-pair-c07.py "$W" | tee "$RUNNER_TEMP/proof/pairing.log"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-exact-auth-c07.php "$W/local" | tee "$RUNNER_TEMP/proof/auth.log"
-          php historical-qa/qa/cp160/worker.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-mixed-ui-worker-c07.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
           # Real LAN outage for fallback: stop the isolated TLS service before browser launch.

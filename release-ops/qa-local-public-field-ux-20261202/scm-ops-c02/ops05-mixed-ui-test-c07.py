@@ -1,4 +1,4 @@
-import pathlib,json,os,sys,subprocess,time,datetime
+import pathlib,json,os,sys,subprocess,time,datetime,hashlib,urllib.parse
 from playwright.sync_api import sync_playwright
 W=pathlib.Path(sys.argv[1]);F=json.loads((W/'cp144-fixture.json').read_text());Q=json.loads((W/'c05-finance.json').read_text())
 assert os.getenv('SOKNA_QA_DISPOSABLE')=='YES' and (W/'.disposable-gate').is_file()
@@ -36,8 +36,9 @@ with sync_playwright() as pw:
  c,local=login(b,L)
  if mode=='public-fallback':cp,page=login(b,P,True)
  else:cp,page=c,local
- worker=subprocess.Popen(['php','historical-qa/qa/cp160/worker.php',str(W/'local')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  out=pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'
+ worker_log=(out/'mixed-worker.log').open('w')
+ worker=subprocess.Popen(['php',str(pathlib.Path(__file__).with_name('ops05-mixed-ui-worker-c07.php')),str(W/'local')],stdout=worker_log,stderr=worker_log)
  table=F['hall']['tax']['table']
  hall=P+'/staff/operator/' if mode=='public-fallback' else L+'/operator/'
  public_commands=[];lan_commands=[]
@@ -61,9 +62,32 @@ with sync_playwright() as pw:
   for x in page.locator('[data-receipt-print]').all():
    if x.is_checked():x.uncheck()
  def balance():return account(c)['remaining_total']
+ def ledger(phase):
+  raw=subprocess.check_output(['php',str(pathlib.Path(__file__).with_name('ops05-mixed-ui-ledger-c07.php')),str(W/'local'),phase],text=True)
+  return json.loads(raw)
  def finish(previous,final=False):
   page.locator('.sui-settlement-dialog').wait_for(state='hidden',timeout=45000)
-  now=balance();ck(now<previous and (now==0 if final else now>0),'natural UI persisted balance '+str(previous)+' -> '+str(now))
+  ck(page.evaluate("sessionStorage.getItem('sokna.hall.finance.pending.v1')===null"),'completed financial operation cleared its hold')
+  if final:
+   # account() intentionally rejects closed sessions; read the actual final
+   # receipt and ledger instead of treating that response as a failed payment.
+   r=c.request.get(L+'/finance/api.php?action=account&session_id='+str(Q['session']))
+   ck(r.status==409 and r.json().get('code')=='session_closed','closed account rejected by live account API')
+   proof=ledger('after');now=proof['remaining']
+   rid=proof.pop('final_request_id');sid=proof['final_settlement_id']
+   r=c.request.get(L+'/finance/api.php?'+urllib.parse.urlencode(dict(action='settlement_request_status',session_id=Q['session'],request_id=rid)))
+   ck(r.ok,'authenticated final request status read')
+   receipt=r.json()['result']
+   ck(receipt['state']=='committed' and receipt['result']['settlement_id']==sid and receipt['result']['closes_session'] is True,'actual committed receipt matches closed financial session')
+   r=c.request.get(L+'/finance/api.php?action=settlement&id='+str(sid))
+   ck(r.ok,'authenticated final document read')
+   detail=r.json()['settlement'];record=detail['record'];snapshot=detail['snapshot']
+   ck(int(record['id'])==sid and int(record['session_id'])==Q['session'] and record['status']=='completed' and int(record['remaining_total'])==0 and int(record['closes_session'])==1 and snapshot['remaining_after']==0 and snapshot['number']==receipt['result']['invoice_number'] and int(snapshot['total'])==int(record['total']),'final persisted invoice and receipt agree')
+   proof['authenticated_final_receipt']=True;proof['request_id_sha256']=hashlib.sha256(rid.encode()).hexdigest()
+   (out/'mixed-ledger-receipt.json').write_text(json.dumps(proof,indent=2)+'\n')
+  else:now=balance()
+  ck(now<previous and (now==0 if final else now>0),'natural UI persisted balance '+str(previous)+' -> '+str(now))
+  ck(previous-now==99801,'exact per-unit payment and allocated discount')
   return now
  def choose_item():
   page.locator('[data-settle-view="itemized"]').click(timeout=30000)
@@ -78,6 +102,7 @@ with sync_playwright() as pw:
   page.locator('[data-settle-submit="accommodation"]').click(timeout=30000)
  try:
   start=balance();ck(start==499005,'five-unit mixed account exact opening balance')
+  ck(ledger('before')['opening']==start,'real ledger baseline matches opening account')
   open_hall();house('QA-R1')
   page.locator('[data-settle-check-status]').wait_for(timeout=45000)
   poll(page,"()=>Number(JSON.parse(sessionStorage.getItem('sokna.hall.finance.pending.v1')||'{}').transfer_id)>0")
@@ -87,7 +112,18 @@ with sync_playwright() as pw:
    if 'COMMIT_ACK_DROPPED' in (out/'lost-ack-proxy.log').read_text():break
    time.sleep(.2)
   else:raise AssertionError('no actual House commit before loss')
-  open_hall(reload=True)
+  before_hold=page.evaluate("JSON.parse(sessionStorage.getItem('sokna.hall.finance.pending.v1'))")
+  page.reload()
+  if mode=='local':
+   # Local automatically reopens the existing unresolved transfer; never
+   # click behind the overlay or dismiss an unresolved financial hold.
+   page.locator('[data-settle-check-status]').wait_for(state='visible',timeout=45000)
+  else:
+   page.locator('[data-table-id="'+str(table)+'"]').first.click(timeout=30000)
+   page.locator('[data-account-settle]').click(timeout=30000)
+  after_hold=page.evaluate("JSON.parse(sessionStorage.getItem('sokna.hall.finance.pending.v1'))")
+  ck(after_hold['transfer_id']==before_hold['transfer_id'] and after_hold['prepare_payload']==before_hold['prepare_payload'] and after_hold['session_id']==before_hold['session_id'] and after_hold['reservation_code']==before_hold['reservation_code'],'reload preserved exact transfer and immutable prepare payload')
+  ck(balance()==start,'reload does not prematurely debit unresolved transfer')
   page.locator('[data-settle-check-status]').click(timeout=45000)
   page.locator('[data-settle-house-resume]').click(timeout=45000)
   poll(page,"sessionStorage.getItem('sokna.hall.finance.pending.v1')===null")
@@ -117,6 +153,6 @@ with sync_playwright() as pw:
   print('UI_STATE',page.locator('body').inner_text()[-2500:],flush=True)
   raise
  finally:
-  worker.terminate();worker.wait(timeout=10)
+  worker.terminate();worker.wait(timeout=10);worker_log.close()
   if cp is not c:cp.close()
   c.close();b.close()
