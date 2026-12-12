@@ -1,0 +1,38 @@
+import pathlib,json,os,sys,csv,io
+from playwright.sync_api import sync_playwright
+W=pathlib.Path(sys.argv[1]);F=json.loads((W/'cp144-fixture.json').read_text());Q=json.loads((W/'department-reference.json').read_text())
+assert os.getenv('SOKNA_QA_DISPOSABLE')=='YES' and (W/'.disposable-gate').is_file()
+P='http://127.0.0.1:18766/public'
+def ck(v,n):
+ assert v,n
+ print('PASS',n,flush=True)
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.environ.get('SOKNA_CHROMIUM') or None,headless=True)
+ c=b.new_context(service_workers='block',viewport={'width':390,'height':844},accept_downloads=True);p=c.new_page()
+ p.route('**/*',lambda r:r.continue_() if r.request.url.startswith('http://127.0.0.1:18766/') else r.abort())
+ p.goto(P+'/staff/login')
+ u=next(u for u in F['users'] if u['name']=='qa-target');key='user:'+str(u['id'])
+ h=p.locator('[data-login-selection]');h.wait_for(state='attached')
+ if h.input_value()!=key:
+  p.locator('.sc-login-flow-change').click();p.locator(f'[data-login-account][data-account-key="{key}"]').click();p.locator('.sc-login-stable-picker').wait_for(state='hidden')
+ p.locator('input[name=password]').fill(u['password'])
+ with p.expect_navigation():p.locator('form[data-login-form] button[type=submit]').click()
+ ck('/login' not in p.url,'actual Public login')
+ url=P+'/staff/reports-adapter'
+ def query(sections,frm=Q['from']):
+  return c.request.get(url,params={'action':'department_sales','from':frm,'to':Q['to'],'sections':sections})
+ r=query('');ck(r.ok,'signed archive all 60 days')
+ ck(r.json()['department_sales']['totals']==Q['all'],'exact Local/Public total including positive tax')
+ r=query('hot_bar,kitchen');ck(r.ok and r.json()['department_sales']['totals']==Q['selected'],'combined selection no duplicate mixed sale')
+ ck(query('invalid').status==409,'invalid selection refused')
+ ck(query('','1900-01-01').status==409,'out-of-scope range refused')
+ p.goto(P+'/staff/reports');panel=p.locator('[data-department-report]');panel.locator('summary').click()
+ panel.locator('[name=from]').fill(Q['from']);panel.locator('[name=to]').fill(Q['to']);panel.locator('[value=hot_bar]').check();panel.locator('[value=kitchen]').check()
+ panel.locator('button[type=submit]').click()
+ exp=panel.locator('[data-department-export]');p.wait_for_function("!document.querySelector('[data-department-export]').disabled")
+ with p.expect_download() as dl:exp.click()
+ content=pathlib.Path(dl.value.path()).read_text(encoding='utf-8-sig');rows=list(csv.reader(io.StringIO(content)))
+ ck(rows[-1][-1]==str(Q['selected']['net_sales']),'real browser CSV exact net sales')
+ panel.locator('[value=kitchen]').uncheck();ck(exp.is_disabled(),'selection change invalidates old export')
+ p.screenshot(path=str(pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'/'department-public-mobile.png'))
+ c.close();b.close()

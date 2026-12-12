@@ -1,0 +1,79 @@
+name: SCM-OPS C05 Public department report
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c05-department.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-*.php','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-*.py','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-*.js']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    name: C05 actual department reporting
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: 'YES'
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8add0052daf5ada0d999869a375701de1c3450fe
+          path: historical-qa
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48897190045
+          name: SOKNA-SCM-OPS-C03-LOCAL-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hj
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48951896402
+          name: SCM-OPS-C05-JY-CONTROLLED-OWNER-DELIVERY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jy
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Actual exact paired Web payloads and signed projection
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-prepare-c05.py
+          W="$RUNNER_TEMP/ops"
+          export TMPDIR="$W" SOKNA_GATE_WORK="$W"
+          php historical-qa/qa/cp148/preflight.php
+          php historical-qa/qa/cp160/fixture.php "$W/local" | tee "$RUNNER_TEMP/proof/local-setup.log"
+          touch "$W/.disposable-gate"
+          php historical-qa/qa/cp160/public-fixture.php "$W/public" | tee "$RUNNER_TEMP/proof/public-setup.log"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18765 -t "$W/local/public" >"$W/local-http.log" 2>&1 & lp=$!
+          PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:18766 -t "$W/public" "$W/public/index.php" >"$W/public-http.log" 2>&1 & pp=$!
+          trap 'kill "$lp" "$pp" 2>/dev/null || true' EXIT
+          sleep 2
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-seed-c05.php "$W/local"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-seed-c05.php "$W/local" | tee "$RUNNER_TEMP/proof/department-seed.log"
+          php historical-qa/qa/cp160/worker.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
+          python -m pip install playwright==1.51.0
+          export SOKNA_CHROMIUM="$(command -v google-chrome)"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-http-c05.py "$W" | tee "$RUNNER_TEMP/proof/compat.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C05-DEPARTMENT-RECEIPT-ONLY
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 90
