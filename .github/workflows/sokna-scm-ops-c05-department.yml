@@ -1,4 +1,4 @@
-name: SCM-OPS C05 Public department report
+name: SCM-OPS C07 dense department report
 on:
   push:
     branches: [qa/scm-ops-c02-20261212]
@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   acceptance:
-    name: C05 actual department reporting
+    name: C07 integrated dense department reporting
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
@@ -35,8 +35,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          run-id: 48897190045
-          name: SOKNA-SCM-OPS-C03-LOCAL-QA-NOT-INSTALL
+          run-id: 48903976365
+          name: SCM-OPS-C04-LOCAL-HJ-CONTROLLED-OWNER-INSTALLABLE
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/hj
       - uses: actions/download-artifact@v4
@@ -53,7 +53,7 @@ jobs:
       - name: Actual exact paired Web payloads and signed projection
         run: |
           set -euo pipefail
-          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-prepare-c05.py
+          SCM_OPS_C07_INTEGRATED=YES python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/house-prepare-c06.py
           W="$RUNNER_TEMP/ops"
           export TMPDIR="$W" SOKNA_GATE_WORK="$W"
           php historical-qa/qa/cp148/preflight.php
@@ -66,14 +66,15 @@ jobs:
           sleep 2
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-seed-c05.php "$W/local"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-seed-c05.php "$W/local" | tee "$RUNNER_TEMP/proof/department-seed.log"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-dense-c07.php "$W/local" | tee "$RUNNER_TEMP/proof/department-dense.log"
           php historical-qa/qa/cp160/worker.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
-          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-http-c05.py "$W" | tee "$RUNNER_TEMP/proof/compat.log"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-http-c07.py "$W" | tee "$RUNNER_TEMP/proof/compat.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SCM-OPS-C05-DEPARTMENT-RECEIPT-ONLY
+          name: SCM-OPS-C07-DEPARTMENT-DENSE-RECEIPT-ONLY
           path: ${{ runner.temp }}/proof/
           if-no-files-found: warn
           retention-days: 90
