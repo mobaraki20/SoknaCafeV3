@@ -41,3 +41,22 @@ subprocess.run(['node','--check',str(public/'assets/department-report-c05.js')],
 # The Public router serves only explicitly registered static files.
 change(public/'src/Http/PublicHttpKernel.php',r'reports-workspace\.js|notifications-workspace\.js',r'reports-workspace\.js|department-report-c05\.js|notifications-workspace\.js')
 subprocess.run(['php','-l',str(public/'src/Http/PublicHttpKernel.php')],check=True)
+
+# C07: preserve independent report/KPI transport if the legacy daily item
+# archive alone makes the signed report payload impossible to transmit.
+# Never replace omitted data with a falsely complete empty array.
+p=local/'src/Domain/PublicEdge/PublicProjectionBuilder.php'
+change(p,"            if($owns)$this->pdo->commit();return $report;","""            if(isset($report['archive']['items'])&&count($report['archive']['items'])>1000){
+                $wire=json_encode(\\Sokna\\Shared\\IranTime::transport($report),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION|JSON_THROW_ON_ERROR);
+                if(strlen($wire)>2000000){
+                    unset($report['archive']['items']);
+                    $report['archive']['items_status']='unavailable';
+                    $report['archive']['items_unavailable_reason']='projection_budget';
+                }
+            }
+            if($owns)$this->pdo->commit();return $report;""")
+p=public/'src/Http/PublicStaffWorkspaceHttpAdapter.php'
+change(p,"        $derived=PublicReportArchiveRange::aggregate($payload,$from,$to);","""        if(($payload['archive']['items_status']??null)==='unavailable'&&!isset($payload['archive']['items']))
+            return $this->response(409,['success'=>false,'code'=>'report_archive_item_scope_unavailable','message'=>'جزئیات اقلام آرشیو این بازه از ظرفیت امن همگام‌سازی بیشتر است؛ گزارش کامل این بازه را از Local دریافت کنید.','staff_meta'=>$model['meta']]);
+        $derived=PublicReportArchiveRange::aggregate($payload,$from,$to);""")
+for p in [local/'src/Domain/PublicEdge/PublicProjectionBuilder.php',public/'src/Http/PublicStaffWorkspaceHttpAdapter.php']:subprocess.run(['php','-l',str(p)],check=True)

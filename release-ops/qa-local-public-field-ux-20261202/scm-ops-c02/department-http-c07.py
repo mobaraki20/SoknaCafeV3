@@ -24,7 +24,7 @@ with sync_playwright() as pw:
  r=query('')
  ck(r.status==409 and r.json().get('staff_meta',{}).get('freshness',{}).get('reason')=='replication_lag','unacked V1 archive stays stale')
  import subprocess
- helper=pathlib.Path(__file__).with_name('department-sync-c06.php')
+ helper=pathlib.Path(__file__).with_name('department-sync-c07.php')
  subprocess.run(['php',str(helper),str(W/'local')],check=True)
  r=query('')
  try: j=r.json()
@@ -37,7 +37,9 @@ with sync_playwright() as pw:
  ck(raw.ok and 'department_sales_archive' not in raw.json().get('payload',{}),'raw staff report archive withheld')
  for params in ({},{'from':Q['to'],'to':Q['to']},{'action':'sales_support'}):
   r=c.request.get(url,params=params)
-  ck(r.ok and 'department_sales_archive' not in r.text(),'ordinary report/support does not disclose archive')
+  ck((r.ok or (r.status==409 and r.json().get('code')=='report_archive_item_scope_unavailable')) and 'department_sales_archive' not in r.text(),'ordinary report/support does not disclose archive')
+ legacy=c.request.get(url,params={'from':Q['from'],'to':Q['to']})
+ ck(legacy.status==409 and legacy.json().get('code')=='report_archive_item_scope_unavailable' and 'report' not in legacy.json(),'legacy item overflow explicit and no falsely complete historical report')
  ck(query('invalid').status==409,'invalid selection refused')
  ck(query('','1900-01-01').status==409,'out-of-scope range refused')
  asset=c.request.get(P+'/assets/department-report-c05.js');ck(asset.ok and 'javascript' in asset.headers.get('content-type','') and 'data-department-report' in asset.text(),'department JS served by Public kernel')
