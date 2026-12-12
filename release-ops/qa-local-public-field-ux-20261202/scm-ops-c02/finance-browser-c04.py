@@ -9,18 +9,13 @@ with sync_playwright() as pw:
  c=b.new_context(service_workers='block',viewport={'width':390,'height':844});p=c.new_page()
  p.route('**/*',lambda r:r.continue_() if r.request.url.startswith(base+'/') else r.abort())
  p.goto(base+'/login.php')
- # Actual Local login selection; support the established simple form and stable picker.
- h=p.locator('[data-login-selection]')
- if h.count():
-  h.wait_for(state='attached')
-  opts=p.locator('[data-account-key]')
-  if h.input_value()!='user:1':
-   if p.locator('.sc-login-flow-change').count():p.locator('.sc-login-flow-change').click()
-   p.locator('[data-account-key]').filter(has_text='qa-target').first.click()
- else:
-  p.locator('input[name=username]').fill('qa-target')
+ h=p.locator('[data-login-selection]');h.wait_for(state='attached')
+ if h.input_value()!='qa-target':
+  p.locator('.sc-login-flow-change').click()
+  p.locator('[data-login-account][data-account-key="qa-target"]').click()
+  p.locator('.sc-login-stable-picker').wait_for(state='hidden')
  p.locator('input[name=password]').fill('synthetic-qa-admin-not-real')
- with p.expect_navigation():p.locator('form button[type=submit]').last.click()
+ with p.expect_navigation():p.locator('form[data-login-form] button[type=submit]').click()
  assert '/login' not in p.url
  p.goto(base+'/reports/');assert p.get_by_role('link',name='فروش به تفکیک بخش').count()==1
  p.goto(url);table=p.locator('[data-department-report]');table.wait_for()
