@@ -37,3 +37,7 @@ p=public/'src/Remote/RemoteStaffPageRenderer.php';change(p,"        if($canInvoi
         if($canInvoiceHistory)echo '<script src=""")
 for p in [local/'src/Domain/Reporting/PublicDepartmentSalesSnapshot.php',local/'src/Domain/PublicEdge/PublicProjectionBuilder.php',public/'src/Remote/PublicDepartmentSalesArchive.php',public/'src/Http/PublicStaffWorkspaceHttpAdapter.php',public/'src/Remote/RemoteStaffPageRenderer.php']:subprocess.run(['php','-l',str(p)],check=True)
 subprocess.run(['node','--check',str(public/'assets/department-report-c05.js')],check=True)
+
+# The Public router serves only explicitly registered static files.
+change(public/'src/Http/PublicHttpKernel.php',r'reports-workspace\.js|notifications-workspace\.js',r'reports-workspace\.js|department-report-c05\.js|notifications-workspace\.js')
+subprocess.run(['php','-l',str(public/'src/Http/PublicHttpKernel.php')],check=True)

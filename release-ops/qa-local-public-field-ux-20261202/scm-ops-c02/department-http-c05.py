@@ -40,6 +40,7 @@ with sync_playwright() as pw:
   ck(r.ok and 'department_sales_archive' not in r.text(),'ordinary report/support does not disclose archive')
  ck(query('invalid').status==409,'invalid selection refused')
  ck(query('','1900-01-01').status==409,'out-of-scope range refused')
+ asset=c.request.get(P+'/assets/department-report-c05.js');ck(asset.ok and 'javascript' in asset.headers.get('content-type','') and 'data-department-report' in asset.text(),'department JS served by Public kernel')
  p.goto(P+'/staff/reports');panel=p.locator('[data-department-report]');panel.locator('summary').click()
  for name in ('from','to'):
   visible=panel.locator(f'[name={name}] + .sc-jalali-control .sc-jalali-date')
@@ -49,7 +50,7 @@ with sync_playwright() as pw:
   ck(panel.locator(f'[name={name}]').input_value()==Q[name],'Jalali visible date '+name)
  panel.locator('[value=hot_bar]').check();panel.locator('[value=kitchen]').check()
  panel.locator('button[type=submit]').click()
- exp=panel.locator('[data-department-export]');p.wait_for_function("!document.querySelector('[data-department-export]').disabled")
+ exp=panel.locator('[data-department-export]');p.wait_for_function("document.querySelector('[data-department-export]')?.disabled === false",timeout=10000)
  with p.expect_download() as dl:exp.click()
  content=pathlib.Path(dl.value.path()).read_text(encoding='utf-8-sig');rows=list(csv.reader(io.StringIO(content)))
  ck(rows[-1][-1]==str(Q['selected']['net_sales']),'real browser CSV exact net sales')
