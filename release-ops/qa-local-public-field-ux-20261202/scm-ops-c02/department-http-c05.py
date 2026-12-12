@@ -1,5 +1,5 @@
 import pathlib,json,os,sys,csv,io
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright,expect
 W=pathlib.Path(sys.argv[1]);F=json.loads((W/'cp144-fixture.json').read_text());Q=json.loads((W/'department-reference.json').read_text())
 assert os.getenv('SOKNA_QA_DISPOSABLE')=='YES' and (W/'.disposable-gate').is_file()
 P='http://127.0.0.1:18766/public'
@@ -50,7 +50,7 @@ with sync_playwright() as pw:
   ck(panel.locator(f'[name={name}]').input_value()==Q[name],'Jalali visible date '+name)
  panel.locator('[value=hot_bar]').check();panel.locator('[value=kitchen]').check()
  panel.locator('button[type=submit]').click()
- exp=panel.locator('[data-department-export]');p.wait_for_function("document.querySelector('[data-department-export]')?.disabled === false",timeout=10000)
+ exp=panel.locator('[data-department-export]');expect(exp).to_be_enabled(timeout=10000)
  with p.expect_download() as dl:exp.click()
  content=pathlib.Path(dl.value.path()).read_text(encoding='utf-8-sig');rows=list(csv.reader(io.StringIO(content)))
  ck(rows[-1][-1]==str(Q['selected']['net_sales']),'real browser CSV exact net sales')
