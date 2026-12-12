@@ -1,4 +1,4 @@
-name: SCM-OPS C06 partial accommodation native
+name: SCM-OPS C07 integrated finance and 0095 recovery
 on:
   push:
     branches: [qa/scm-ops-c02-20261212]
@@ -8,12 +8,14 @@ permissions:
   actions: read
 jobs:
   acceptance:
-    name: C06 partial accommodation native
+    name: C07 integrated finance and 0095 recovery
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     env:
       QA_DB_PASSWORD: synthetic-cp116-ci-only
       SOKNA_QA_DISPOSABLE: 'YES'
+      SCM_OPS_C07_INTEGRATED: 'YES'
+      DB_CONTAINER: ${{ job.services.db.id }}
     services:
       db:
         image: mariadb:11.4.12
@@ -41,8 +43,8 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          run-id: 48897190045
-          name: SOKNA-SCM-OPS-C03-LOCAL-QA-NOT-INSTALL
+          run-id: 48903976365
+          name: SCM-OPS-C04-LOCAL-HJ-CONTROLLED-OWNER-INSTALLABLE
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/hj
       - uses: actions/download-artifact@v4
@@ -63,24 +65,34 @@ jobs:
           W="$RUNNER_TEMP/ops"
           export TMPDIR="$W" SOKNA_GATE_WORK="$W"
           php historical-qa/qa/cp148/preflight.php
-          # Disposable diagnostic only: preserve the installation exception and expose its migration cause.
-          python - "$W/local/src/Setup/BrowserSetupService.php" <<'PY'
-          import sys,pathlib
-          p=pathlib.Path(sys.argv[1]);s=p.read_text()
-          a="            if ($e instanceof SetupException) throw $e;"
-          assert s.count(a)>=1
-          s=s.replace(a,a+"\n            if ($e instanceof \\Sokna\\Local\\Core\\MigrationExecutionException) fwrite(STDERR, 'QA_MIGRATION '+'' );",0) if False else s
-          s=s.replace(a,a+"\n            if ($e instanceof \\Sokna\\Local\\Core\\MigrationExecutionException) fwrite(STDERR, 'QA_MIGRATION '.$e->migrationVersion.' '.$e->statementOrdinal.' '.$e->mysqlErrno.' '.$e->databaseMessage.PHP_EOL);",1)
-          p.write_text(s)
+          # Install the exact delivered schema-94 Web before applying the integrated overlay.
+          mv "$W/local" "$W/local-c07"
+          python - <<'PY'
+          import os,zipfile,io,pathlib
+          r=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(r/'hj/LOCAL-231HJ-CONTROLLED-HH-N08-UPDATE.zip') as z:
+              zipfile.ZipFile(io.BytesIO(z.read('artifacts/local/web.zip'))).extractall(r/'ops/local')
           PY
           php historical-qa/qa/cp160/fixture.php "$W/local" | tee "$RUNNER_TEMP/proof/local-setup.log"
           touch "$W/.disposable-gate"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/house-migration-c07.php "$W/local" seed | tee "$RUNNER_TEMP/proof/legacy.log"
+          docker exec -e MYSQL_PWD="$QA_DB_PASSWORD" "$DB_CONTAINER" mariadb-dump -uroot --single-transaction --triggers sokna_cp150 > "$W/legacy.sql"
+          mv "$W/local" "$W/local-hj"
+          mv "$W/local-c07" "$W/local"
+          for n in 0 1 2 3 4 5; do
+            if [ "$n" != 0 ]; then
+              docker exec -e MYSQL_PWD="$QA_DB_PASSWORD" "$DB_CONTAINER" mariadb -uroot -e 'DROP DATABASE sokna_cp150; CREATE DATABASE sokna_cp150 CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;'
+              docker exec -i -e MYSQL_PWD="$QA_DB_PASSWORD" "$DB_CONTAINER" mariadb -uroot sokna_cp150 < "$W/legacy.sql"
+            fi
+            php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/house-migration-c07.php "$W/local" "$n" | tee "$RUNNER_TEMP/proof/migration-$n.log"
+          done
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-seed-c05.php "$W/local"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/house-native-c06.php "$W/local" "$GITHUB_WORKSPACE/house-contract/source/qa2" | tee "$RUNNER_TEMP/proof/house-native.log"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/house-report-c07.php "$W/local" | tee "$RUNNER_TEMP/proof/integrated-report.log"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SCM-OPS-C06-HOUSE-NATIVE-RECEIPT-ONLY
+          name: SCM-OPS-C07-INTEGRATED-FINANCE-RECEIPT-ONLY
           path: ${{ runner.temp }}/proof/
           if-no-files-found: warn
           retention-days: 90

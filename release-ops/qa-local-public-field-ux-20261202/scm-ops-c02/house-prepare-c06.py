@@ -1,6 +1,6 @@
 import os,pathlib,runpy,subprocess
 P=pathlib.Path;here=P(__file__).parent
-runpy.run_path(str(here/'finance-prepare-c05.py'))
+runpy.run_path(str(here/('department-prepare-c05.py' if os.environ.get('SCM_OPS_C07_INTEGRATED')=='YES' else 'finance-prepare-c05.py')))
 local=P(os.environ['RUNNER_TEMP'])/'ops'/'local'
 def change(p,a,b):
  s=p.read_text();assert s.count(a)==1,(str(p),a,s.count(a));p.write_text(s.replace(a,b))
@@ -153,3 +153,13 @@ change(p,"        WebAction::json(['success'=>true,'result'=>$core->accommodatio
 for p in [local/'src/Domain/Integrations/AccommodationService.php',local/'src/Domain/Finance/SettlementService.php',local/'public/finance/api.php']:
  subprocess.run(['php','-l',str(p)],check=True)
 print('PASS exact accommodation recovery and Local HTTP dispatch candidate')
+
+if os.environ.get('SCM_OPS_C07_INTEGRATED')=='YES':
+ public=local.parent/'public'
+ p=public/'src/Remote/RemoteStaffPageRenderer.php'
+ change(p,'<form data-department-form><label>از','<form class="sc-form sc-stack" data-department-form><label class="sc-field">از')
+ change(p,'</label><label>تا <input type="date" name="to"','</label><label class="sc-field">تا <input type="date" name="to"')
+ change(p,'<fieldset><legend>بخش‌ها (بدون انتخاب: همه)</legend>','<fieldset><legend>بخش‌ها (بدون انتخاب: همه)</legend><div class="sc-check-grid">')
+ change(p,"echo '</fieldset><button type=\"submit\" class=\"sc-button\">نمایش گزارش","echo '</div></fieldset><button type=\"submit\" class=\"sc-button\">نمایش گزارش")
+ subprocess.run(['php','-l',str(p)],check=True)
+ print('PASS composed subscriber + department + accommodation Web source; existing responsive check-grid')
