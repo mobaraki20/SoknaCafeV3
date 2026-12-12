@@ -66,8 +66,8 @@ jobs:
           sleep 2
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-seed-c05.php "$W/local"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-seed-c05.php "$W/local" | tee "$RUNNER_TEMP/proof/department-seed.log"
-          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-dense-c07.php "$W/local" | tee "$RUNNER_TEMP/proof/department-dense.log"
           php historical-qa/qa/cp160/worker.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-dense-c07.php "$W/local" | tee "$RUNNER_TEMP/proof/department-dense.log"
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/department-http-c07.py "$W" | tee "$RUNNER_TEMP/proof/compat.log"
