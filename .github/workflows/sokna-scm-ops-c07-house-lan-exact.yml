@@ -89,7 +89,7 @@ jobs:
           sleep 1
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-ui-local-config-c07.php "$W"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-exact-config-c07.php "$W"
-          printf '%s\n' '<?php $p=parse_url($_SERVER["REQUEST_URI"],PHP_URL_PATH);if(in_array($p,["/setup/api.php","/setup/index.php","/emergency.php","/recovery.php"],true))return false;require __DIR__."/public/index.php";' > "$W/router.php"
+          printf '%s\n' '<?php $p=parse_url($_SERVER["REQUEST_URI"],PHP_URL_PATH);if($p==="/api/staff/read"&&($_GET["model"]??"")==="operations")usleep(500000);if(in_array($p,["/setup/api.php","/setup/index.php","/emergency.php","/recovery.php"],true))return false;require __DIR__."/public/index.php";' > "$W/router.php"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext subjectAltName=IP:127.0.0.1 -keyout "$W/key.pem" -out "$W/cert.pem" >/dev/null 2>&1
           export QA_LAN_CERT_SPKI="$(openssl x509 -in "$W/cert.pem" -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | base64 -w0)"
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-exact-tls-c07.py "$W/cert.pem" "$W/key.pem" >"$W/lan-proxy.log" 2>&1 & tls=$!

@@ -34,7 +34,12 @@ with sync_playwright() as pw:
  c,p=login(b,L);cp,pp=login(b,P,True)
  worker=subprocess.Popen(['php','historical-qa/qa/cp160/worker.php',str(W/'local')],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
  try:
-  seen=[];fallback=[]
+  seen=[];fallback=[];lan_sent=[]
+  def request_observed(r):
+   if r.method=='POST' and r.url.startswith('https://127.0.0.1:18767/lan-staff/api.php?action=realtime'):
+    k=(r.post_data_json or {}).get('kind','')
+    if k.startswith('settlement.accommodation_'):lan_sent.append(k)
+  pp.on('request',request_observed)
   def response(r):
    if r.request.method=='POST' and r.url.startswith('https://127.0.0.1:18767/lan-staff/api.php?action=realtime'):
     k=(r.request.post_data_json or {}).get('kind','')
@@ -89,13 +94,13 @@ with sync_playwright() as pw:
   pp.locator('[data-settle-house-resume]').click(timeout=45000)
   poll(pp,"sessionStorage.getItem('sokna.hall.finance.pending.v1')===null",timeout=45000)
   after=account(c);ck(0<after['remaining_total']<a['remaining_total'],'Public browser signed exact recovery commits Local partial receipt')
-  print('LAN_RESPONSES',json.dumps(seen),'PUBLIC_FALLBACK',json.dumps(fallback),flush=True)
-  ck({'settlement.accommodation_prepare','settlement.accommodation_recover'}.issubset({k for k,s,m in seen if m=='lan-direct'}),'actual TLS LAN prepare and recovery; lost charge response may time out')
+  print('LAN_RESPONSES',json.dumps(seen),'PUBLIC_FALLBACK',json.dumps(fallback),'LAN_SENT',json.dumps(lan_sent),flush=True)
+  ck({'settlement.accommodation_prepare','settlement.accommodation_charge','settlement.accommodation_recover'}.issubset(set(lan_sent)) and {'settlement.accommodation_prepare','settlement.accommodation_recover'}.issubset({k for k,s,m in seen if m=='lan-direct'}),'actual TLS LAN prepare, charge and recovery; lost charge response may time out')
   ck('settlement.accommodation_recover' not in fallback,'no Public recovery fallback')
   print(json.dumps(dict(before=a['remaining_total'],after=after['remaining_total'],scope='actual paired TLS LAN browser, signed auth, House loss and replay, natural hall',lan_operations=seen)))
  except Exception:
   pp.screenshot(path=str(pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'/'natural-lan-failure.png'))
-  print('LAN_RESPONSES',json.dumps(seen),'PUBLIC_FALLBACK',json.dumps(fallback),flush=True)
+  print('LAN_RESPONSES',json.dumps(seen),'PUBLIC_FALLBACK',json.dumps(fallback),'LAN_SENT',json.dumps(lan_sent),flush=True)
   print('UI_STATE',pp.locator('body').inner_text()[:1800],flush=True)
   raise
  finally:
