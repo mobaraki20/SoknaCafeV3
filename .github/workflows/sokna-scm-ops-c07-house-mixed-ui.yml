@@ -1,0 +1,121 @@
+name: SCM-OPS C07 natural Local and Public fallback mixed UI
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c07-house-mixed-ui.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-mixed-ui-*']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  acceptance:
+    name: C07 natural Local and Public fallback mixed UI
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        client: [local, public-fallback]
+    timeout-minutes: 18
+    env:
+      QA_UI_CLIENT: ${{ matrix.client }}
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: 'YES'
+      SCM_OPS_C07_INTEGRATED: 'YES'
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8add0052daf5ada0d999869a375701de1c3450fe
+          path: historical-qa
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mobaraki20/SoknaHouseV2
+          ref: 069e346b0a882d5eef13eb5d371215295f3863dd
+          path: house-contract
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48981804017
+          name: SCM-OPS-C07-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hj
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48997498118
+          name: SCM-OPS-C07-PUBLIC-LAN-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jy
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Actual House API 2.1 over loopback and separate MariaDB ledger
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ops/local" "$RUNNER_TEMP/ops/public" "$RUNNER_TEMP/proof"
+          python - <<'PY'
+          import zipfile,pathlib,os,io,hashlib
+          r=pathlib.Path(os.environ['RUNNER_TEMP'])
+          for src,sha,dest in [(r/'hj/LOCAL-231HK-C07-UPDATE-QA-NOT-INSTALL.zip','62dcfce9f79080acfb9fafe4906c211e42fbd38c1f86f477cacf3d89eb699c3b','local'),(r/'jy/PUBLIC-35KA-C07-CONTROLLED-CLEAN-PENDING-RECEIPT.zip','b5cd81529f59b4ef2e86408dadbc601a6c2b62f7ed739e82cc7912d3ded84d5a','public')]:
+           raw=src.read_bytes();assert hashlib.sha256(raw).hexdigest()==sha
+           z=zipfile.ZipFile(io.BytesIO(raw))
+           if dest=='local':z=zipfile.ZipFile(io.BytesIO(z.read('artifacts/local/web.zip')))
+           assert z.testzip() is None;z.extractall(r/'ops'/dest)
+          PY
+          W="$RUNNER_TEMP/ops"
+          export TMPDIR="$W" SOKNA_GATE_WORK="$W"
+          php historical-qa/qa/cp148/preflight.php
+          php historical-qa/qa/cp160/fixture.php "$W/local" | tee "$RUNNER_TEMP/proof/local-setup.log"
+          touch "$W/.disposable-gate"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-mixed-ui-seed-c07.php "$W/local"
+          cp -a "$GITHUB_WORKSPACE/house-contract/source/qa2" "$RUNNER_TEMP/house-lab"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-http-seed-c07.php "$RUNNER_TEMP/house-lab" | tee "$RUNNER_TEMP/proof/house-setup.log"
+          php -S 127.0.0.1:18888 -t "$RUNNER_TEMP/house-lab" >"$RUNNER_TEMP/proof/house-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          sleep 2
+          curl --fail --silent --show-error -H 'Authorization: Bearer synthetic-c07-house-only' 'http://127.0.0.1:18888/api.php?action=capabilities' | tee "$RUNNER_TEMP/proof/house-capabilities.json"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-mixed-ui-proxy-c07.py >"$RUNNER_TEMP/proof/lost-ack-proxy.log" 2>&1 &
+          proxy=$!
+          trap 'kill "$server" "$proxy" 2>/dev/null || true' EXIT
+          sleep 1
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-ui-local-config-c07.php "$W"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-exact-config-c07.php "$W"
+          printf '%s\n' '<?php $p=parse_url($_SERVER["REQUEST_URI"],PHP_URL_PATH);if(in_array($p,["/setup/api.php","/setup/index.php","/emergency.php","/recovery.php"],true))return false;require __DIR__."/public/index.php";' > "$W/router.php"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext subjectAltName=IP:127.0.0.1 -keyout "$W/key.pem" -out "$W/cert.pem" >/dev/null 2>&1
+          export QA_LAN_CERT_SPKI="$(openssl x509 -in "$W/cert.pem" -pubkey -noout | openssl pkey -pubin -outform DER | openssl dgst -sha256 -binary | base64 -w0)"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-exact-tls-c07.py "$W/cert.pem" "$W/key.pem" >"$W/lan-proxy.log" 2>&1 & tls=$!
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18765 -t "$W/local/public" >"$W/local-http.log" 2>&1 & lp=$!
+          PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:18766 -t "$W/public" "$W/router.php" >"$W/public-http.log" 2>&1 & pp=$!
+          trap 'kill "$server" "$proxy" "$lp" "$pp" "$tls" 2>/dev/null || true' EXIT
+          sleep 2
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-pair-c07.py "$W" | tee "$RUNNER_TEMP/proof/pairing.log"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-exact-auth-c07.php "$W/local" | tee "$RUNNER_TEMP/proof/auth.log"
+          php historical-qa/qa/cp160/worker.php "$W/local" init | tee "$RUNNER_TEMP/proof/sync.log"
+          python -m pip install playwright==1.51.0
+          export SOKNA_CHROMIUM="$(command -v google-chrome)"
+          # Real LAN outage for fallback: stop the isolated TLS service before browser launch.
+          if [[ "$QA_UI_CLIENT" == public-fallback ]]; then kill "$tls"; wait "$tls" || true; fi
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-mixed-ui-test-c07.py "$W" | tee "$RUNNER_TEMP/proof/public-ui.log"
+          grep -q 'COMMIT_ACK_DROPPED' "$RUNNER_TEMP/proof/lost-ack-proxy.log"
+          grep -q 'EXACT_REPLAY.*idempotent=True' "$RUNNER_TEMP/proof/lost-ack-proxy.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C07-MIXED-UI-${{ matrix.client }}-RECEIPT
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 90
