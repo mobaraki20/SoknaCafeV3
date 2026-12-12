@@ -43,8 +43,20 @@ with sync_playwright() as pw:
   pp.locator('[data-settle-partial-subscriber]').wait_for(timeout=30000)
   pp.locator('[data-settle-partial-subscriber]').click()
   pp.locator('[data-subscriber-search]').fill('QA C05')
+  raw=cp.request.get(P+'/api/staff/read?model=subscribers')
+  j=raw.json();rows=j.get('payload',{}).get('rows',[])
+  print(json.dumps({'raw_subscriber_status':raw.status,'stale':j.get('stale'),'has_target':any(int(x.get('id',0))==int(Q['subs'][0]) for x in rows),'active_target':next((x.get('active') for x in rows if int(x.get('id',0))==int(Q['subs'][0])),None),'error_code':j.get('code')}),flush=True)
+  def observe(response):
+   if 'subscriber' in response.url:
+    print('SUBSCRIBER_BROWSER_RESPONSE',response.status,response.url.split('?')[0],flush=True)
+  pp.on('response',observe)
+  pp.on('pageerror',lambda e: print('BROWSER_EXCEPTION',str(e)[:250],flush=True))
   pp.locator('[data-subscriber-search-button]').click()
-  pp.locator('[data-subscriber-id="'+str(Q['subs'][0])+'"]').click(timeout=30000)
+  try: pp.locator('[data-subscriber-id="'+str(Q['subs'][0])+'"]').click(timeout=15000)
+  except Exception:
+   print('UI_LOOKUP_STATE',json.dumps({'results':pp.locator('[data-subscriber-result]').count(),'messages':pp.locator('.sui-settlement-dialog').inner_text()[:1000]},ensure_ascii=False),flush=True)
+   pp.screenshot(path=str(pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'/'public-subscriber-search-failure.png'))
+   raise
   from playwright.sync_api import expect
   expect(pp.locator('[data-settle-submit="subscriber"]')).to_be_enabled()
   pp.screenshot(path=str(pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'/'public-subscriber-before.png'))
