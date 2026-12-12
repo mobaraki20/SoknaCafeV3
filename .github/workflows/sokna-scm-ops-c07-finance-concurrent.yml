@@ -1,0 +1,74 @@
+name: C07 exact concurrent projection and report readers
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c07-finance-concurrent.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-concurrent-*.py','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-concurrent-*.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+      SOKNA_QA_DISPOSABLE: 'YES'
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 8add0052daf5ada0d999869a375701de1c3450fe
+          path: historical-qa
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48903976365
+          name: SCM-OPS-C04-LOCAL-HJ-CONTROLLED-OWNER-INSTALLABLE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hj
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48951896402
+          name: SCM-OPS-C05-JY-CONTROLLED-OWNER-DELIVERY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jy
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48981804017
+          name: SCM-OPS-C07-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hk
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48981804017
+          name: SCM-OPS-C07-PUBLIC-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jz
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip, zlib
+          coverage: none
+      - name: Exact signed mixed-version archive compatibility
+        run: |
+          mkdir -p "$RUNNER_TEMP/proof"
+          python -m pip install playwright==1.51.0
+          export SOKNA_CHROMIUM="$(command -v google-chrome)"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-concurrent-c07.py | tee "$RUNNER_TEMP/proof/compat.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C07-CONCURRENT-REPORT-RECEIPT
+          path: ${{ runner.temp }}/proof/
+          if-no-files-found: warn
+          retention-days: 90
