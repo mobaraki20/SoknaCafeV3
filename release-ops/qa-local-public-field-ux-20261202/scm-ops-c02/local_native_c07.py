@@ -78,5 +78,9 @@ s=s.replace(anchor,anchor+"\n Need ((Get-FileHash (Join-Path $root 'Data/guest-m
 s=s.replace("component_bridge_only=$true;account_rows_unchanged=$true;","component_bridge_only=$true;financial_rows_unchanged=$true;media_witness_unchanged=$true;account_rows_unchanged=$true;")
 # Fixed source fixture build remains historical; source bytes are exact published
 # R1, but do not claim installed production binaries from the component path.
+# Change only the disposable historical dependency assertion to the separately
+# pinned replacement. The original source and package manifests remain unchanged.
+assert s.count('44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc')==1
+s=s.replace('44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc','12940ba85884332b3cbf6c0e3b03dd74819087df6bc42032b4105b7d847c61a2')
 p.write_text(s)
-print('PASS C04 exact HJ/HK original input, migration-forward component and quarantine checks; no manifest flag changes')
+print('PASS C07 exact HJ/HK original input, migration-forward component and quarantine checks; no manifest flag changes')
