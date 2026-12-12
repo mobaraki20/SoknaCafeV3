@@ -1,0 +1,66 @@
+name: SCM-OPS C05 independent Print Agent update and rollback
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c05-agent-update.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/agent-update-c05.ps1','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/agent-test-c05.ps1']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48952844627
+          name: SCM-OPS-C05-PRINT-6211-EXACT-PUBLISHED-ORIGIN
+          github-token: ${{ github.token }}
+          path: origin
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48952684194
+          name: SCM-OPS-C05-PRINT-AGENT-6213-QA-COMPONENT
+          github-token: ${{ github.token }}
+          path: target
+      - name: Assemble independent updater without rebuilding binaries
+        shell: pwsh
+        run: |
+          $b=Get-Content target/build-receipt.json -Raw|ConvertFrom-Json
+          $z='target/SoknaPrintAgent-6.2.13-win-x64.zip'
+          if((Get-FileHash $z).Hash.ToLowerInvariant()-cne$b.component_sha256){throw 'TARGET_HASH'}
+          New-Item -ItemType Directory package |Out-Null
+          Expand-Archive $z -DestinationPath package/payload
+          Move-Item package/payload/component-manifest.json package/component-manifest.json
+          Copy-Item origin/origin.json package/origin.json
+          Copy-Item release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/agent-update-c05.ps1 package/Update-PrintAgent.ps1
+          Copy-Item target/build-receipt.json package/build-receipt.json
+          Set-Content package/START-UPDATE.cmd '@echo off`r`npowershell.exe -NoProfile -File "%~dp0Update-PrintAgent.ps1"`r`npause' -Encoding ascii
+          Set-Content package/README.txt 'Controlled independent update only. Verify exact external SHA256; extract to a protected administrator-controlled folder. Run START-UPDATE.cmd as Administrator during a maintenance window. Requires exact published 6.2.11 pair and existing SoknaPrintWorker service, not a clean install. Never bypass execution policy. Rollback: run Update-PrintAgent.ps1 -Rollback as Administrator; keep backup and queue. Live printing is not yet field-qualified.' -Encoding UTF8
+      - name: Actual Windows SCM update, lock failure, rollback and SQLite preservation
+        shell: pwsh
+        run: |
+          & ./release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/agent-test-c05.ps1 -Package (Resolve-Path package).Path
+          if(!(Test-Path agent-update-receipt.json)){throw 'RECEIPT_MISSING'}
+      - name: Exact controlled package and external digest
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory delivery|Out-Null
+          Copy-Item agent-update-receipt.json package/qualification.json
+          Compress-Archive -Path package/* -DestinationPath delivery/SOKNA-PrintAgent-6.2.13-Independent-Update.zip
+          $z='delivery/SOKNA-PrintAgent-6.2.13-Independent-Update.zip'
+          (Get-FileHash $z -Algorithm SHA256).Hash.ToLowerInvariant()|Set-Content delivery/SHA256.txt
+          Copy-Item agent-update-receipt.json,origin/origin.json,target/build-receipt.json,target/source-sha256.txt delivery/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C05-PRINT-6213-CONTROLLED-INDEPENDENT-UPDATE
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 90
