@@ -54,6 +54,7 @@ with sync_playwright() as pw:
   table=F['hall']['tax']['table']
   pp.locator('[data-table-id="'+str(table)+'"]').first.click(timeout=30000)
   pp.locator('[data-account-settle]').click(timeout=30000)
+  pp.locator('[data-settle-view="itemized"]').first.wait_for(state='visible',timeout=30000)
   ck(pp.locator('[data-settle-view="itemized"]').first.is_visible(),'natural Public hall to settlement, no capability injection')
   pp.locator('[data-settle-view="itemized"]').first.click()
   pp.locator('[data-settle-plus="'+str(Q['line'])+'"]').click()
