@@ -39,20 +39,31 @@ try{
   $cfg=(Get-FileHash (Join-Path $data 'config.json')).Hash
   $fence=(Get-FileHash (Join-Path $data 'work/fence-test.dat')).Hash
   Start-Service $svc;WaitHealth '6.2.11';Verify '6.2.11'
+  function RootDigest {
+    $rows=Get-ChildItem -LiteralPath $root -File -Recurse|Sort-Object FullName|ForEach-Object{ $_.FullName.Substring($root.Length)+'='+ (Get-FileHash -LiteralPath $_.FullName).Hash }
+    return ($rows -join "`n")
+  }
+  $before=RootDigest
   $worker=Join-Path $root 'Worker/Sokna.PrintAgent.Worker.exe'
   # Genuine exclusive lock failure on a binary file must leave the original service usable.
   $fh=[IO.File]::Open($worker,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
-  try{try{& (Join-Path $Package 'Update-PrintAgent.ps1');throw 'EXPECTED_LOCK_FAILURE'}catch{if($_.Exception.Message-notmatch'UPDATE_FAILED_ROLLED_BACK'){throw}}}finally{$fh.Dispose()}
+  try{try{& (Join-Path $Package 'Update-PrintAgent.ps1');throw 'EXPECTED_LOCK_FAILURE'}catch{if($_.Exception.Message-notmatch'UPDATE_FAILED_ROLLED_BACK'){throw};Write-Host ('LOCK_REFUSAL '+$_.Exception.Message)}}finally{$fh.Dispose()}
   Verify '6.2.11'
   $backup=$root+'.scm-ops-6213-backup';$journal=$backup+'.json'
-  if((Get-Content $journal -Raw|ConvertFrom-Json).status-ne'rolled_back'){throw 'ROLLBACK_NOT_PROVEN'}
-  # The lab explicitly clears the completed failed-transaction snapshot; not done by production updater.
-  Remove-Item -LiteralPath $backup -Recurse -Force;Remove-Item -LiteralPath $journal -Force
-  & (Join-Path $Package 'Update-PrintAgent.ps1')
+  if((RootDigest)-cne$before){throw 'LOCK_FAILURE_TREE_CHANGED'}
+  $journalRollback=Test-Path -LiteralPath $journal -PathType Leaf
+  if($journalRollback -and (Get-Content $journal -Raw|ConvertFrom-Json).status-ne'rolled_back'){throw 'ROLLBACK_NOT_PROVEN'}
+  # The lab clears only its own preserved failed snapshot after exact tree verification.
+  if(Test-Path -LiteralPath $backup){Remove-Item -LiteralPath $backup -Recurse -Force}
+  if($journalRollback){Remove-Item -LiteralPath $journal -Force}
+  & powershell.exe -NoProfile -File (Join-Path $Package 'Update-PrintAgent.ps1')
+  if($LASTEXITCODE-ne0){throw 'WINDOWS_POWERSHELL_UPDATE_FAILED'}
   Verify '6.2.13'
-  & (Join-Path $Package 'Update-PrintAgent.ps1') -Rollback
+  & powershell.exe -NoProfile -File (Join-Path $Package 'Update-PrintAgent.ps1') -Rollback
+  if($LASTEXITCODE-ne0){throw 'WINDOWS_POWERSHELL_ROLLBACK_FAILED'}
   Verify '6.2.11'
-  @{result='PASS';origin='6.2.11';target='6.2.13';actual_windows_service=$true;actual_exclusive_lock_failure=$true;automatic_rollback=$true;manual_rollback=$true;queue_reserved_record_preserved=$true;config_preserved=$true;work_evidence_preserved=$true;physical_print_verified=$false;live_host_verified=$false}|ConvertTo-Json|Set-Content 'agent-update-receipt.json' -Encoding UTF8
+  if((RootDigest)-cne$before){throw 'MANUAL_ROLLBACK_TREE_CHANGED'}
+  @{result='PASS';origin='6.2.11';target='6.2.13';actual_windows_service=$true;actual_exclusive_lock_failure=$true;automatic_original_recovery=$true;automatic_journal_rollback=$journalRollback;manual_rollback=$true;queue_reserved_record_preserved=$true;config_preserved=$true;work_evidence_preserved=$true;physical_print_verified=$false;live_host_verified=$false}|ConvertTo-Json|Set-Content 'agent-update-receipt.json' -Encoding UTF8
 }finally{
   Stop-Service $svc -ErrorAction SilentlyContinue
   sc.exe delete $svc|Out-Null
