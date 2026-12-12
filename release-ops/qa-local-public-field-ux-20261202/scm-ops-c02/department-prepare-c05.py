@@ -1,0 +1,29 @@
+import runpy,os,pathlib,subprocess
+P=pathlib.Path;here=P(__file__).parent
+runpy.run_path(str(here/'finance-prepare-c05.py'))
+r=P(os.environ['RUNNER_TEMP'])/'ops';local=r/'local';public=r/'public'
+def change(p,a,b):
+ s=p.read_text();assert s.count(a)==1,(str(p),a);p.write_text(s.replace(a,b))
+for root,path,name in [(local,'src/Domain/Reporting/PublicDepartmentSalesSnapshot.php','department-snapshot-c05.php'),(public,'src/Remote/PublicDepartmentSalesArchive.php','department-archive-c05.php'),(public,'assets/department-report-c05.js','department-report-c05.js')]:
+ p=root/path;assert not p.exists();p.write_bytes((here/name).read_bytes())
+change(local/'src/Domain/PublicEdge/PublicProjectionBuilder.php',"$report['item_sales_archive']=$sales;","""$report['item_sales_archive']=$sales;
+            $department=['format'=>'sokna-department-sales-v1','status'=>'unavailable'];
+            try{$department=\\Sokna\\Local\\Domain\\Reporting\\PublicDepartmentSalesSnapshot::build($this->pdo,$businessDate);}catch(\\Throwable){/* independent report availability */}
+            $report['department_sales_archive']=$department;""")
+change(public/'src/Http/PublicStaffWorkspaceHttpAdapter.php',"        if(in_array($action,['item_groups'","""        if($action==='department_sales'){
+            $caps=array_map('strval',(array)($session['capabilities']??[]));
+            if(!array_intersect($caps,['cashier_accounts','shift_supervision','*']))return $this->response(403,['success'=>false,'code'=>'department_forbidden']);
+            $archive=(array)($model['payload']['department_sales_archive']??[]);
+            $report=\\Sokna\\PublicEdge\\Remote\\PublicDepartmentSalesArchive::report($archive,$model['meta'],(string)($query['from']??''),(string)($query['to']??''),explode(',',(string)($query['sections']??'')));
+            if($report===null)return $this->response(409,['success'=>false,'code'=>'department_scope_unavailable','message'=>'بازه یا داده کامل و تازه در دسترس نیست.']);
+            return $this->response(200,['success'=>true,'department_sales'=>$report,'staff_meta'=>$model['meta']]);
+        }
+        if(in_array($action,['item_groups'""")
+p=public/'src/Remote/RemoteStaffPageRenderer.php';change(p,"        if($canInvoiceHistory)echo '<script src=", """        if($canInvoiceHistory||$this->has($session,'shift_supervision')){
+            echo '<details class="sc-data-panel" data-department-report data-api="'.$this->e($workspaceApi).'"><summary>فروش بخش‌های آماده‌سازی</summary><div class="sc-card__body sc-stack"><p>فروش قطعی پس از برگشت، بر اساس روز شروع حساب. فروش ترکیبی فقط یک بار در جمع منظور می‌شود و سهم مالی فرضی ندارد.</p><form data-department-form><label>از <input type="date" name="from" required value="'.$this->e($from).'"></label><label>تا <input type="date" name="to" required value="'.$this->e($to).'"></label><fieldset><legend>بخش‌ها (بدون انتخاب: همه)</legend>';
+            foreach(['kitchen'=>'آشپزخانه','hot_bar'=>'بار گرم','cold_bar'=>'بار سرد','none'=>'بدون بخش','other'=>'سایر','unknown'=>'نامشخص','mixed'=>'ترکیبی'] as $k=>$label)echo '<label><input type="checkbox" name="sections" value="'.$k.'">'.$label.'</label> ';
+            echo '</fieldset><button type="submit" class="sc-button">نمایش گزارش</button> <button type="button" class="sc-button sc-button--secondary" data-department-export disabled>CSV</button></form><div role="status" data-department-status></div><div class="sc-table-wrap"><table class="sc-table"><thead><tr><th>بخش</th><th>تعداد</th><th>ناخالص</th><th>تخفیف</th><th>مالیات</th><th>خالص (تومان)</th></tr></thead><tbody data-department-rows></tbody></table></div></div></details><script src="'.ProductShell::asset('assets/department-report-c05.js').'" defer></script>';
+        }
+        if($canInvoiceHistory)echo '<script src=""")
+for p in [local/'src/Domain/Reporting/PublicDepartmentSalesSnapshot.php',local/'src/Domain/PublicEdge/PublicProjectionBuilder.php',public/'src/Remote/PublicDepartmentSalesArchive.php',public/'src/Http/PublicStaffWorkspaceHttpAdapter.php',public/'src/Remote/RemoteStaffPageRenderer.php']:subprocess.run(['php','-l',str(p)],check=True)
+subprocess.run(['node','--check',str(public/'assets/department-report-c05.js')],check=True)
