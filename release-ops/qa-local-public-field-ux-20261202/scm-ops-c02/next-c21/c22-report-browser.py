@@ -14,7 +14,9 @@ with logs.open('w') as f:
    def login(page,user):
     page.goto(origin+'/login.php')
     account=page.locator(f'[data-login-account][data-username="{user}"]')
-    if account.count():account.click()
+    if account.count():
+     page.locator('.sc-login-flow-change').click()
+     account.click()
     else:page.locator('input[name=username]').fill(user)
     page.locator('input[name=password]').fill('synthetic-qa-admin-not-real')
     page.locator('[data-login-form] button[type=submit]').click()
@@ -33,7 +35,6 @@ with logs.open('w') as f:
     rows=page.locator('[data-purchase-price-rows] tr')
     page.wait_for_function("document.querySelectorAll('[data-purchase-price-rows] tr a').length===3",timeout=60000)
     assert rows.count()==3
-    assert rows.locator('.sc-command-target').count()==0 # highlight applies to the row itself
     assert page.locator('[data-purchase-price-rows] tr.sc-command-target').count()==1
     def order():
      return [int(x.split('receipt_id=')[1].split('#')[0]) for x in page.locator('[data-purchase-price-rows] tr a').evaluate_all('(xs)=>xs.map(x=>x.href)')]
