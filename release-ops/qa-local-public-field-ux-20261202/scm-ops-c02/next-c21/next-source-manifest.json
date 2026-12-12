@@ -1,0 +1,50 @@
+[
+  {
+    "component": "HK",
+    "path": "public/assets/reports-workspace.js",
+    "before_sha256": "ee3d78668897e289fd1826e464c9675ce61c030150693f139aa49c895923eafa",
+    "after_sha256": "741cc7b605a613dc7f0ab13d9a41ee6c8dc7aedd393341b440a1371f5ae10028"
+  },
+  {
+    "component": "HK",
+    "path": "src/Domain/LanStaff/LanStaffGatewayService.php",
+    "before_sha256": "adee19ed30cf53b64dbc309e26d27b7e2b12589701788b6213a2b43e77a2fe8f",
+    "after_sha256": "a7aa7633031cc74562929581b53427a2a9ffe630df15e61294d8c6ca97254c40"
+  },
+  {
+    "component": "HK",
+    "path": "src/Domain/Notifications/NotificationService.php",
+    "before_sha256": "8a10b4ee8f1c449eb724d515b8d607b478f4dfcf34954ef1c9d2506358ad5bbe",
+    "after_sha256": "10fa0998cfb746bd75ddc19094d9410025fa1a3577d092c95a5708541ef544e2"
+  },
+  {
+    "component": "HK",
+    "path": "database/migrations/0096_notification_endpoint_generation.sql",
+    "before_sha256": null,
+    "after_sha256": "c099779d222f50f9a6f729302d8265a88da490e130116523875f13cb6c87bd4f"
+  },
+  {
+    "component": "KA",
+    "path": "assets/scds/staff-sw.js",
+    "before_sha256": "62c0f92bfc907c73c61bb78b8b2d429f7a9b380bbeb5b166c9c9518685b94133",
+    "after_sha256": "5917d2359b54a2953fbb333fefb53867c2b786cdbacde7e15ad865a8be648ffe"
+  },
+  {
+    "component": "KA",
+    "path": "src/Http/PublicStaffWorkspaceHttpAdapter.php",
+    "before_sha256": "00fcdd886df3eb030ff1d4caabf7f45f89d726ee4a76266797970dabc69f70b2",
+    "after_sha256": "5d3a9e47e1afa3dd7d8d85263ff94ea9bd6113681274d7a76e0ff7a9d83461b4"
+  },
+  {
+    "component": "KA",
+    "path": "src/Remote/RemoteStaffPageRenderer.php",
+    "before_sha256": "3f652f045b32a00f3ac74d127a675b2bba37df14b3f660c29f07112772344899",
+    "after_sha256": "fec47a3bd8a411141bff14d6edd75109a3c59a4c3f1b9b0296690dbfe1beb432"
+  },
+  {
+    "component": "KA",
+    "path": "assets/reports-workspace.js",
+    "before_sha256": "bca3087fa3892b66f8399092c6a75a2b91ea37800437e7b7c892ea8536e126b9",
+    "after_sha256": "519d1ee50c7f72e429d30e7ddb8f23e243b63a5f91f963b3320e70842235d643"
+  }
+]

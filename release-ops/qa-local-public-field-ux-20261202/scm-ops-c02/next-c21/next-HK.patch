@@ -1,0 +1,187 @@
+--- a/public/assets/reports-workspace.js
++++ b/public/assets/reports-workspace.js
+@@ -471,7 +471,7 @@
+ function purchasePriceCost(value,baseUnit){const n=purchaseNumber(value);if(n===null||!['g','ml','count'].includes(baseUnit))return '—';const mult=['g','ml'].includes(baseUnit)?1000:1,unit=baseUnit==='g'?'کیلوگرم':baseUnit==='ml'?'لیتر':'عدد';return `${displayMoney(Math.round(n*mult))} / ${unit}`}
+ function purchasePricePct(value){const n=purchaseNumber(value);if(n===null)return '—';return `${n>=0?'+':''}${L.number(n,{maximumFractionDigits:1})}٪`}
+ function purchaseDateCompare(a,b){return String(b.purchase_occurred_at).localeCompare(String(a.purchase_occurred_at))||Number(b.id)-Number(a.id)}
+-function filteredPurchaseEvents(rows,{item='',category='',supplier='',direction='',sort=''}){const result=rows.filter(r=>(!item||String(r.inventory_item_id)===item)&&(!category||String(r.category_key||'')===category)&&(!supplier||String(r.supplier||'').trim()===supplier)&&(!direction||String(r.direction)===direction));const percent=r=>{const n=purchaseNumber(r.delta_last_percent)??purchaseNumber(r.delta_average_percent);return n===null?null:Math.abs(n)},impact=r=>{const n=[purchaseNumber(r.impact_vs_last),purchaseNumber(r.impact_vs_average)].filter(v=>v!==null);return n.length?Math.max(...n.map(Math.abs)):null};const byValue=fn=>(a,b)=>{const x=fn(a),y=fn(b);return x===null?(y===null?purchaseDateCompare(a,b):1):y===null?-1:y-x||purchaseDateCompare(a,b)};return result.sort(sort==='percent'?byValue(percent):sort==='impact'?byValue(impact):purchaseDateCompare)}
++function filteredPurchaseEvents(rows,{item='',category='',supplier='',direction='',sort=''}){const result=rows.filter(r=>(!item||String(r.inventory_item_id)===item)&&(!category||String(r.category_key||'')===category)&&(!supplier||String(r.supplier||'').trim()===supplier)&&(!direction||String(r.direction)===direction));const percent=r=>{const n=purchaseNumber(r.delta_last_percent)??purchaseNumber(r.delta_average_percent);return n===null?null:Math.abs(n)},impact=r=>{const n=[purchaseNumber(r.impact_vs_last),purchaseNumber(r.impact_vs_average)].filter(v=>v!==null);return n.length?Math.max(...n.map(Math.abs)):null};if(sort!=='percent'&&sort!=='impact')return result.sort(purchaseDateCompare);const value=sort==='percent'?percent:impact;return result.map(row=>({row,value:value(row)})).sort((a,b)=>{const x=a.value,y=b.value;return x===null?(y===null?purchaseDateCompare(a.row,b.row):1):y===null?-1:y-x||purchaseDateCompare(a.row,b.row)}).map(entry=>entry.row)}
+ function purchaseImpactSummary(rows){const values=rows.map(r=>purchaseNumber(r.impact_vs_last)).filter(v=>v!==null);return {covered:values.length,total:values.length?values.reduce((a,b)=>a+b,0):null};}
+ function keepPurchaseSelection(field,prior){if(prior&&!Array.from(field.options).some(o=>o.value===prior))field.append(new Option(prior+' · خارج از بازه فعلی',prior));field.value=prior;}
+ function renderPurchasePriceChanges(data,refreshOptions=true){purchasePriceData=data;const form=$('[data-purchase-price-filters]'),body=$('[data-purchase-price-rows]'),summary=$('[data-purchase-price-summary]'),stats=$('[data-purchase-price-item-stats]');if(!form||!body||!summary||!stats)return;const itemField=field(form,'inventory_item_id'),categoryField=field(form,'category'),supplierField=field(form,'supplier'),directionField=field(form,'direction'),sortField=field(form,'sort');if(!itemField||!categoryField||!supplierField||!directionField||!sortField)throw new Error('purchase_price_filter_contract');if(!Array.isArray(data?.rows)||!Array.isArray(data?.items)||!Array.isArray(data?.categories)||!Array.isArray(data?.suppliers)){summary.replaceChildren();stats.replaceChildren();body.replaceChildren();const row=el('tr'),cell=el('td','sc-empty','اطلاعات تغییر قیمت خرید در دسترس نیست.');cell.colSpan=7;row.append(cell);body.append(row);for(const f of [itemField,categoryField,supplierField,directionField,sortField])f.disabled=true;return}for(const f of [itemField,categoryField,supplierField,directionField,sortField])f.disabled=false;const rows=data.rows;if(refreshOptions){const itemCurrent=itemField.value,categoryCurrent=categoryField.value,supplierCurrent=supplierField.value;itemField.replaceChildren(new Option('همه کالاها',''));(purchasePriceData.items||[]).forEach(x=>itemField.append(new Option(x.item_name,String(x.inventory_item_id))));categoryField.replaceChildren(new Option('همه دسته‌ها',''));(purchasePriceData.categories||[]).forEach(x=>categoryField.append(new Option(x.category_name,String(x.category_key))));supplierField.replaceChildren(new Option('همه تأمین‌کننده‌ها',''));(purchasePriceData.suppliers||[]).forEach(x=>supplierField.append(new Option(x,x)));keepPurchaseSelection(itemField,itemCurrent);keepPurchaseSelection(categoryField,categoryCurrent);keepPurchaseSelection(supplierField,supplierCurrent)}
+--- a/src/Domain/LanStaff/LanStaffGatewayService.php
++++ b/src/Domain/LanStaff/LanStaffGatewayService.php
+@@ -77,7 +77,7 @@
+             $payload['permissions']=['preparation_visible'=>$visible!==[],'preparation_actionable'=>$actionable!==[],'monitor_only'=>$visible!==[]&&$actionable===[],'visible_preparation_areas'=>$visible,'actionable_preparation_areas'=>$actionable];
+         }
+         if($key==='deferred_context'&&!$this->has($session,'*')){if(!$this->has($session,'supply.manage.defer'))$payload['purchase_units']=[];if(!$this->has($session,'supply.need.defer')&&!$this->has($session,'supply.manage.defer'))$payload['supply_groups']=[];if(!$this->has($session,'supply.need.defer')&&!$this->has($session,'supply.manage.defer')&&!$this->has($session,'inventory.waste.defer')&&!$this->has($session,'inventory.count_draft.defer'))$payload['inventory_items']=[];if(!$this->has($session,'inventory.count_draft.defer'))$payload['count_drafts']=[];if(!$this->has($session,'subscriber.payment.defer'))$payload['subscribers']=[];if(!$this->has($session,'expense.create.defer'))$payload['expense_categories']=[];}
+-        if($key==='notifications'){$id=(string)$session['projection_id'];$payload['items']=array_values(array_filter((array)($payload['items']??[]),static fn($r)=>is_array($r)&&hash_equals($id,(string)($r['projection_id']??''))));foreach($payload['items'] as &$r)unset($r['projection_id']);unset($r);$push=is_array($payload['push']??null)?$payload['push']:[];$subscriptions=is_array($push['subscriptions']??null)?$push['subscriptions']:[];$push['subscriptions']=array_values(array_filter($subscriptions,static fn($r)=>is_array($r)&&hash_equals($id,(string)($r['projection_id']??''))));foreach($push['subscriptions'] as &$r)unset($r['projection_id']);unset($r);$payload['push']=$push;}
++        if($key==='notifications'){$id=(string)$session['projection_id'];$payload['items']=array_values(array_filter((array)($payload['items']??[]),static fn($r)=>is_array($r)&&hash_equals($id,(string)($r['projection_id']??''))));foreach($payload['items'] as &$r)unset($r['projection_id']);unset($r);$push=is_array($payload['push']??null)?$payload['push']:[];$subscriptions=is_array($push['subscriptions']??null)?$push['subscriptions']:[];$push['subscriptions']=array_values(array_filter($subscriptions,static fn($r)=>is_array($r)&&hash_equals($id,(string)($r['projection_id']??''))));foreach($push['subscriptions'] as &$r)unset($r['projection_id']);unset($r);$match=null;foreach(is_array($push['preferences']??null)?$push['preferences']:[] as $pref){if(is_array($pref)&&hash_equals($id,(string)($pref['projection_id']??''))){$match=$pref;unset($match['projection_id']);break;}}$push['preferences']=$match;$payload['push']=$push;}
+         return $payload;
+     }
+     private function validateEnvelope(array $envelope,bool $realtime): array
+--- a/src/Domain/Notifications/NotificationService.php
++++ b/src/Domain/Notifications/NotificationService.php
+@@ -127,7 +127,7 @@
+         // notifications. The account and at least one category must be enabled
+         // explicitly before registration; an old/unsynchronised client is rejected.
+         $this->ensurePreference($uid);
+-        $prefQ=$this->pdo->prepare('SELECT push_enabled,push_operations_enabled,push_management_enabled FROM notification_preferences WHERE user_id=?');
++        $prefQ=$this->pdo->prepare('SELECT p.push_enabled,p.push_operations_enabled,p.push_management_enabled FROM notification_preferences p JOIN users u ON u.id=p.user_id AND u.active=1 WHERE p.user_id=?');
+         $prefQ->execute([$uid]);
+         $pref=$prefQ->fetch(PDO::FETCH_ASSOC)?:[];
+         if((int)($pref['push_enabled']??0)!==1||(int)($pref['push_operations_enabled']??0)!==1&&(int)($pref['push_management_enabled']??0)!==1)
+@@ -140,7 +140,7 @@
+         if(($binding['ready']??false)!==true)throw new NotificationException('push_binding_mismatch','اتصال آدرس Public برای Push تأیید نشده است؛ ابتدا انتقال Public را کامل کنید.',409);
+         $ownsTransaction=!$this->pdo->inTransaction();if($ownsTransaction)$this->pdo->beginTransaction();
+         try{
+-            $this->pdo->prepare('INSERT INTO notification_push_endpoint_owners(endpoint_hash,user_id,endpoint_url,last_seen_at) VALUES(?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),endpoint_url=VALUES(endpoint_url),last_seen_at=UTC_TIMESTAMP()')->execute([$hash,$uid,$endpoint]);
++            $this->pdo->prepare('INSERT INTO notification_push_endpoint_owners(endpoint_hash,user_id,endpoint_url,last_seen_at,generation) VALUES(?,?,?,UTC_TIMESTAMP(),?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),endpoint_url=VALUES(endpoint_url),last_seen_at=UTC_TIMESTAMP(),generation=VALUES(generation)')->execute([$hash,$uid,$endpoint,bin2hex(random_bytes(16))]);
+             $this->pdo->prepare('UPDATE notification_push_subscriptions SET active=0 WHERE endpoint_hash=? AND user_id<>? AND active=1')->execute([$hash,$uid]);
+             $q=$this->pdo->prepare('INSERT INTO notification_push_subscriptions(user_id,endpoint_hash,endpoint_url,p256dh_key,auth_secret,active,last_seen_at) VALUES(?,?,?,?,?,1,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE endpoint_url=VALUES(endpoint_url),p256dh_key=VALUES(p256dh_key),auth_secret=VALUES(auth_secret),active=1,last_seen_at=UTC_TIMESTAMP()');$q->execute([$uid,$hash,$endpoint,$p,$a]);
+             // Never change account-wide preference as a side effect of device registration.
+@@ -148,7 +148,7 @@
+         }catch(Throwable $e){if($ownsTransaction&&$this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
+         return ['registered'=>true,'endpoint_hash'=>$hash,'owner_user_id'=>$uid];
+     }
+-    public function unregisterPush(string $endpoint,array $user): array{$uid=$this->uid($user);$hash=hash('sha256',trim($endpoint));$ownsTransaction=!$this->pdo->inTransaction();if($ownsTransaction)$this->pdo->beginTransaction();try{$q=$this->pdo->prepare('UPDATE notification_push_subscriptions SET active=0 WHERE user_id=? AND endpoint_hash=?');$q->execute([$uid,$hash]);$removed=$q->rowCount();$owner=$this->pdo->prepare('DELETE FROM notification_push_endpoint_owners WHERE endpoint_hash=? AND user_id=?');$owner->execute([$hash,$uid]);if($ownsTransaction)$this->pdo->commit();return ['removed'=>$removed,'owner_removed'=>$owner->rowCount()];}catch(Throwable $e){if($ownsTransaction&&$this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}}
++    public function unregisterPush(string $endpoint,array $user): array{$uid=$this->uid($user);$hash=hash('sha256',trim($endpoint));$ownsTransaction=!$this->pdo->inTransaction();if($ownsTransaction)$this->pdo->beginTransaction();try{$ownerLock=$this->pdo->prepare('SELECT user_id FROM notification_push_endpoint_owners WHERE endpoint_hash=? FOR UPDATE');$ownerLock->execute([$hash]);$ownerLock->fetchColumn();$q=$this->pdo->prepare('UPDATE notification_push_subscriptions SET active=0 WHERE user_id=? AND endpoint_hash=?');$q->execute([$uid,$hash]);$removed=$q->rowCount();$owner=$this->pdo->prepare('DELETE FROM notification_push_endpoint_owners WHERE endpoint_hash=? AND user_id=?');$owner->execute([$hash,$uid]);if($ownsTransaction)$this->pdo->commit();return ['removed'=>$removed,'owner_removed'=>$owner->rowCount()];}catch(Throwable $e){if($ownsTransaction&&$this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}}
+     public function markRead(int $id,array $user): array{$uid=$this->uid($user);$q=$this->pdo->prepare('UPDATE notification_inbox SET read_at=COALESCE(read_at,UTC_TIMESTAMP()) WHERE id=? AND user_id=?');$q->execute([$id,$uid]);return ['updated'=>$q->rowCount()];}
+     /** Count the currently active audience without queuing a notification. */
+     public function composePreview(string $role,array $actor): array
+@@ -232,11 +232,29 @@
+     }
+     public function processPending(int $limit=50,?int $deadlineEpochMs=null): array
+     {
+-        $limit=max(1,min(200,$limit));$deadlineEpochMs=$deadlineEpochMs??((int)floor(microtime(true)*1000)+8000);$this->recoverStaleClaims();$events=$this->queueOperationalEvents();
++        $limit=max(1,min(200,$limit));$deadlineEpochMs=$deadlineEpochMs??((int)floor(microtime(true)*1000)+8000);
++        $emptyEvents=['queued'=>0,'selected'=>0,'processed'=>0,'expired'=>0,'failed'=>0,'matrix'=>[],'deadline_exhausted'=>true];
++        $emptyResult=static fn(array $events):array=>['processed'=>0,'selected'=>0,'delivered'=>0,'skipped'=>0,'failed'=>0,'claimed_elsewhere'=>0,'deadline_exhausted'=>true,'events'=>$events];
++        if($this->remainingMs($deadlineEpochMs)<450)return $emptyResult($emptyEvents);
++        $this->recoverStaleClaims();
++        // Reserve half the remaining budget for the already queued deliveries.
++        // Event fan-out is indivisible here; no event is marked dispatched early.
++        $remaining=$this->remainingMs($deadlineEpochMs);
++        $events=$emptyEvents;
++        if($remaining<900){
++            $lane=$this->shortBudgetLane($deadlineEpochMs);
++            if($lane==='busy'||$this->remainingMs($deadlineEpochMs)<450)return $emptyResult($events);
++            if($lane==='events')return $emptyResult($this->queueOperationalEvents($deadlineEpochMs));
++        }else{
++            $eventDeadline=$deadlineEpochMs-intdiv($remaining,2);
++            $events=$this->queueOperationalEvents($eventDeadline);
++        }
++        if($this->remainingMs($deadlineEpochMs)<450)return $emptyResult($events);
+         $this->pdo->exec("UPDATE notification_outbox SET state='skipped',last_error='ttl_expired',processing_token=NULL,processing_started_at=NULL,lease_expires_at=NULL WHERE state='pending' AND ttl_expires_at IS NOT NULL AND ttl_expires_at<=UTC_TIMESTAMP()");
++        if($this->remainingMs($deadlineEpochMs)<450)return $emptyResult($events);
+         $rows=$this->pdo->query("SELECT * FROM notification_outbox WHERE state='pending' AND (next_attempt_at IS NULL OR next_attempt_at<=UTC_TIMESTAMP()) AND (ttl_expires_at IS NULL OR ttl_expires_at>UTC_TIMESTAMP()) ORDER BY priority DESC,id LIMIT {$limit}")->fetchAll(PDO::FETCH_ASSOC)?:[];$done=0;$failed=0;$skipped=0;$claimedElsewhere=0;$budgetExhausted=false;
+-        foreach($rows as $r){if($this->remainingMs($deadlineEpochMs)<450){$budgetExhausted=true;break;}$id=(int)$r['id'];$token=bin2hex(random_bytes(16));$claim=$this->pdo->prepare("UPDATE notification_outbox SET state='processing',processing_token=?,processing_started_at=UTC_TIMESTAMP(),lease_expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 20 SECOND),attempts=attempts+1 WHERE id=? AND state='pending' AND (next_attempt_at IS NULL OR next_attempt_at<=UTC_TIMESTAMP())");$claim->execute([$token,$id]);if($claim->rowCount()!==1){$claimedElsewhere++;continue;}
+-            try{$channel=(string)$r['channel'];if(!$this->channelStillEnabled($r)){$this->finishClaim($id,$token,'skipped','user_notification_preference_off',['channel'=>$channel]);$skipped++;continue;}if($channel==='in_app'){$this->pdo->prepare('INSERT IGNORE INTO notification_inbox(user_id,outbox_id,title,body,target_url) VALUES(?,?,?,?,?)')->execute([(int)$r['user_id'],$id,(string)$r['title'],(string)$r['body'],$r['target_url']]);$this->delivered($id,$token,['channel'=>'in_app','device_display'=>'not_applicable']);$done++;continue;}$result=$this->deliverPush($r,$deadlineEpochMs);$pushState=(string)($result['state']??'');if($pushState==='skipped'){$this->finishClaim($id,$token,'skipped',(string)($result['reason']??'push_skipped'),$result);$skipped++;}elseif($pushState==='failed'){$this->finishClaim($id,$token,'failed',(string)($result['reason']??'push_failed'),$result);$failed++;}else{$this->delivered($id,$token,$result);$done++;}}
++        foreach($rows as $r){if($this->remainingMs($deadlineEpochMs)<450){$budgetExhausted=true;break;}$id=(int)$r['id'];$token=bin2hex(random_bytes(16));$claim=$this->pdo->prepare("UPDATE notification_outbox SET state='processing',processing_token=?,processing_started_at=UTC_TIMESTAMP(),lease_expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 20 SECOND),attempts=attempts+1 WHERE id=? AND state='pending' AND (next_attempt_at IS NULL OR next_attempt_at<=UTC_TIMESTAMP()) AND (ttl_expires_at IS NULL OR ttl_expires_at>UTC_TIMESTAMP())");$claim->execute([$token,$id]);if($claim->rowCount()!==1){$claimedElsewhere++;continue;}
++            try{$channel=(string)$r['channel'];if($this->ttlRemainingSeconds($r)<=0){$this->finishClaim($id,$token,'skipped','ttl_expired_or_invalid',['channel'=>$channel]);$skipped++;continue;}if(!$this->channelStillEnabled($r)){$this->finishClaim($id,$token,'skipped','user_inactive_or_notification_preference_off',['channel'=>$channel]);$skipped++;continue;}if($channel==='in_app'){$this->pdo->prepare('INSERT IGNORE INTO notification_inbox(user_id,outbox_id,title,body,target_url) VALUES(?,?,?,?,?)')->execute([(int)$r['user_id'],$id,(string)$r['title'],(string)$r['body'],$r['target_url']]);$this->delivered($id,$token,['channel'=>'in_app','device_display'=>'not_applicable']);$done++;continue;}$result=$this->deliverPush($r,$deadlineEpochMs);$pushState=(string)($result['state']??'');if($pushState==='skipped'){$this->finishClaim($id,$token,'skipped',(string)($result['reason']??'push_skipped'),$result);$skipped++;}elseif($pushState==='failed'){$this->finishClaim($id,$token,'failed',(string)($result['reason']??'push_failed'),$result);$failed++;}else{$this->delivered($id,$token,$result);$done++;}}
+             catch(Throwable $e){$attempts=(int)$r['attempts']+1;if($attempts>=5){$this->finishClaim($id,$token,'failed',substr($e->getMessage(),0,300),['error_code'=>$e instanceof NotificationException?$e->errorCode:'exception']);$failed++;}else{$delay=min(3600,30*(2**max(0,$attempts-1)));$next=gmdate('Y-m-d H:i:s',time()+$delay);$q=$this->pdo->prepare("UPDATE notification_outbox SET state='pending',next_attempt_at=?,last_error=?,processing_token=NULL,processing_started_at=NULL,lease_expires_at=NULL WHERE id=? AND processing_token=?");$q->execute([$next,substr($e->getMessage(),0,300),$id,$token]);}}
+         }
+         return ['processed'=>$done+$failed+$skipped,'selected'=>count($rows),'delivered'=>$done,'skipped'=>$skipped,'failed'=>$failed,'claimed_elsewhere'=>$claimedElsewhere,'deadline_exhausted'=>$budgetExhausted,'events'=>$events];
+@@ -248,7 +266,7 @@
+     {
+         $uid=(int)($row['user_id']??0);
+         if($uid<1)return false;
+-        $q=$this->pdo->prepare('SELECT in_app_enabled,push_enabled,push_operations_enabled,push_management_enabled FROM notification_preferences WHERE user_id=?');
++        $q=$this->pdo->prepare('SELECT p.in_app_enabled,p.push_enabled,p.push_operations_enabled,p.push_management_enabled FROM notification_preferences p JOIN users u ON u.id=p.user_id AND u.active=1 WHERE p.user_id=?');
+         $q->execute([$uid]);
+         $pref=$q->fetch(PDO::FETCH_ASSOC);
+         if(!is_array($pref))return false;
+@@ -263,10 +281,10 @@
+     }
+     private function deliverPush(array $r,int $deadlineEpochMs): array
+     {
+-        $bridge=$this->setting('notifications.push_bridge_url');if($bridge===''||!str_starts_with(strtolower($bridge),'https://'))return ['state'=>'skipped','reason'=>'push_not_configured'];$outboxId=(int)$r['id'];$uid=(int)$r['user_id'];$this->ensurePushDeliverySet($outboxId,$uid);$this->markInactivePushDeliveriesGone($outboxId,$uid);$subs=$this->pendingPushSubscriptions($outboxId,$uid);if($subs===[])return $this->pushDeliveryTerminalResult($outboxId);
+-        $remaining=$this->remainingMs($deadlineEpochMs);if($remaining<350)throw new NotificationException('push_budget_exhausted','Notification worker budget exhausted before bridge call.',503);$token=$this->setting('notifications.push_bridge_token');$notification=['title'=>(string)$r['title'],'body'=>(string)$r['body'],'url'=>(string)($r['target_url']??'/'),'actions'=>$this->safePushActions($r)];$payload=['notification'=>$notification,'subscriptions'=>$subs,'idempotency_key'=>(string)$r['idempotency_key'],'urgency'=>(int)($r['priority']??50)>=80?'high':'normal','ttl_seconds'=>$this->ttlRemainingSeconds($r)];$headers="Content-Type: application/json\r\n".($token!==''?'Authorization: Bearer '.$token."\r\n":'');$timeout=max(0.25,min(3.0,($remaining-150)/1000));$ctx=stream_context_create(['http'=>['method'=>'POST','header'=>$headers,'content'=>json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),'timeout'=>$timeout,'ignore_errors'=>true]]);$body=@file_get_contents($bridge,false,$ctx);$status=0;foreach($http_response_header??[] as $h)if(preg_match('/^HTTP\/\S+\s+(\d{3})/',$h,$m))$status=(int)$m[1];
++        $bridge=$this->setting('notifications.push_bridge_url');if($bridge===''||!str_starts_with(strtolower($bridge),'https://'))return ['state'=>'skipped','reason'=>'push_not_configured'];$outboxId=(int)$r['id'];$uid=(int)$r['user_id'];$this->ensurePushDeliverySet($outboxId,$uid);$this->markInactivePushDeliveriesGone($outboxId,$uid);$subs=$this->pendingPushSubscriptions($outboxId,$uid);if($subs===[])return $this->pushDeliveryTerminalResult($outboxId);$generations=[];foreach($subs as &$sub){$generations[(string)$sub['endpoint_hash']]=(string)($sub['owner_generation']??'');unset($sub['owner_generation']);}unset($sub);if(!$this->channelStillEnabled($r))return ['state'=>'skipped','reason'=>'user_inactive_or_notification_preference_off','device_display'=>'unknown'];
++        $remaining=$this->remainingMs($deadlineEpochMs);if($remaining<350)throw new NotificationException('push_budget_exhausted','Notification worker budget exhausted before bridge call.',503);$token=$this->setting('notifications.push_bridge_token');$notification=['title'=>(string)$r['title'],'body'=>(string)$r['body'],'url'=>(string)($r['target_url']??'/'),'actions'=>$this->safePushActions($r)];$payload=['notification'=>$notification,'subscriptions'=>$subs,'idempotency_key'=>(string)$r['idempotency_key'],'urgency'=>(int)($r['priority']??50)>=80?'high':'normal','ttl_seconds'=>$this->ttlRemainingSeconds($r)];if($payload['ttl_seconds']<=0)return ['state'=>'skipped','reason'=>'ttl_expired_or_invalid','device_display'=>'unknown'];$headers="Content-Type: application/json\r\n".($token!==''?'Authorization: Bearer '.$token."\r\n":'');$timeout=max(0.25,min(3.0,($remaining-150)/1000));$ctx=stream_context_create(['http'=>['method'=>'POST','header'=>$headers,'content'=>json_encode($payload,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR),'timeout'=>$timeout,'ignore_errors'=>true]]);$body=@file_get_contents($bridge,false,$ctx);$status=0;foreach($http_response_header??[] as $h)if(preg_match('/^HTTP\/\S+\s+(\d{3})/',$h,$m))$status=(int)$m[1];
+         if($body===false||$status<200||$status>=300){$this->markPushAttemptTransient($outboxId,$subs,$status,$body===false?'bridge_transport_failure':'bridge_http_'.$status);throw new NotificationException('push_bridge_failed','Push bridge delivery failed.',503);}
+-        try{$parsed=PushBridgeResult::parse($body,$subs);}catch(Throwable $e){$this->markPushAttemptTransient($outboxId,$subs,$status,'bridge_response_unusable');throw $e;}$this->persistPushDeliveryResult($outboxId,$parsed,$status);foreach($parsed['gone'] as $hash)$this->deactivateGoneEndpoint((string)$hash);$summary=$this->pushDeliveryTerminalResult($outboxId,$status);if(($summary['retryable_endpoint_hashes']??[])!==[])throw new NotificationException('push_bridge_partial_failure','Push bridge has retryable endpoint deliveries pending.',503);return $summary;
++        try{$parsed=PushBridgeResult::parse($body,$subs);}catch(Throwable $e){$this->markPushAttemptTransient($outboxId,$subs,$status,'bridge_response_unusable');throw $e;}$this->persistPushDeliveryResult($outboxId,$parsed,$status);foreach($parsed['gone'] as $hash)$this->deactivateGoneEndpoint((string)$hash,$uid,$generations[(string)$hash]??'');$summary=$this->pushDeliveryTerminalResult($outboxId,$status);if(($summary['retryable_endpoint_hashes']??[])!==[])throw new NotificationException('push_bridge_partial_failure','Push bridge has retryable endpoint deliveries pending.',503);return $summary;
+     }
+     private function ensurePushDeliverySet(int $outboxId,int $uid): void
+     {
+@@ -281,7 +299,7 @@
+     private function pendingPushSubscriptions(int $outboxId,int $uid): array
+     {
+         if(($this->pushBindingState()['ready']??false)!==true)return [];
+-        $q=$this->pdo->prepare("SELECT s.endpoint_hash,s.endpoint_url,s.p256dh_key,s.auth_secret FROM notification_push_deliveries d JOIN notification_push_subscriptions s ON s.endpoint_hash=d.endpoint_hash AND s.user_id=? AND s.active=1 JOIN notification_push_endpoint_owners o ON o.endpoint_hash=s.endpoint_hash AND o.user_id=s.user_id WHERE d.outbox_id=? AND d.state IN ('pending','transient') ORDER BY s.id");$q->execute([$uid,$outboxId]);return $q->fetchAll(PDO::FETCH_ASSOC)?:[];
++        $q=$this->pdo->prepare("SELECT s.endpoint_hash,s.endpoint_url,s.p256dh_key,s.auth_secret,o.generation AS owner_generation FROM notification_push_deliveries d JOIN notification_push_subscriptions s ON s.endpoint_hash=d.endpoint_hash AND s.user_id=? AND s.active=1 JOIN notification_push_endpoint_owners o ON o.endpoint_hash=s.endpoint_hash AND o.user_id=s.user_id WHERE d.outbox_id=? AND d.state IN ('pending','transient') ORDER BY s.id");$q->execute([$uid,$outboxId]);return $q->fetchAll(PDO::FETCH_ASSOC)?:[];
+     }
+     private function persistPushDeliveryResult(int $outboxId,array $parsed,int $status): void
+     {
+@@ -295,23 +313,55 @@
+     {
+         $q=$this->pdo->prepare('SELECT endpoint_hash,state FROM notification_push_deliveries WHERE outbox_id=? ORDER BY endpoint_hash');$q->execute([$outboxId]);$rows=$q->fetchAll(PDO::FETCH_ASSOC)?:[];$by=['accepted'=>[],'gone'=>[],'fatal'=>[],'retryable'=>[]];foreach($rows as $row){$state=(string)$row['state'];$hash=(string)$row['endpoint_hash'];if($state==='accepted')$by['accepted'][]=$hash;elseif($state==='gone')$by['gone'][]=$hash;elseif($state==='fatal')$by['fatal'][]=$hash;else $by['retryable'][]=$hash;}$state=$by['accepted']!==[]?'server_accepted':($by['retryable']!==[]?'pending':($by['fatal']!==[]?'failed':'skipped'));$reason=$state==='server_accepted'?($by['fatal']!==[]?'partial_terminal_failure':''):($state==='failed'?'all_live_endpoints_failed':($state==='skipped'?'no_live_subscription':''));return ['state'=>$state,'reason'=>$reason,'accepted_endpoint_hashes'=>$by['accepted'],'gone_endpoint_hashes'=>$by['gone'],'fatal_endpoint_hashes'=>$by['fatal'],'retryable_endpoint_hashes'=>$by['retryable'],'bridge_http_status'=>$status,'device_display'=>'unknown'];
+     }
+-    private function deactivateGoneEndpoint(string $hash): void{$this->pdo->prepare('UPDATE notification_push_subscriptions SET active=0 WHERE endpoint_hash=?')->execute([$hash]);$this->pdo->prepare('DELETE FROM notification_push_endpoint_owners WHERE endpoint_hash=?')->execute([$hash]);}
++    private function deactivateGoneEndpoint(string $hash,int $uid,string $generation): void
++    {
++        // A late 410 belongs to the exact owner generation sent to the bridge.
++        // Legacy null generations are never sufficient authority to deactivate.
++        if($uid<1||!preg_match('/^[0-9a-f]{32}$/D',$generation))return;
++        $ownsTransaction=!$this->pdo->inTransaction();if($ownsTransaction)$this->pdo->beginTransaction();
++        try{
++            $q=$this->pdo->prepare('SELECT user_id,generation FROM notification_push_endpoint_owners WHERE endpoint_hash=? FOR UPDATE');$q->execute([$hash]);$owner=$q->fetch(PDO::FETCH_ASSOC);
++            if(is_array($owner)&&(int)$owner['user_id']===$uid&&hash_equals($generation,(string)($owner['generation']??''))){
++                $this->pdo->prepare('UPDATE notification_push_subscriptions SET active=0 WHERE endpoint_hash=? AND user_id=?')->execute([$hash,$uid]);
++                $this->pdo->prepare('DELETE FROM notification_push_endpoint_owners WHERE endpoint_hash=? AND user_id=? AND generation=?')->execute([$hash,$uid,$generation]);
++            }
++            if($ownsTransaction)$this->pdo->commit();
++        }catch(Throwable $e){if($ownsTransaction&&$this->pdo->inTransaction())$this->pdo->rollBack();throw $e;}
++    }
+     private function delivered(int $id,string $token,array $receipt): void{$json=json_encode($receipt,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);$q=$this->pdo->prepare("UPDATE notification_outbox SET state='delivered',delivered_at=UTC_TIMESTAMP(),bridge_accepted_at=CASE WHEN channel='web_push' THEN UTC_TIMESTAMP() ELSE bridge_accepted_at END,delivery_receipt_json=?,last_error=NULL,processing_token=NULL,processing_started_at=NULL,lease_expires_at=NULL WHERE id=? AND processing_token=?");$q->execute([$json,$id,$token]);if($q->rowCount()!==1)throw new NotificationException('notification_lease_lost','Notification claim lease was lost before completion.',409);}
+     private function finishClaim(int $id,string $token,string $state,string $error,array $receipt=[]): void{$json=$receipt===[]?null:json_encode($receipt,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);$q=$this->pdo->prepare('UPDATE notification_outbox SET state=?,last_error=?,delivery_receipt_json=?,processing_token=NULL,processing_started_at=NULL,lease_expires_at=NULL WHERE id=? AND processing_token=?');$q->execute([$state,$error,$json,$id,$token]);}
+     private function recoverStaleClaims(): void{$this->pdo->exec("UPDATE notification_outbox SET state='pending',next_attempt_at=COALESCE(next_attempt_at,UTC_TIMESTAMP()),last_error='stale_processing_recovered',processing_token=NULL,processing_started_at=NULL,lease_expires_at=NULL WHERE state='processing' AND (lease_expires_at IS NULL OR lease_expires_at<=UTC_TIMESTAMP())");}
+-    private function ttlRemainingSeconds(array $r): int{$raw=trim((string)($r['ttl_expires_at']??''));if($raw==='')return 300;$ts=\Sokna\Shared\IranTime::epoch($raw,'UTC');return max(1,min(86400,$ts===false?300:$ts-time()));}
++    private function ttlRemainingSeconds(array $r): int{$raw=trim((string)($r['ttl_expires_at']??''));if($raw==='')return 300;$ts=\Sokna\Shared\IranTime::epoch($raw,'UTC');return $ts===false?0:max(0,min(86400,$ts-time()));}
+     private function remainingMs(int $deadlineEpochMs): int{return max(0,$deadlineEpochMs-(int)floor(microtime(true)*1000));}
+-    private function queueOperationalEvents(): array
+-    {
++    private function shortBudgetLane(int $deadlineEpochMs): string
++    {
++        if($this->remainingMs($deadlineEpochMs)<450||$this->pdo->inTransaction())return 'busy';
++        $db=(string)$this->pdo->query('SELECT DATABASE()')->fetchColumn();
++        if($db==='')return 'busy';
++        $name='sokna-notify-'.substr(hash('sha256',$db),0,40);
++        $q=$this->pdo->prepare('SELECT GET_LOCK(?,0)');$q->execute([$name]);if((int)$q->fetchColumn()!==1)return 'busy';
++        try{
++            if($this->remainingMs($deadlineEpochMs)<450)return 'busy';
++            $events=(bool)$this->pdo->query('SELECT EXISTS(SELECT 1 FROM notification_domain_events WHERE dispatched_at IS NULL LIMIT 1)')->fetchColumn();
++            $outbox=(bool)$this->pdo->query("SELECT EXISTS(SELECT 1 FROM notification_outbox WHERE state='pending' AND (next_attempt_at IS NULL OR next_attempt_at<=UTC_TIMESTAMP()) LIMIT 1)")->fetchColumn();
++            if(!$events)return 'outbox';if(!$outbox)return 'events';
++            $lane=$this->setting('notifications.short_budget_next_lane')==='events'?'events':'outbox';
++            $this->setSetting('notifications.short_budget_next_lane',$lane==='events'?'outbox':'events');
++            return $lane;
++        }finally{$q=$this->pdo->prepare('SELECT RELEASE_LOCK(?)');$q->execute([$name]);$q->fetchColumn();}
++    }
++    private function queueOperationalEvents(int $deadlineEpochMs): array
++    {
++        if($this->remainingMs($deadlineEpochMs)<450)return ['queued'=>0,'selected'=>0,'processed'=>0,'expired'=>0,'failed'=>0,'matrix'=>[],'deadline_exhausted'=>true];
+         $rows=$this->pdo->query("SELECT id,event_key,event_type,entity_type,entity_id,occurred_at,payload_json FROM notification_domain_events WHERE dispatched_at IS NULL ORDER BY id LIMIT 200")->fetchAll(PDO::FETCH_ASSOC)?:[];
+-        $queued=0;$matrix=[];$processed=0;$failed=0;$expired=0;
+-        foreach($rows as $event){$id=(int)$event['id'];$type=(string)$event['event_type'];$d=$this->operationalEventDefinition($type);if($d===null){$this->finishDomainEvent($id,'unsupported_event_type');$processed++;continue;}
++        $queued=0;$matrix=[];$processed=0;$failed=0;$expired=0;$budgetExhausted=false;
++        foreach($rows as $event){if($this->remainingMs($deadlineEpochMs)<450){$budgetExhausted=true;break;}$id=(int)$event['id'];$type=(string)$event['event_type'];$d=$this->operationalEventDefinition($type);if($d===null){$this->finishDomainEvent($id,'unsupported_event_type');$processed++;continue;}
+             try{$occurredAt=(string)$event['occurred_at'];$occurredTs=\Sokna\Shared\IranTime::epoch($occurredAt,'UTC');if($occurredTs!==false&&$occurredTs+(int)$d['ttl']<=time()){$this->finishDomainEvent($id,'ttl_expired_before_queue');$expired++;$processed++;$matrix[$type]['expired']=($matrix[$type]['expired']??0)+1;continue;}
+                 $payload=json_decode((string)$event['payload_json'],true);if(!is_array($payload))$payload=[];$payload['source']='notification_domain_event';$payload['entity_type']=(string)$event['entity_type'];$payload['entity_id']=(int)$event['entity_id'];$payload['occurred_at']=$occurredAt;$payload=$this->hydrateOperationalEventPayload($payload);
+                 $title=is_callable($d['title'])?$d['title']($payload):$d['title'];$url=is_callable($d['url'])?$d['url']($payload):$d['url'];$payload['notification_category']=(string)($d['category']??'management');if((string)$url!=='')$payload['notification_actions']=[['action'=>'open','title'=>(string)($d['action']??'مشاهده'),'url'=>(string)$url]];$priority=is_callable($d['priority'])?$d['priority']($payload):$d['priority'];$users=$this->usersForRoles($d['roles']);$count=0;foreach($users as $uid)$count+=$this->queueForUser($uid,(string)$event['event_key'],(string)$title,$d['body']($payload),(string)$url,$payload,(int)$priority,$d['ttl'],$occurredAt);$queued+=$count;$matrix[$type]['events']=($matrix[$type]['events']??0)+1;$matrix[$type]['queued']=($matrix[$type]['queued']??0)+$count;$matrix[$type]['roles']=$d['roles'];$this->finishDomainEvent($id,null);$processed++;
+             }catch(Throwable $e){$failed++;$q=$this->pdo->prepare('UPDATE notification_domain_events SET attempts=attempts+1,last_error=? WHERE id=? AND dispatched_at IS NULL');$q->execute([substr($e->getMessage(),0,300),$id]);$matrix[$type]['failed']=($matrix[$type]['failed']??0)+1;}
+         }
+-        return ['queued'=>$queued,'selected'=>count($rows),'processed'=>$processed,'expired'=>$expired,'failed'=>$failed,'matrix'=>$matrix];
++        return ['queued'=>$queued,'selected'=>count($rows),'processed'=>$processed,'expired'=>$expired,'failed'=>$failed,'matrix'=>$matrix,'deadline_exhausted'=>$budgetExhausted];
+     }
+     private function operationalEventDefinition(string $type): ?array
+     {
+--- /dev/null
++++ b/database/migrations/0096_notification_endpoint_generation.sql
+@@ -0,0 +1,5 @@
++-- Distinguish stale endpoint responses from a new owner or re-registration.
++-- Nullable for compatibility with the predecessor writer; new code will not
++-- use a NULL generation to deactivate an endpoint. Historical SQL unchanged.
++ALTER TABLE notification_push_endpoint_owners ADD COLUMN generation CHAR(32) NULL;
++UPDATE notification_push_endpoint_owners SET generation=LOWER(REPLACE(UUID(),'-','')) WHERE generation IS NULL;

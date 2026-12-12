@@ -2,13 +2,13 @@ name: SCM-OPS C07 exact financial candidate factory intake
 on:
   push:
     branches: [qa/scm-ops-c02-20261212]
-    paths: ['.github/workflows/sokna-scm-ops-c07-finance-factory.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-final-*.py']
+    paths: ['.github/workflows/sokna-scm-ops-c07-finance-factory.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-final-*.py','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/**']
 permissions:
   contents: read
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -210,3 +210,61 @@ jobs:
           path: ${{ runner.temp }}/c07-delivery/out/*
           if-no-files-found: error
           retention-days: 90
+
+  next-c21-acceptance:
+    name: Next product C21 integrated notification and purchase QA (not delivery)
+    if: contains(github.event.head_commit.message, '[c21-next-qa]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48981804017
+          name: SCM-OPS-C07-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hk
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48997498118
+          name: SCM-OPS-C07-PUBLIC-LAN-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/ka
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Apply exact next source and verify both immutable financial baselines
+        run: |
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/prepare-next.py
+      - name: Real MariaDB historical setup and actual notification worker
+        run: |
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-qa.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
+      - name: Real Chromium registered service worker and purchase DOM rendering
+        run: |
+          python -m pip install playwright==1.51.0
+          export SOKNA_CHROMIUM="$(command -v google-chrome)"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-browser-qa.py "$RUNNER_TEMP/next-c21" "$RUNNER_TEMP/next-proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C21-NEXT-NOTIFICATION-PURCHASE-RECEIPTS
+          path: ${{ runner.temp }}/next-proof/*
+          if-no-files-found: warn
