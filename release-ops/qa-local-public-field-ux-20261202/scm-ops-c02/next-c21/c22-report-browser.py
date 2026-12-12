@@ -42,8 +42,10 @@ with logs.open('w') as f:
     assert page.locator('[data-purchase-price-rows] tr.sc-command-target').count()==1
     def order():
      return [int(x.split('receipt_id=')[1].split('#')[0]) for x in page.locator('[data-purchase-price-rows] tr a').evaluate_all('(xs)=>xs.map(x=>x.href)')]
+    page.locator('#report-tab-inventory').click()
     filt=page.locator('[data-purchase-price-filters]')
-    for kind,idx in [('date',[2,1,0]),('percent',[1,2,0]),('impact',[1,2,0])]:
+    filt.wait_for(state='visible',timeout=15000)
+    for kind,idx in [('latest',[2,1,0]),('percent',[1,2,0]),('impact',[1,2,0])]:
      filt.locator('[name=sort]').select_option(kind)
      assert order()==[seed['rows'][i]['receipt'] for i in idx],(kind,order())
     filt.locator('[name=direction]').select_option('increase')
