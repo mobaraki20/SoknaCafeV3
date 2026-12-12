@@ -1,0 +1,39 @@
+{
+  "component": "public",
+  "packages": [
+    {
+      "component": "public",
+      "file": "PUBLIC-35KA-C07-CONTROLLED-CLEAN-PENDING-RECEIPT.zip",
+      "kind": "public-clean",
+      "sha256": "b5cd81529f59b4ef2e86408dadbc601a6c2b62f7ed739e82cc7912d3ded84d5a",
+      "version": "3.0.0-g3.6-workspace.35ka-scm-ops-c07-lan-qa-20261212"
+    },
+    {
+      "component": "public",
+      "file": "PUBLIC-35KA-C07-CONTROLLED-UPDATE-PENDING-RECEIPT.zip",
+      "kind": "public-update",
+      "sha256": "d44a87ad1a5fbcb1b7739b0226cb97a6ff8c8ed3b5d3b28d732c55652054344d",
+      "version": "3.0.0-g3.6-workspace.35ka-scm-ops-c07-lan-qa-20261212"
+    }
+  ],
+  "producer": {
+    "artifact": "SCM-OPS-C07-PUBLIC-LAN-EXACT-CANDIDATE",
+    "run_id": 48997498118
+  },
+  "production_authorized": false,
+  "schema": "sokna-candidate-contract-v1",
+  "source_authority": {
+    "approved_checkpoint": "C07 repaired candidate; delivery not approved",
+    "source_sha256": "bbdd72bb0bbaeba4800024e6804e39bf6f61ccc4bfa1d428b65a3c3e4e9369f9"
+  },
+  "supporting_files": [
+    {
+      "file": "source-receipt.json",
+      "sha256": "d537b288a6ab80544301550be0976037d4f53d95029a8093c95cbbea87fd4ccf"
+    },
+    {
+      "file": "candidate-contract.json",
+      "sha256": "d925c9e3e1e1c6e5d9a13be51fccd05d9d9e208fca00a535ca1b82a2c777df0c"
+    }
+  ]
+}
