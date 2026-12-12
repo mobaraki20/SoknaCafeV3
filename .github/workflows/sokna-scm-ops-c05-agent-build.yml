@@ -1,0 +1,68 @@
+name: SCM-OPS C05 independent Print Agent 6.2.13 build
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c05-agent-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e6eb819fff1cf95ff561aaa1757d1e10ffa4b0e8
+          path: qa
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: cc51f679546195a467da8ecc78f2ffc74ed14564
+          path: agent
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Exact source and accepted C04 patch, distinct version from R198
+        shell: bash
+        run: |
+          set -euo pipefail
+          src=windows/print-agent/source
+          cd agent
+          git config core.autocrlf false
+          grep -F '<SoknaAgentVersion>6.2.11</SoknaAgentVersion>' "$src/Directory.Build.props"
+          for p in PrintAgentService.cs SingleFlightWork.cs; do
+            f="$src/src/Sokna.PrintAgent.Service/$p"
+            git show "HEAD:$f" > "$f"
+          done
+          cd ..
+          mkdir -p evidence
+          python qa/release-ops/qa-quiet-print-20261202/patch_agent_report_timing.py agent/$src
+          python -c "from pathlib import Path; p=Path('agent/$src/Directory.Build.props'); b=p.read_bytes(); a=b'<SoknaAgentVersion>6.2.11</SoknaAgentVersion>'; assert b.count(a)==1; p.write_bytes(b.replace(a,b'<SoknaAgentVersion>6.2.13</SoknaAgentVersion>'))"
+          git -C agent diff --check
+          git -C agent diff > evidence/source.patch
+          cp agent/$src/src/Sokna.PrintAgent.Service/ReportDispatchTiming.cs evidence/
+          sha256sum agent/$src/src/Sokna.PrintAgent.Service/{PrintAgentService,SingleFlightWork,ReportDispatchTiming}.cs agent/$src/Directory.Build.props > evidence/source-sha256.txt
+          git -C agent rev-parse HEAD > evidence/source-commit.txt
+      - name: Build independent component with existing factory
+        shell: pwsh
+        run: |
+          & ./agent/windows/print-agent/build-component-package.ps1 -RepoRoot (Resolve-Path agent) -OutputDir (Join-Path $PWD 'evidence')
+          if($LASTEXITCODE-ne0){throw 'AGENT_BUILD_FAILED'}
+          $z='evidence/SoknaPrintAgent-6.2.13-win-x64.zip'
+          Expand-Archive $z -DestinationPath unpacked
+          $m=Get-Content unpacked/component-manifest.json -Raw|ConvertFrom-Json
+          if($m.version-ne'6.2.13'){throw 'VERSION'}
+          foreach($f in $m.files){$p=Join-Path unpacked $f.path;if((Get-FileHash $p).Hash.ToLowerInvariant()-cne$f.sha256 -or (Get-Item $p).Length-ne$f.size){throw 'FILE_HASH'}}
+          foreach($p in @('Service/Sokna.PrintAgent.Service.exe','Worker/Sokna.PrintAgent.Worker.exe')){if([Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path (Join-Path unpacked $p))).FileVersion -ne '6.2.13.0'){throw 'BINARY_VERSION'}}
+          @{status='BUILT_QA_COMPONENT';source='cc51f679546195a467da8ecc78f2ffc74ed14564';patch='e6eb819fff1cf95ff561aaa1757d1e10ffa4b0e8';version='6.2.13';component_sha256=(Get-FileHash $z).Hash.ToLowerInvariant();installer_qualified=$false;physical_print_verified=$false;production_authorized=$false}|ConvertTo-Json|Set-Content evidence/build-receipt.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C05-PRINT-AGENT-6213-QA-COMPONENT
+          path: evidence/
+          if-no-files-found: error
+          retention-days: 90
