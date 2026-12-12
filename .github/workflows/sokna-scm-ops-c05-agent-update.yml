@@ -38,11 +38,11 @@ jobs:
           if((Get-FileHash $z).Hash.ToLowerInvariant()-cne$b.component_sha256){throw 'TARGET_HASH'}
           New-Item -ItemType Directory package |Out-Null
           Expand-Archive $z -DestinationPath package/payload
-          Move-Item package/payload/component-manifest.json package/component-manifest.json
+          Copy-Item package/payload/component-manifest.json package/component-manifest.json
           Copy-Item origin/origin.json package/origin.json
           Copy-Item release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/agent-update-c05.ps1 package/Update-PrintAgent.ps1
           Copy-Item target/build-receipt.json package/build-receipt.json
-          Set-Content package/START-UPDATE.cmd '@echo off`r`npowershell.exe -NoProfile -File "%~dp0Update-PrintAgent.ps1"`r`npause' -Encoding ascii
+          Set-Content package/START-UPDATE.cmd @('@echo off','powershell.exe -NoProfile -File "%~dp0Update-PrintAgent.ps1"','pause') -Encoding ascii
           Set-Content package/README.txt 'Controlled independent update only. Verify exact external SHA256; extract to a protected administrator-controlled folder. Run START-UPDATE.cmd as Administrator during a maintenance window. Requires exact published 6.2.11 pair and existing SoknaPrintWorker service, not a clean install. Never bypass execution policy. Rollback: run Update-PrintAgent.ps1 -Rollback as Administrator; keep backup and queue. Live printing is not yet field-qualified.' -Encoding UTF8
       - name: Actual Windows SCM update, lock failure, rollback and SQLite preservation
         shell: pwsh
