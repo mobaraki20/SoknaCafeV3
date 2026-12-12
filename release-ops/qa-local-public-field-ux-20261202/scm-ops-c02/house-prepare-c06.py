@@ -112,3 +112,44 @@ change(p,"    public function attemptCharge(int $transferId", (here/'house-parti
 for p in [local/'src/Domain/Finance/SettlementService.php',local/'src/Domain/Integrations/AccommodationService.php',local/'src/Domain/Integrations/AccommodationTransport.php',local/'src/Domain/Integrations/HouseChargeContract21.php']:
  subprocess.run(['php','-l',str(p)],check=True)
 print('PASS partial accommodation candidate overlay; no package or external live mutation')
+
+# Exact transfer recovery identity; never reuse an older receipt for a lost prepare reply.
+p=local/'src/Domain/Integrations/AccommodationService.php'
+change(p,'public function transferStatusForSession(int $sessionId,array $user): array','public function transferStatusForSession(int $sessionId,array $user,?string $prepareRequestId=null,?int $transferId=null): array')
+change(p,"        $q=$this->pdo->prepare('SELECT id,session_id,reservation_code,status,attempt_count,suspicious_response,local_finalize_pending FROM accommodation_transfers WHERE session_id=? ORDER BY (resolved_at IS NULL) DESC,id DESC LIMIT 1');\n        $q->execute([$sessionId]);", """        $where='session_id=?';$args=[$sessionId];
+        if($prepareRequestId!==null&&$prepareRequestId!==''){
+            if(!preg_match('/^[A-Za-z0-9._:-]{8,96}$/D',$prepareRequestId))throw new IntegrationException('invalid_request_id','شناسه درخواست معتبر نیست.',422);
+            $where.=' AND prepare_request_id=?';$args[]=$prepareRequestId;
+        }
+        if($transferId!==null&&$transferId>0){$where.=' AND id=?';$args[]=$transferId;}
+        if(count($args)===1){
+            $check=$this->pdo->prepare("SELECT 1 FROM accommodation_transfers WHERE session_id=? AND allocation_mode='itemized' LIMIT 1");
+            $check->execute([$sessionId]);if($check->fetchColumn()!==false)return ['state'=>'requires_review','session_id'=>$sessionId,'code'=>'transfer_identity_required'];
+            $where.=" AND allocation_mode='legacy_full'";
+        }
+        $q=$this->pdo->prepare('SELECT id,session_id,reservation_code,status,attempt_count,suspicious_response,local_finalize_pending FROM accommodation_transfers WHERE '.$where.' LIMIT 1');
+        $q->execute($args);""")
+# Exact completed replays are read-only and must not be blocked by a later open allocation.
+p=local/'src/Domain/Finance/SettlementService.php'
+s=p.read_text()
+a=s.index("            if($destination!=='accommodation'){\n                $acc=")
+b=s.index("            $mode=",a)
+block=s[a:b];s=s[:a]+s[b:]
+anchor="            // A zero-value invoice still closes a real accounted table;"
+assert s.count(anchor)==1
+s=s.replace(anchor,block+anchor)
+p.write_text(s)
+# The previous guard checked reversal before its idempotent lookup; keep the session lock,
+# but only block a new reversal, not a read-only replay of a committed one.
+change(p,"if(is_array($ref))$this->assertNoPendingPartialExternalTx((int)$ref['session_id'],$externalConfirmed?(int)$ref['accommodation_transfer_id']:null);","if(is_array($ref))$this->lockExternalSessionTx((int)$ref['session_id']);")
+change(p,"            $later=$this->pdo->prepare(\n                \"SELECT 1 FROM settlement_records sr WHERE sr.session_id=? AND sr.id>?","            $this->assertNoPendingPartialExternalTx((int)$record['session_id'],$externalConfirmed?(int)$record['accommodation_transfer_id']:null);\n            $later=$this->pdo->prepare(\n                \"SELECT 1 FROM settlement_records sr WHERE sr.session_id=? AND sr.id>?")
+change(p,"            if($this->isDiscountCorrectionAbandoned($sessionId,$requestId,true))","            $this->assertNoPendingPartialExternalTx($sessionId);\n            if($this->isDiscountCorrectionAbandoned($sessionId,$requestId,true))")
+change(p,"        if(!$this->pdo->inTransaction())throw new \\LogicException('Order cancellation refund requires an existing transaction.');","        if(!$this->pdo->inTransaction())throw new \\LogicException('Order cancellation refund requires an existing transaction.');\n        $this->assertNoPendingPartialExternalTx($sessionId);")
+change(p,"        if(!$this->pdo->inTransaction())throw new \\LogicException('Order adjustment requires an open transaction.');","        if(!$this->pdo->inTransaction())throw new \\LogicException('Order adjustment requires an open transaction.');\n        $this->assertNoPendingPartialExternalTx($sessionId);")
+# A partial charge acknowledged after a prior full-mode request must not be finalized under the old identity.
+p=local/'public/finance/api.php'
+change(p,"transferStatusForSession((int)($_GET['session_id']??0),$user)","transferStatusForSession((int)($_GET['session_id']??0),$user,isset($_GET['prepare_request_id'])?(string)$_GET['prepare_request_id']:null,isset($_GET['transfer_id'])?(int)$_GET['transfer_id']:null)")
+change(p,"        WebAction::json(['success'=>true,'result'=>$core->accommodation()->prepare((int)($data['session_id']??0),$reservation,$expected,$user)]);","        if(($data['mode']??'full')==='itemized')WebAction::json(['success'=>true,'result'=>$core->accommodation()->prepareItemized((int)($data['session_id']??0),$reservation['reservation_code'],(array)($data['selection']??[]),$expected,(string)($data['request_id']??''),$user)]);\n        WebAction::json(['success'=>true,'result'=>$core->accommodation()->prepare((int)($data['session_id']??0),$reservation,$expected,$user)]);")
+for p in [local/'src/Domain/Integrations/AccommodationService.php',local/'src/Domain/Finance/SettlementService.php',local/'public/finance/api.php']:
+ subprocess.run(['php','-l',str(p)],check=True)
+print('PASS exact accommodation recovery and Local HTTP dispatch candidate')

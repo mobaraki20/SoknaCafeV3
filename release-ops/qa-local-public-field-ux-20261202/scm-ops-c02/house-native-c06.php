@@ -66,4 +66,11 @@ ck(empty($x['success'])&&!empty($x['ambiguous']),'external timeout leaves unknow
 $before=$charges;reject(fn()=>$service->attemptCharge($id3,$actor),'unknown result blocks blind replay');
 ck($charges===$before&&$expected()['expected_remaining_total']>0,'unknown never decrements local balance or sends again');
 reject(fn()=>$prepare('QA-R1','qa-house-after-unknown'),'unknown holds all further allocations');
+ck($service->transferStatusForSession($sid,$actor,'qa-house-1')['state']==='committed','exact prior receipt lookup despite new unknown allocation');
+ck($service->transferStatusForSession($sid,$actor,'qa-house-unknown')['state']==='remote_result_unknown','exact current uncertain request lookup');
+ck($service->transferStatusForSession($sid,$actor,'qa-house-nonexistent')['state']==='unconfirmed','missing request never resolves to older receipt');
+ck($service->transferStatusForSession($sid,$actor,'qa-house-1',$id3)['state']==='unconfirmed','mismatching transfer ID and request rejected');
+ck($service->transferStatusForSession($sid,$actor)['state']==='requires_review','ambiguous session-only lookup refuses historical receipt');
+$again=$settle->settle($direct,$actor);
+ck(!empty($again['idempotent'])&&(int)$again['settlement_id']===(int)$r['settlement_id'],'prior direct exact replay remains read-only during unknown allocation');
 echo json_encode(['scope'=>'actual Local MariaDB, real House 2.1 payload validator, simulated external ledger and network; no field or full House HTTP acceptance','charges'=>$charges,'voids'=>$voids,'remaining'=>$expected()['expected_remaining_total']],JSON_THROW_ON_ERROR).PHP_EOL;
