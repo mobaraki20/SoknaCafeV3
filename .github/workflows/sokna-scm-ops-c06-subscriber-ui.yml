@@ -2,7 +2,7 @@ name: SCM-OPS C06 Public browser itemized subscriber
 on:
   push:
     branches: [qa/scm-ops-c02-20261212]
-    paths: ['.github/workflows/sokna-scm-ops-c06-subscriber-ui.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/subscriber-ui-c06.py']
+    paths: ['.github/workflows/sokna-scm-ops-c06-subscriber-ui.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/subscriber-ui-c06.py','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-prepare-c05.py']
 permissions:
   contents: read
   actions: read
