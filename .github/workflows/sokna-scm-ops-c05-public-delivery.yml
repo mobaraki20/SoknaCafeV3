@@ -1,0 +1,175 @@
+name: SCM-OPS C05 Public controlled delivery - NO LIVE DEPLOY
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths:
+      - '.github/workflows/sokna-scm-ops-c05-public-delivery.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_*_c05.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-SCM-OPS-C03-PUBLIC-QA-NOT-INSTALL
+          run-id: 48897190045
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/original
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          run-id: 47892289451
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/origin-original
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          run-id: 48897360216
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-gate
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C04-PUBLIC-clean-NATIVE-RECEIPT-ONLY
+          run-id: 48899410853
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-native/clean
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C04-PUBLIC-routine-NATIVE-RECEIPT-ONLY
+          run-id: 48899410853
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-native/routine
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C04-PUBLIC-emergency-NATIVE-RECEIPT-ONLY
+          run-id: 48899410853
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/prior-native/emergency
+      - name: Review C04 evidence and use existing CC52 metadata-only controlled handoff
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_build_c05.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C05-JY-CONTROLLED-CANDIDATE-PENDING-RECEIPT
+          path: ${{ runner.temp }}/controlled/
+          if-no-files-found: error
+          retention-days: 90
+  existing-factory:
+    needs: prepare
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SCM-OPS-C05-JY-CONTROLLED-CANDIDATE-PENDING-RECEIPT
+  native:
+    needs: existing-factory
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [clean, routine, emergency, apache]
+    env:
+      SOKNA_DB_BACKUP_QA: 'YES'
+      QA_PROFILE: registered-transition
+      QA_ROUTE: ${{ matrix.route }}
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C05-JY-CONTROLLED-CANDIDATE-PENDING-RECEIPT
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          path: ${{ runner.temp }}/gate
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          run-id: 47892289451
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/origin-original
+      - name: PHP 8.3 and MariaDB native dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring mariadb-client
+          if test "$QA_ROUTE" = apache; then sudo apt-get install -y apache2 libapache2-mod-php8.3; fi
+      - name: Exact identity admission and native test of changed managed metadata
+        run: |
+          set -euo pipefail
+          if test "$QA_ROUTE" = apache; then
+            python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_apache_c05.py
+          else
+            python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_prepare_c05.py
+            if test "$QA_ROUTE" = clean; then python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_clean_c04.py; fi
+          fi
+      - name: Actual Routine or Emergency on new exact managed metadata
+        if: matrix.route == 'routine' || matrix.route == 'emergency'
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_transition_c05.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C05-JY-${{ matrix.route }}-NATIVE-RECEIPT-ONLY
+          path: |
+            ${{ runner.temp }}/transition-receipt.json
+            ${{ runner.temp }}/clean-acceptance.json
+          if-no-files-found: warn
+          retention-days: 90
+  controlled-delivery:
+    needs: [native,existing-factory]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C05-JY-CONTROLLED-CANDIDATE-PENDING-RECEIPT
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          path: ${{ runner.temp }}/gate
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C05-JY-clean-NATIVE-RECEIPT-ONLY
+          path: ${{ runner.temp }}/native/clean
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C05-JY-routine-NATIVE-RECEIPT-ONLY
+          path: ${{ runner.temp }}/native/routine
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C05-JY-emergency-NATIVE-RECEIPT-ONLY
+          path: ${{ runner.temp }}/native/emergency
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C05-JY-apache-NATIVE-RECEIPT-ONLY
+          path: ${{ runner.temp }}/native/apache
+      - name: Issue exact already-tested controlled owner pair and receipt
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_delivery_c05.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C05-JY-CONTROLLED-OWNER-DELIVERY
+          path: ${{ runner.temp }}/delivery/
+          if-no-files-found: error
+          retention-days: 90
