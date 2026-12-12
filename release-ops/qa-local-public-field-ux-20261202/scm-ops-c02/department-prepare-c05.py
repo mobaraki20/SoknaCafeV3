@@ -17,7 +17,7 @@ change(public/'src/Http/PublicStaffWorkspaceHttpAdapter.php',"        if(in_arra
             if(!array_intersect($caps,['cashier_accounts','shift_supervision','*']))return $this->response(403,['success'=>false,'code'=>'department_forbidden']);
             $archive=(array)($model['payload']['department_sales_archive']??[]);
             $report=\\Sokna\\PublicEdge\\Remote\\PublicDepartmentSalesArchive::report($archive,$model['meta'],(string)($query['from']??''),(string)($query['to']??''),explode(',',(string)($query['sections']??'')));
-            if($report===null)return $this->response(409,['success'=>false,'code'=>'department_scope_unavailable','message'=>'بازه یا داده کامل و تازه در دسترس نیست.']);
+            if($report===null)return $this->response(409,['success'=>false,'code'=>'department_scope_unavailable','message'=>'بازه یا داده کامل و تازه در دسترس نیست.','staff_meta'=>$model['meta'],'diagnostic'=>['archive_present'=>isset($model['payload']['department_sales_archive']),'status'=>$archive['status']??'missing','format'=>$archive['format']??null,'range'=>$archive['range']??null,'fact_count'=>is_array($archive['daily']??null)?count($archive['daily']):null,'valid_without_freshness'=>\\Sokna\\PublicEdge\\Remote\\PublicDepartmentSalesArchive::report($archive,['stale'=>false],(string)($query['from']??''),(string)($query['to']??''),explode(',',(string)($query['sections']??'')))!==null]]);
             return $this->response(200,['success'=>true,'department_sales'=>$report,'staff_meta'=>$model['meta']]);
         }
         if(in_array($action,['item_groups'""")

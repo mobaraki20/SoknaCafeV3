@@ -24,7 +24,7 @@ with sync_playwright() as pw:
  r=query('')
  try: j=r.json()
  except Exception: j={}
- print('DEPARTMENT_HTTP',json.dumps({'status':r.status,'code':j.get('code',j.get('error')),'stale':j.get('staff_meta',{}).get('stale')}),flush=True)
+ print('DEPARTMENT_HTTP',json.dumps({'status':r.status,'code':j.get('code',j.get('error')),'stale':j.get('staff_meta',{}).get('stale'),'freshness_reason':(j.get('staff_meta',{}).get('freshness') or {}).get('reason'),'diagnostic':j.get('diagnostic')}),flush=True)
  ck(r.ok,'signed archive all 60 days')
  ck(r.json()['department_sales']['totals']==Q['all'],'exact Local/Public total including positive tax')
  r=query('hot_bar,kitchen');ck(r.ok and r.json()['department_sales']['totals']==Q['selected'],'combined selection no duplicate mixed sale')
