@@ -42,21 +42,39 @@ subprocess.run(['node','--check',str(public/'assets/department-report-c05.js')],
 change(public/'src/Http/PublicHttpKernel.php',r'reports-workspace\.js|notifications-workspace\.js',r'reports-workspace\.js|department-report-c05\.js|notifications-workspace\.js')
 subprocess.run(['php','-l',str(public/'src/Http/PublicHttpKernel.php')],check=True)
 
-# C07: preserve independent report/KPI transport if the legacy daily item
-# archive alone makes the signed report payload impossible to transmit.
-# Never replace omitted data with a falsely complete empty array.
+
+# C07: preserve old historical report details losslessly within the unchanged
+# transport limit. If even the bounded compact representation cannot fit,
+# preserve independent models and explicitly refuse the incomplete item range.
+for root in [local,public]:
+ target=root/'src/Shared/ReportItemArchiveCodec.php'
+ assert not target.exists()
+ target.write_bytes((here/'department-item-codec-c07.php').read_bytes())
+ change(root/'bootstrap.php',"require_once __DIR__ . '/src/Shared/IranTime.php';","require_once __DIR__ . '/src/Shared/IranTime.php';\nrequire_once __DIR__ . '/src/Shared/ReportItemArchiveCodec.php';")
 p=local/'src/Domain/PublicEdge/PublicProjectionBuilder.php'
-change(p,"            if($owns)$this->pdo->commit();return $report;","""            if(isset($report['archive']['items'])&&count($report['archive']['items'])>1000){
-                $wire=json_encode(\\Sokna\\Shared\\IranTime::transport($report),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION|JSON_THROW_ON_ERROR);
-                if(strlen($wire)>2000000){
+change(p,"            if($owns)$this->pdo->commit();return $report;","""            if(isset($report['archive']['items'])){
+                $bytes=static fn(array $r):int=>strlen(json_encode(\\Sokna\\Shared\\IranTime::transport($r),JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_PRESERVE_ZERO_FRACTION|JSON_THROW_ON_ERROR));
+                if($bytes($report)>1800000){
+                    $packed=\\Sokna\\Shared\\ReportItemArchiveCodec::pack($report['archive']['items']);
                     unset($report['archive']['items']);
-                    $report['archive']['items_status']='unavailable';
-                    $report['archive']['items_unavailable_reason']='projection_budget';
+                    if($packed!==null)$report['archive']['items_packed']=$packed;
+                    if($packed===null||$bytes($report)>1800000){
+                        unset($report['archive']['items_packed']);
+                        $report['archive']['items_status']='unavailable';
+                        $report['archive']['items_unavailable_reason']='projection_budget';
+                    }
                 }
             }
             if($owns)$this->pdo->commit();return $report;""")
+p=public/'src/Http/PublicReportArchiveRange.php'
+change(p,"||!is_array($archive['destinations']??null)||!is_array($archive['items']??null))return null;","||!is_array($archive['destinations']??null))return null;\n        $itemRows=\\Sokna\\Shared\\ReportItemArchiveCodec::rows($archive);if($itemRows===null)return null;")
+change(p,"foreach($archive['items'] as $r)","foreach($itemRows as $r)")
 p=public/'src/Http/PublicStaffWorkspaceHttpAdapter.php'
-change(p,"        $derived=PublicReportArchiveRange::aggregate($payload,$from,$to);","""        if(($payload['archive']['items_status']??null)==='unavailable'&&!isset($payload['archive']['items']))
+change(p,"        $derived=PublicReportArchiveRange::aggregate($payload,$from,$to);","""        if(($payload['archive']['items_status']??null)==='unavailable'&&!isset($payload['archive']['items'])&&!isset($payload['archive']['items_packed']))
             return $this->response(409,['success'=>false,'code'=>'report_archive_item_scope_unavailable','message'=>'جزئیات اقلام آرشیو این بازه از ظرفیت امن همگام‌سازی بیشتر است؛ گزارش کامل این بازه را از Local دریافت کنید.','staff_meta'=>$model['meta']]);
         $derived=PublicReportArchiveRange::aggregate($payload,$from,$to);""")
-for p in [local/'src/Domain/PublicEdge/PublicProjectionBuilder.php',public/'src/Http/PublicStaffWorkspaceHttpAdapter.php']:subprocess.run(['php','-l',str(p)],check=True)
+# Dashboard fallback consumes the same bounded exact rows. Never expose a
+# decompressed bulk payload through the raw report response.
+p=public/'src/Remote/RemoteStaffPageRenderer.php'
+change(p,"if(!$topItems&&is_array($reports['archive']['items']??null)){foreach($reports['archive']['items'] as $item)","if(!$topItems&&is_array($itemFacts=\\Sokna\\Shared\\ReportItemArchiveCodec::rows((array)($reports['archive']??[])))){foreach($itemFacts as $item)")
+for p in [local/'src/Shared/ReportItemArchiveCodec.php',local/'src/Domain/PublicEdge/PublicProjectionBuilder.php',public/'src/Http/PublicReportArchiveRange.php',public/'src/Http/PublicStaffWorkspaceHttpAdapter.php',public/'src/Remote/RemoteStaffPageRenderer.php']:subprocess.run(['php','-l',str(p)],check=True)

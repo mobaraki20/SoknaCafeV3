@@ -39,7 +39,7 @@ with sync_playwright() as pw:
   r=c.request.get(url,params=params)
   ck((r.ok or (r.status==409 and r.json().get('code')=='report_archive_item_scope_unavailable')) and 'department_sales_archive' not in r.text(),'ordinary report/support does not disclose archive')
  legacy=c.request.get(url,params={'from':Q['from'],'to':Q['to']})
- ck(legacy.status==409 and legacy.json().get('code')=='report_archive_item_scope_unavailable' and 'report' not in legacy.json(),'legacy item overflow explicit and no falsely complete historical report')
+ ck(legacy.ok and legacy.json()['report']['summary']['net_sales']==Q['all']['net_sales'] and len(legacy.json()['report']['top_items'])==20,'lossless compact legacy archive preserves historical totals and top items')
  ck(query('invalid').status==409,'invalid selection refused')
  ck(query('','1900-01-01').status==409,'out-of-scope range refused')
  asset=c.request.get(P+'/assets/department-report-c05.js');ck(asset.ok and 'javascript' in asset.headers.get('content-type','') and 'data-department-report' in asset.text(),'department JS served by Public kernel')

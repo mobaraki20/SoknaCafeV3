@@ -1,0 +1,22 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'||getenv('SOKNA_QA_DISPOSABLE')!=='YES')exit(2);
+$root=realpath($argv[1]);require $root.'/bootstrap.php';
+$c=sokna_local_bootstrap(require dirname($root).'/config.php');
+require dirname($root).'/public/src/Http/PublicReportArchiveRange.php';
+$rows=$c->reporting()->remoteArchive();
+$packed=\Sokna\Shared\ReportItemArchiveCodec::pack($rows['items']);
+if($packed===null||\Sokna\Shared\ReportItemArchiveCodec::rows(['items_packed'=>$packed])!==$rows['items'])throw new RuntimeException('actual dense rows roundtrip');
+$projection=['archive'=>$rows,'generated_at'=>'qa'];
+$copy=$projection;unset($copy['archive']['items']);$copy['archive']['items_packed']=$packed;
+$range=[$rows['from'],$rows['to']];$a=\Sokna\PublicEdge\Http\PublicReportArchiveRange::aggregate($projection,...$range);$b=\Sokna\PublicEdge\Http\PublicReportArchiveRange::aggregate($copy,...$range);
+if($a===null||$a!==$b)throw new RuntimeException('legacy range differs');
+$wrong=$packed;$wrong['sha256']=str_repeat('0',64);
+if(\Sokna\Shared\ReportItemArchiveCodec::rows(['items_packed'=>$wrong])!==null)throw new RuntimeException('corrupt hash accepted');
+$wrong=$packed;$wrong['raw_bytes']=1;
+if(\Sokna\Shared\ReportItemArchiveCodec::rows(['items_packed'=>$wrong])!==null)throw new RuntimeException('bad expansion accepted');
+$wrong=$packed;$wrong['count']++;
+if(\Sokna\Shared\ReportItemArchiveCodec::rows(['items_packed'=>$wrong])!==null)throw new RuntimeException('bad count accepted');
+if(\Sokna\Shared\ReportItemArchiveCodec::pack(array_fill(0,60001,[]))!==null)throw new RuntimeException('row cap');
+echo 'PASS exact actual legacy item rows and derived historic report; corrupt hash/length/count and row overflow refused'.PHP_EOL;
+echo json_encode(['rows'=>count($rows['items']),'raw_bytes'=>$packed['raw_bytes'],'packed_bytes'=>strlen($packed['data']),'top_count'=>count($b['top_items'])],JSON_THROW_ON_ERROR).PHP_EOL;
