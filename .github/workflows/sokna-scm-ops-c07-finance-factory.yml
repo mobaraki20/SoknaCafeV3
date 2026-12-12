@@ -8,6 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -57,3 +58,155 @@ jobs:
       candidate_contract_path: artifact:candidate-contract.json
       candidate_run_id: ${{ github.run_id }}
       candidate_artifact: SCM-OPS-C07-PUBLIC-EXACT-CANDIDATE
+
+  controlled-delivery:
+    name: Exact C07 HK/KA controlled owner delivery (no live operation)
+    if: contains(github.event.head_commit.message, '[c07-controlled-delivery]')
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f38c20083068e540d593876a2c527c51e0157f92
+          path: native-gate
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48903976365
+          name: SCM-OPS-C04-LOCAL-HJ-CONTROLLED-OWNER-INSTALLABLE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/hj
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48951896402
+          name: SCM-OPS-C05-JY-CONTROLLED-OWNER-DELIVERY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/jy
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48981804017
+          name: SCM-OPS-C07-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/hk
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48981804017
+          name: SCM-OPS-C07-PUBLIC-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/jz
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48997498118
+          name: SCM-OPS-C07-PUBLIC-LAN-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/ka
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48998052739
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/gate
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48997349624
+          name: SCM-OPS-C07-LOCAL-PANEL-windows-2022-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/panel/windows-2022
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48997349624
+          name: SCM-OPS-C07-LOCAL-PANEL-windows-2025-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/panel/windows-2025
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48996216665
+          name: SCM-OPS-C07-LOCAL-none-NATIVE-COMPONENT-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/component/none
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48996216665
+          name: SCM-OPS-C07-LOCAL-APACHE_STOPPED-NATIVE-COMPONENT-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/component/APACHE_STOPPED
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48996216665
+          name: SCM-OPS-C07-LOCAL-DATABASE_FORWARD_INTENT-NATIVE-COMPONENT-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/component/DATABASE_FORWARD_INTENT
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48996216665
+          name: SCM-OPS-C07-LOCAL-POINTER_SWITCHED-NATIVE-COMPONENT-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/component/POINTER_SWITCHED
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48998052739
+          name: SCM-OPS-C07-KA-PUBLIC-NATIVE-clean-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/public/clean
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48998052739
+          name: SCM-OPS-C07-KA-PUBLIC-NATIVE-routine-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/public/routine
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48998052739
+          name: SCM-OPS-C07-KA-PUBLIC-NATIVE-emergency-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/public/emergency
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48998052739
+          name: SCM-OPS-C07-KA-PUBLIC-NATIVE-routine-no-backup-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/public/routine-no-backup
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48998052739
+          name: SCM-OPS-C07-KA-PUBLIC-NATIVE-emergency-no-backup-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/public/emergency-no-backup
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48998052739
+          name: SCM-OPS-C07-KA-PUBLIC-NATIVE-apache-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/public/apache
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49029755390
+          name: SCM-OPS-C07-MIXED-UI-local-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/mixed/local
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49029755390
+          name: SCM-OPS-C07-MIXED-UI-public-fallback-RECEIPT
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c07-delivery/mixed/public-fallback
+      - name: Join exact source and existing acceptance receipts, then issue controlled owner packages
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/finance-final-delivery-c07.py
+          if($LASTEXITCODE-ne0){throw 'CONTROLLED_DELIVERY_FAILED'}
+          python native-gate/packaging/windows/release-gates/check_local_release_set.py "$env:RUNNER_TEMP/c07-delivery/out/LOCAL-231HK-CONTROLLED-HJ-UPDATE.zip" --require-installable
+          if($LASTEXITCODE-ne0){throw 'EXISTING_LOCAL_FINAL_ZIP_GATE_FAILED'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C07-HK-KA-CONTROLLED-OWNER-DELIVERY
+          path: ${{ runner.temp }}/c07-delivery/out/*
+          if-no-files-found: error
+          retention-days: 90
