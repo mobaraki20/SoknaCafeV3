@@ -1,0 +1,29 @@
+name: SCM-OPS C05 exact published Agent 6.2.11 origin extraction
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths: ['.github/workflows/sokna-scm-ops-c05-agent-origin.yml','release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/agent-origin-c05.ps1']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  origin:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch historical released installer and index
+        shell: pwsh
+        run: |
+          $prefix='https://github.com/mobaraki20/SoknaCafeV3/releases/download/windows-services-v1.1.27-print-stop-rc.1/'
+          Invoke-WebRequest ($prefix+'SOKNA-Windows-Services-Setup-1.1.27.exe') -OutFile old-shell.exe -TimeoutSec 300
+          Invoke-WebRequest ($prefix+'artifact-index.json') -OutFile old-index.json -TimeoutSec 60
+          & ./release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/agent-origin-c05.ps1 -PriorExe (Resolve-Path old-shell.exe).Path -PriorIndex (Resolve-Path old-index.json).Path -OutputRoot (Join-Path $PWD 'origin')
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C05-PRINT-6211-EXACT-PUBLISHED-ORIGIN
+          path: origin/
+          if-no-files-found: error
+          retention-days: 90
