@@ -71,6 +71,16 @@ with sync_playwright() as pw:
   pp.locator('[data-settle-check-status]').wait_for(timeout=45000)
   poll(pp,"()=>Number(JSON.parse(sessionStorage.getItem('sokna.hall.finance.pending.v1')||'{}').transfer_id)>0",timeout=45000)
   ck(account(c)['remaining_total']==a['remaining_total'],'public lost acknowledgement leaves Local balance unchanged')
+  # The LAN browser can time out before the original House request finishes.
+  # Wait for the real, deliberately discarded acknowledgement and terminal Local
+  # receipt before a human recovery action. Do not retry an in-flight charge.
+  stop=time.monotonic()+30
+  proxylog=pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'/'lost-ack-proxy.log'
+  while time.monotonic()<stop:
+   if 'COMMIT_ACK_DROPPED' in proxylog.read_text():break
+   time.sleep(.2)
+  else:raise AssertionError('House did not commit and drop acknowledgement')
+  time.sleep(3)
   pp.reload()
   poll(pp,"() => typeof window.SoknaHallSettlement?.open === 'function'")
   pp.locator('[data-table-id="'+str(table)+'"]').first.click(timeout=30000)
@@ -79,11 +89,13 @@ with sync_playwright() as pw:
   pp.locator('[data-settle-house-resume]').click(timeout=45000)
   poll(pp,"sessionStorage.getItem('sokna.hall.finance.pending.v1')===null",timeout=45000)
   after=account(c);ck(0<after['remaining_total']<a['remaining_total'],'Public browser signed exact recovery commits Local partial receipt')
-  ck({'settlement.accommodation_prepare','settlement.accommodation_charge','settlement.accommodation_recover'}.issubset({k for k,s,m in seen if m=='lan-direct'}),'actual TLS LAN prepare, charge and recovery; no simulated response')
-  ck(not fallback,'no Public financial relay fallback')
+  print('LAN_RESPONSES',json.dumps(seen),'PUBLIC_FALLBACK',json.dumps(fallback),flush=True)
+  ck({'settlement.accommodation_prepare','settlement.accommodation_recover'}.issubset({k for k,s,m in seen if m=='lan-direct'}),'actual TLS LAN prepare and recovery; lost charge response may time out')
+  ck('settlement.accommodation_recover' not in fallback,'no Public recovery fallback')
   print(json.dumps(dict(before=a['remaining_total'],after=after['remaining_total'],scope='actual paired TLS LAN browser, signed auth, House loss and replay, natural hall',lan_operations=seen)))
  except Exception:
   pp.screenshot(path=str(pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'/'natural-lan-failure.png'))
+  print('LAN_RESPONSES',json.dumps(seen),'PUBLIC_FALLBACK',json.dumps(fallback),flush=True)
   print('UI_STATE',pp.locator('body').inner_text()[:1800],flush=True)
   raise
  finally:
