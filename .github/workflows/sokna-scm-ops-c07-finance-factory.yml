@@ -254,7 +254,7 @@ jobs:
         run: |
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/prepare-next.py
       - name: Real MariaDB historical setup and actual notification worker
-        if: '!contains(github.event.head_commit.message, ''[c21-browser-only]'') && !contains(github.event.head_commit.message, ''[c22-migration-only]'')'
+        if: '!contains(github.event.head_commit.message, ''[c21-browser-only]'') && !contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'')'
         run: |
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-qa.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
@@ -264,11 +264,19 @@ jobs:
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c22-migration.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
       - name: Real Chromium registered service worker and purchase DOM rendering
-        if: '!contains(github.event.head_commit.message, ''[c22-migration-only]'')'
+        if: '!contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'')'
         run: |
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-browser-qa.py "$RUNNER_TEMP/next-c21" "$RUNNER_TEMP/next-proof"
+      - name: Actual authenticated Local purchase report and history permission
+        if: contains(github.event.head_commit.message, '[c22-report-only]')
+        run: |
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
+          php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c22-report-seed.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
+          python -m pip install playwright==1.51.0
+          export SOKNA_CHROMIUM="$(command -v google-chrome)"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c22-report-browser.py "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-proof"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
