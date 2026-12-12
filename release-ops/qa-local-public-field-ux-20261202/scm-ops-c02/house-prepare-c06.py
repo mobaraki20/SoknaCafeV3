@@ -26,8 +26,8 @@ change(p,"            $account=$this->accountTx($sessionId);\n            $this-
             $account=$this->accountTx($sessionId);
             $this->assertExpected(
 """)
-change(p,"UPDATE accommodation_transfers SET local_finalize_pending=0 WHERE id=?","UPDATE accommodation_transfers SET local_finalize_pending=0,resolved_at=CASE WHEN allocation_mode='itemized' THEN NOW() ELSE resolved_at END,resolution_method=CASE WHEN allocation_mode='itemized' THEN 'itemized_settled' ELSE resolution_method END WHERE id=?")
-change(p,"UPDATE accommodation_transfers SET local_reversal_pending=0 WHERE id=?","UPDATE accommodation_transfers SET local_reversal_pending=0,resolved_at=CASE WHEN allocation_mode='itemized' THEN NOW() ELSE resolved_at END,resolution_method=CASE WHEN allocation_mode='itemized' THEN 'itemized_reversed' ELSE resolution_method END WHERE id=?")
+change(p,"UPDATE accommodation_transfers SET local_finalize_pending=0 WHERE id=?","UPDATE accommodation_transfers SET local_finalize_pending=0,resolved_at=CASE WHEN allocation_mode=\\'itemized\\' THEN NOW() ELSE resolved_at END,resolution_method=CASE WHEN allocation_mode=\\'itemized\\' THEN \\'itemized_settled\\' ELSE resolution_method END WHERE id=?")
+change(p,"UPDATE accommodation_transfers SET local_reversal_pending=0 WHERE id=?","UPDATE accommodation_transfers SET local_reversal_pending=0,resolved_at=CASE WHEN allocation_mode=\\'itemized\\' THEN NOW() ELSE resolved_at END,resolution_method=CASE WHEN allocation_mode=\\'itemized\\' THEN \\'itemized_reversed\\' ELSE resolution_method END WHERE id=?")
 change(p,"    public function accountTx(int $sessionId", """    /** Server-calculated, immutable partial external invoice. Caller owns session lock and transaction. */
     public function prepareExternalItemizedTx(int $sessionId,int $actorUserId,array $selection,array $expected): array
     {
