@@ -36,3 +36,9 @@ for p in [local/'public/assets/hall-settlement-v32.js',public/'assets/hall-settl
  subprocess.run(['node','--check',str(p)],check=True)
 for p in [local/'public/finance/api.php',local/'src/Relay/SettlementRealtimeAdapter.php']:subprocess.run(['php','-l',str(p)],check=True)
 print('PASS independent itemized subscriber Local HTTP/relay and both UIs; no room-transfer changes')
+
+# Both Public hall renderers must use the existing plural workspace endpoint.
+p=public/'src/Remote/RemoteStaffPageRenderer.php'
+s=p.read_text();bad="'/staff/subscriber-adapter'";assert s.count(bad)==2
+p.write_text(s.replace(bad,"'/staff/subscribers-adapter'"))
+subprocess.run(['php','-l',str(p)],check=True)
