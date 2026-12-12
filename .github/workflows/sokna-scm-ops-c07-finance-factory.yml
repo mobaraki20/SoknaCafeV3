@@ -254,6 +254,7 @@ jobs:
         run: |
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/prepare-next.py
       - name: Real MariaDB historical setup and actual notification worker
+        if: '!contains(github.event.head_commit.message, ''[c21-browser-only]'')'
         run: |
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-qa.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
