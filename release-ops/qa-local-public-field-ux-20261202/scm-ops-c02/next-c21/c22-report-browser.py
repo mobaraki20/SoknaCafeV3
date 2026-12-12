@@ -30,7 +30,11 @@ with logs.open('w') as f:
     ctx=browser.new_context(viewport={'width':width,'height':900})
     page=ctx.new_page();login(page,'c21-fixture-admin')
     page.goto(origin+'/reports/?from='+seed['day']+'&to='+seed['day']+'&purchase_price_event='+str(seed['rows'][1]['id'])+'#report-inventory')
-    form=page.locator('[data-report-form]');form.locator('[name=from]').fill(seed['day']);form.locator('[name=to]').fill(seed['day'])
+    form=page.locator('[data-report-form]')
+    # The actual Jalali widget hides the ISO input; the date comes from the
+    # supported query range, so do not interact with its hidden source.
+    assert form.locator('[name=from]').input_value()==seed['day']
+    assert form.locator('[name=to]').input_value()==seed['day']
     form.locator('button[type=submit]').click()
     rows=page.locator('[data-purchase-price-rows] tr')
     page.wait_for_function("document.querySelectorAll('[data-purchase-price-rows] tr a').length===3",timeout=60000)
