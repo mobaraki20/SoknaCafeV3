@@ -101,8 +101,15 @@ jobs:
           $n='httpd-2.4.71-261112-Win64-VS18.zip'
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/apache"|Out-Null
           $p=Join-Path "$env:RUNNER_TEMP/apache" $n
-          & curl.exe --location --fail --silent --show-error --max-time 120 --output $p ('https://www.apachelounge.com/download/VS18/binaries/'+$n)
-          if($LASTEXITCODE-ne0 -or !(Test-Path $p) -or (Get-Item $p).Length-ne14518924 -or (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-cne'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){throw 'APACHE_PIN_INVALID'}
+          $verified=$false
+          foreach($url in @(('https://www.apachelounge.com/download/VS18/binaries/'+$n),('https://fossies.org/windows/www/'+$n))){
+            Remove-Item $p -Force -ErrorAction SilentlyContinue
+            & curl.exe --location --fail --silent --show-error --max-time 120 --output $p $url
+            if($LASTEXITCODE-eq0 -and (Test-Path $p) -and (Get-Item $p).Length-eq14518924 -and (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant()-ceq'44961a929dff16b767b3adbcea55760a942a00239b2891dc55806be34029e1fc'){
+              Write-Host "PASS exact immutable Apache vendor ZIP via $url";$verified=$true;break
+            }
+          }
+          if(!$verified){throw 'APACHE_PIN_INVALID'}
       - name: Reproduce historically verified QA dependency lock from pinned repository
         shell: pwsh
         run: |
