@@ -35,6 +35,22 @@ const modelMetaFor=key=>""")
  }
  if(isCustomerPrint(kind)&&previewLanAttempted){""")
     s=change(s,"markCommandRoute(requestId,'public',kind);routeHint='public';let initialTrace='';","markCommandRoute(requestId,'public',kind);routeHint='public';if(isHouseMutation(kind))houseTrace('send',kind,'public',requestId,{prepare_ref:hashText128(String(payload.prepare_request_id||'')),transfer_ref:hashText128(String(payload.transfer_id||0))});let initialTrace='';")
+    s=change(s,"previewPrintContractReady=false,houseContractReady=false;","previewPrintContractReady=false,houseContractReady=false,houseIdentityContract=false;")
+    s=change(s,"houseContractReady=j.stale!==true&&p.finance_projection?.status==='ready'&&p.finance_projection?.accommodation_itemized_contract===1&&h.accommodation_enabled===true;","houseIdentityContract=p.finance_projection?.accommodation_itemized_contract===1;houseContractReady=j.stale!==true&&p.finance_projection?.status==='ready'&&houseIdentityContract&&h.accommodation_enabled===true;houseTrace('model','operations',modelMetaFor('operations').transport,'',{finance_state:String(p.finance_projection?.status||''),contract:houseIdentityContract,ready:houseContractReady,stale:j.stale===true});")
+    s=change(s,"async function financeRequest(url,opt={}){","""async function authorizeHouse(kind,fresh){
+ if(!caps().cashier)throw requestError('forbidden');
+ if(fresh){await operations();if(!houseContractReady)throw requestError('local_unavailable','مسیر اقامتگاه برای ثبت تازه آماده نیست.');}
+ else if(!houseIdentityContract){try{await operations()}catch{/* A live authenticated advertised LAN capability can independently authorize status. */}}
+ if(!fresh&&lanConfigured()&&lanState!=='ready')await probeLan(true);
+ const lanAuthorized=lanState==='ready'&&lanRealtimeKinds!==null&&lanRealtimeKinds.has(kind);
+ if((!fresh&&!houseIdentityContract&&!lanAuthorized)||!liveMutationReady()||(!publicCommandReady&&!lanAuthorized))throw requestError('local_unavailable','مسیر پیگیری انتقال در دسترس نیست؛ شناسه قبلی محفوظ است.');
+}
+async function financeRequest(url,opt={}){""")
+    s=change(s,"await operations();if(!caps().cashier||!houseContractReady||!liveMutationReady())throw requestError('local_unavailable','مسیر اقامتگاه در نسخه فعلی یا ارتباط تازه در دسترس نیست.');","await authorizeHouse(action==='reservation_search'?'settlement.accommodation_search':'settlement.accommodation_status',action==='reservation_search');")
+    s=change(s,"await operations();if(!caps().cashier||!houseContractReady||!liveMutationReady())throw requestError('local_unavailable','مسیر اقامتگاه آماده نیست.');","await authorizeHouse('settlement.'+action,action==='accommodation_prepare');")
+    # Domain authorization, signed live route, exact transfer/prepare identity
+    # and account signature checks remain unchanged. No new prepare when
+    # finance projection is blocked.
     f.write_text(s,encoding='utf-8')
     subprocess.run(['node','--check',str(f)],check=True)
     print('PASS scoped Public external financial transport syntax')
