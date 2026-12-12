@@ -14,5 +14,8 @@ $local=$c->reporting()->departmentSalesReport($from,$day,[]);
 if($local['totals']['tax']<=0)throw new RuntimeException('positive tax absent');
 $one=$c->reporting()->departmentSalesReport($from,$day,['hot_bar','kitchen']);
 $snapshot=\Sokna\Local\Domain\Reporting\PublicDepartmentSalesSnapshot::build($p,$day);
+require_once dirname($root).'/public/src/Remote/PublicDepartmentSalesArchive.php';
+$direct=\Sokna\PublicEdge\Remote\PublicDepartmentSalesArchive::report($snapshot,['stale'=>false],$from,$day,[]);
+echo 'DEPARTMENT_DIRECT '.json_encode(['available'=>$direct!==null,'status'=>$snapshot['status'],'fact_count'=>count($snapshot['daily']),'range'=>$snapshot['range'],'totals_match'=>$direct!==null&&$direct['totals']===$local['totals']],JSON_THROW_ON_ERROR)."\n";
 file_put_contents(dirname($root).'/department-reference.json',json_encode(['from'=>$from,'to'=>$day,'all'=>$local['totals'],'selected'=>$one['totals'],'groups'=>$one['groups'],'archive_rows'=>count($snapshot['daily'])],JSON_THROW_ON_ERROR));
 echo "PASS actual mixed positive-tax settlement and Local 60-day reference\n";

@@ -21,7 +21,11 @@ with sync_playwright() as pw:
  url=P+'/staff/reports-adapter'
  def query(sections,frm=Q['from']):
   return c.request.get(url,params={'action':'department_sales','from':frm,'to':Q['to'],'sections':sections})
- r=query('');ck(r.ok,'signed archive all 60 days')
+ r=query('')
+ try: j=r.json()
+ except Exception: j={}
+ print('DEPARTMENT_HTTP',json.dumps({'status':r.status,'code':j.get('code',j.get('error')),'stale':j.get('staff_meta',{}).get('stale')}),flush=True)
+ ck(r.ok,'signed archive all 60 days')
  ck(r.json()['department_sales']['totals']==Q['all'],'exact Local/Public total including positive tax')
  r=query('hot_bar,kitchen');ck(r.ok and r.json()['department_sales']['totals']==Q['selected'],'combined selection no duplicate mixed sale')
  ck(query('invalid').status==409,'invalid selection refused')

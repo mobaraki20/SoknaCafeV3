@@ -10,7 +10,7 @@ change(local/'bootstrap.php',"require_once __DIR__ . '/src/Domain/Reporting/Publ
 change(public/'bootstrap.php',"require_once __DIR__ . '/src/Remote/PublicItemSalesArchive.php';","require_once __DIR__ . '/src/Remote/PublicItemSalesArchive.php';\nrequire_once __DIR__ . '/src/Remote/PublicDepartmentSalesArchive.php';")
 change(local/'src/Domain/PublicEdge/PublicProjectionBuilder.php',"$report['item_sales_archive']=$sales;","""$report['item_sales_archive']=$sales;
             $department=['format'=>'sokna-department-sales-v1','status'=>'unavailable'];
-            try{$department=\\Sokna\\Local\\Domain\\Reporting\\PublicDepartmentSalesSnapshot::build($this->pdo,$businessDate);}catch(\\Throwable){/* independent report availability */}
+            try{$department=\\Sokna\\Local\\Domain\\Reporting\\PublicDepartmentSalesSnapshot::build($this->pdo,$businessDate);}catch(\\Throwable $e){error_log('department_snapshot_failed class='.get_class($e).' code='.preg_replace('/[^A-Za-z0-9_-]/','',(string)$e->getCode()));}
             $report['department_sales_archive']=$department;""")
 change(public/'src/Http/PublicStaffWorkspaceHttpAdapter.php',"        if(in_array($action,['item_groups'","""        if($action==='department_sales'){
             $caps=array_map('strval',(array)($session['capabilities']??[]));
