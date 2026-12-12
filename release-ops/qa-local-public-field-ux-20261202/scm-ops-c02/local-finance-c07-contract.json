@@ -1,0 +1,28 @@
+{
+  "component": "local",
+  "packages": [
+    {
+      "component": "local",
+      "file": "LOCAL-231HK-C07-UPDATE-QA-NOT-INSTALL.zip",
+      "kind": "local-update",
+      "sha256": "62dcfce9f79080acfb9fafe4906c211e42fbd38c1f86f477cacf3d89eb699c3b",
+      "version": "3.0.0-g6.2-workspace.231hk-scm-ops-c07-finance-20261212"
+    }
+  ],
+  "producer": {
+    "artifact": "SCM-OPS-C07-LOCAL-EXACT-CANDIDATE",
+    "run_id": 48981804017
+  },
+  "production_authorized": false,
+  "schema": "sokna-candidate-contract-v1",
+  "source_authority": {
+    "approved_checkpoint": "C07 approved scope; candidate only, exact new native acceptance pending",
+    "source_sha256": "3c6d41a280d8a6cd6a040f4adf49bdfbe047d04ad7ccaaca883346b221981176"
+  },
+  "supporting_files": [
+    {
+      "file": "source-receipt.json",
+      "sha256": "af0325ef2f27020ca7d75e8680043b3b3d718f6ccd34ba504932cd761a50e346"
+    }
+  ]
+}
