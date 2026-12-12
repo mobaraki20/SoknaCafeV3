@@ -41,7 +41,13 @@ with sync_playwright() as pw:
  ck(query('invalid').status==409,'invalid selection refused')
  ck(query('','1900-01-01').status==409,'out-of-scope range refused')
  p.goto(P+'/staff/reports');panel=p.locator('[data-department-report]');panel.locator('summary').click()
- panel.locator('[name=from]').fill(Q['from']);panel.locator('[name=to]').fill(Q['to']);panel.locator('[value=hot_bar]').check();panel.locator('[value=kitchen]').check()
+ for name in ('from','to'):
+  visible=panel.locator(f'[name={name}] + .sc-jalali-control .sc-jalali-date')
+  visible.wait_for()
+  val=p.evaluate("(d)=>window.SoknaJalali.gregorianToJalali(...d.split('-').map(Number)).join('/')",Q[name])
+  visible.fill(val);visible.press('Tab')
+  ck(panel.locator(f'[name={name}]').input_value()==Q[name],'Jalali visible date '+name)
+ panel.locator('[value=hot_bar]').check();panel.locator('[value=kitchen]').check()
  panel.locator('button[type=submit]').click()
  exp=panel.locator('[data-department-export]');p.wait_for_function("!document.querySelector('[data-department-export]').disabled")
  with p.expect_download() as dl:exp.click()
@@ -49,4 +55,17 @@ with sync_playwright() as pw:
  ck(rows[-1][-1]==str(Q['selected']['net_sales']),'real browser CSV exact net sales')
  panel.locator('[value=kitchen]').uncheck();ck(exp.is_disabled(),'selection change invalidates old export')
  p.screenshot(path=str(pathlib.Path(os.environ['RUNNER_TEMP'])/'proof'/'department-public-mobile.png'))
+ c.close()
+ # A real preparation-only session cannot see the archive through any report route.
+ c=b.new_context(service_workers='block');p=c.new_page();p.goto(P+'/staff/login')
+ u=next(u for u in F['users'] if u['name']=='qa-bar-a');key='user:'+str(u['id'])
+ h=p.locator('[data-login-selection]');h.wait_for(state='attached')
+ if h.input_value()!=key:
+  p.locator('.sc-login-flow-change').click();p.locator(f'[data-login-account][data-account-key="{key}"]').click();p.locator('.sc-login-stable-picker').wait_for(state='hidden')
+ p.locator('input[name=password]').fill(u['password'])
+ with p.expect_navigation():p.locator('form[data-login-form] button[type=submit]').click()
+ ck('/login' not in p.url,'actual restricted-role login')
+ for path in ['/api/staff/read?model=reports','/staff/reports-adapter?action=department_sales','/staff/reports-adapter?action=report','/staff/reports-adapter?action=sales_support']:
+  rr=c.request.get(P+path)
+  ck(rr.status in (401,403) and 'department_sales_archive' not in rr.text(),'restricted role blocked '+path)
  c.close();b.close()
