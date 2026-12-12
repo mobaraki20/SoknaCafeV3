@@ -1,0 +1,63 @@
+name: SCM-OPS C04 HJ controlled owner delivery - NO LIVE DEPLOY
+on:
+  push:
+    branches: [qa/scm-ops-c02-20261212]
+    paths:
+      - '.github/workflows/sokna-scm-ops-c04-local-owner-delivery.yml'
+      - 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/local_delivery_c04.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  delivery:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c0316cf3485467241315c2638dcff47fec3f129d
+          path: historical-gates
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-SCM-OPS-C03-LOCAL-QA-NOT-INSTALL
+          run-id: 48897190045
+          github-token: ${{ github.token }}
+          path: qa
+      - uses: actions/download-artifact@v4
+        with:
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          run-id: 48775145977
+          github-token: ${{ github.token }}
+          path: baseline
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C04-LOCAL-PANEL-windows-2022-RECEIPT-ONLY
+          run-id: 48903168688
+          github-token: ${{ github.token }}
+          path: w22
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C04-LOCAL-PANEL-windows-2025-RECEIPT-ONLY
+          run-id: 48903168688
+          github-token: ${{ github.token }}
+          path: w25
+      - name: Review exact evidence and issue scoped owner package by existing controlled policy
+        shell: pwsh
+        run: |
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/local_delivery_c04.py
+          if($LASTEXITCODE-ne0){throw 'CONTROLLED_EVIDENCE_OR_PACKAGE_FAILED'}
+          python historical-gates/packaging/windows/release-gates/check_local_release_set.py delivery/LOCAL-231HJ-CONTROLLED-HH-N08-UPDATE.zip --require-installable
+          if($LASTEXITCODE-ne0){throw 'FINAL_EXACT_INSTALLABLE_GATE_FAILED'}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C04-LOCAL-HJ-CONTROLLED-OWNER-INSTALLABLE
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 90
