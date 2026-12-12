@@ -286,11 +286,17 @@ jobs:
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c22-report-seed.php "$W/HK" "$W/base/HK" "$RUNNER_TEMP/next-proof"
           touch "$W/.disposable-gate"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c23-public-report.php "$W" prepare "$RUNNER_TEMP/next-proof"
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c23-public-report-overlay.py baseline
           printf '%s\n' '<?php $p=parse_url($_SERVER["REQUEST_URI"],PHP_URL_PATH);if(in_array($p,["/setup/api.php","/setup/index.php","/emergency.php","/recovery.php"],true))return false;require __DIR__."/KA/index.php";' > "$W/router.php"
           PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18766 -t "$W/KA" "$W/router.php" > "$RUNNER_TEMP/next-proof/public-http.log" 2>&1 &
           pp=$!
           trap 'kill "$pp" 2>/dev/null || true' EXIT
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-pair-c07.py "$W"
+          kill "$pp"; wait "$pp" || true
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c23-public-report-overlay.py candidate
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18766 -t "$W/KA" "$W/router.php" >> "$RUNNER_TEMP/next-proof/public-http.log" 2>&1 &
+          pp=$!
+          sleep 2
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c23-public-report.php "$W" sync "$RUNNER_TEMP/next-proof"
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
