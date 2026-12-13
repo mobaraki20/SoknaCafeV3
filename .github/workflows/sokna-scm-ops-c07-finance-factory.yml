@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -357,3 +357,74 @@ jobs:
       candidate_contract_path: artifact:candidate-contract.json
       candidate_run_id: ${{ github.run_id }}
       candidate_artifact: SCM-OPS-C24-PURCHASE-PUBLIC-EXACT-CANDIDATE
+
+  purchase-public-native:
+    if: contains(github.event.head_commit.message, '[c24-purchase-native]')
+    name: Exact KB purchase package native clean, transition and recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [clean, routine, emergency, routine-no-backup, emergency-no-backup]
+    env:
+      QA_ROUTE: ${{ matrix.route }}
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49089998303
+          name: SCM-OPS-C24-PURCHASE-PUBLIC-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49089998303
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/gate
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48997498118
+          name: SCM-OPS-C07-PUBLIC-LAN-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/origin-original
+      - name: Native PHP 8.3 and MariaDB
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl php8.3-xml mariadb-client
+          php8.3 -r 'if(!extension_loaded("zlib"))exit(2);'
+      - name: Native exact KB clean or guarded transition from KA using existing test
+        run: |
+          set -euo pipefail
+          if [[ "$QA_ROUTE" == *-no-backup ]]; then
+            export QA_REFUSE_BACKUP=1
+            export QA_ROUTE="${QA_ROUTE%-no-backup}"
+          fi
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/purchase-public-prepare-c24.py
+          if [[ "$QA_ROUTE" == clean ]]; then
+            python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_clean_c04.py
+          else
+            source "$GITHUB_ENV"
+            export UPDATE_SHA
+            python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_transition_ka_c07.py
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C24-KB-PUBLIC-NATIVE-${{ matrix.route }}-RECEIPT
+          path: |
+            ${{ runner.temp }}/clean-acceptance.json
+            ${{ runner.temp }}/transition-receipt.json
+          if-no-files-found: warn
+          retention-days: 90
