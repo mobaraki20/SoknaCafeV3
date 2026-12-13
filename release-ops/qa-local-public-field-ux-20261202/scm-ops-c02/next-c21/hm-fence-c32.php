@@ -13,7 +13,7 @@ if($mode==='worker'){
  file_put_contents($out.'/worker-'.$tag.'.json',json_encode($r,JSON_THROW_ON_ERROR));exit;
 }
 if($mode!=='main'||!is_file($bridge.'/port'))exit(2);
-$checks=[];function ck($v,$n){global $checks;if(!$v)throw new RuntimeException($n);$checks[]=$n;echo "PASS $n\n";}
+$checks=[];function ck($v,$n){global $checks,$pdo,$out;if(!$v){$proof=['check'=>$n,'passed'=>$checks,'outbox'=>$pdo->query("SELECT id,event_key,state,attempts,last_error,next_attempt_at,delivery_receipt_json FROM notification_outbox WHERE event_key LIKE 'c32-%' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC),'deliveries'=>$pdo->query("SELECT d.* FROM notification_push_deliveries d JOIN notification_outbox o ON o.id=d.outbox_id WHERE o.event_key LIKE 'c32-%' ORDER BY d.outbox_id")->fetchAll(PDO::FETCH_ASSOC),'owners'=>$pdo->query('SELECT endpoint_hash,user_id,generation FROM notification_push_endpoint_owners ORDER BY endpoint_hash')->fetchAll(PDO::FETCH_ASSOC)];file_put_contents($out.'/c32-failure-detail.json',json_encode($proof,JSON_PRETTY_PRINT|JSON_THROW_ON_ERROR));echo json_encode($proof,JSON_THROW_ON_ERROR)."\n";throw new RuntimeException($n);}$checks[]=$n;echo "PASS $n\n";}
 $m=new \Sokna\Local\Core\Migrations($pdo,$hm.'/database/migrations');$history=$m->appliedVersions();
 ck(count($history)===95&&str_starts_with(end($history),'0095_'),'exact_HL_origin');
 ck($m->migrate()===['0096_notification_endpoint_generation','0097_notification_legacy_registration_generation'],'HM_official_migrations');

@@ -1040,6 +1040,12 @@ jobs:
           name: SCM-OPS-C27-HM-NOTIFICATION-EXACT-CANDIDATE
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/hm
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49178333152
+          name: SCM-OPS-C32-HN-NOTIFICATION-FENCE-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/notification-fence-candidate
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
@@ -1052,7 +1058,19 @@ jobs:
           W="$RUNNER_TEMP/next-c21"
           O="$RUNNER_TEMP/next-proof"
           python "$Q/hm-admission-c31.py"
-          python "$Q/notification-candidate-c32.py"
+          python - <<'PY'
+          import hashlib,io,os,pathlib,zipfile
+          t=pathlib.Path(os.environ['RUNNER_TEMP'])
+          p=t/'notification-fence-candidate/LOCAL-231HN-NOTIFICATION-FENCE-QA-NOT-INSTALL.zip'
+          raw=p.read_bytes()
+          assert hashlib.sha256(raw).hexdigest()=='fb08e81ba4e9e3b8e3675e397497d18a891d69b2cfc0f468c66672f7e38ba992'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              web=z.read('artifacts/local/web.zip')
+          assert hashlib.sha256(web).hexdigest()=='58670bc3ca699756f452d43b5c0e4df98a92c1b604d375e1ab26ff3beffafed1'
+          with zipfile.ZipFile(io.BytesIO(web)) as z:
+              assert z.testzip() is None
+              z.extractall(t/'next-c21/HN')
+          PY
           php -l "$Q/hm-fence-c32.php"
           php "$Q/next-db-setup.php" "$W/HK" "$W/base/HK" "$O"
           mkdir -p "$RUNNER_TEMP/c32-tls" "$O/bridge"
@@ -1064,12 +1082,6 @@ jobs:
           for i in {1..100}; do test -s "$O/bridge/port" && break; sleep 0.05; done
           test -s "$O/bridge/port"
           php -d "openssl.cafile=$C32_QA_TLS_CERT" "$Q/hm-fence-c32.php" "$W" main "$O"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: SCM-OPS-C32-HN-NOTIFICATION-FENCE-EXACT-CANDIDATE
-          path: ${{ runner.temp }}/notification-fence-candidate/*
-          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: always()
         with:
