@@ -954,3 +954,56 @@ jobs:
           name: SCM-OPS-C27-HM-NOTIFICATION-EXACT-CANDIDATE
           path: ${{ runner.temp }}/notification-candidate/*
           if-no-files-found: error
+
+  notification-c31-native-worker:
+    if: contains(github.event.head_commit.message, '[c31-hm-worker]')
+    name: Exact HM official migration and concurrent in-app worker QA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49089998303
+          name: SCM-OPS-C24-PURCHASE-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hl
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49095115483
+          name: SCM-OPS-C27-HM-NOTIFICATION-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Admit exact HL HM and run official migration plus two independent worker processes
+        run: |
+          set -euo pipefail
+          Q="release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21"
+          W="$RUNNER_TEMP/next-c21"
+          python "$Q/hm-admission-c31.py"
+          php -l "$Q/hm-worker-c31.php"
+          php "$Q/next-db-setup.php" "$W/HK" "$W/base/HK" "$RUNNER_TEMP/next-proof"
+          php "$Q/hm-worker-c31.php" "$W" main "$RUNNER_TEMP/next-proof"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C31-HM-EXACT-MIGRATION-WORKER-QA
+          path: ${{ runner.temp }}/next-proof/*
+          if-no-files-found: warn
