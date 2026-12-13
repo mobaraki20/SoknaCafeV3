@@ -28,7 +28,7 @@ assert not old['qa_notes']['production_deployment_authorized'] and not old['qa_n
 q=old['qualification']
 assert all(q[k] is True for k in ('business_backup_consistency_real_mariadb','canary','real_mariadb','real_windows','recovery_console_web_down'))
 assert all(q[k] is False for k in ('real_public_host','remote_vault_real_host','clean_machine_remote_restore'))
-priorpins={'windows-2022':'377f3c908f69198988c4e85180ae2525539759d157d12d68a8d1c84fabf6ba3','windows-2025':'33d4c1020c8f003d528c68898cdc9cc03269960705d760c2d015db518eb73cc1'}
+priorpins={'windows-2022':'377f3c908f69198988c4e85180ae2525539759d157d12d68aab1eb41eae93950','windows-2025':'33d4c1020c8f003d528c68898cdc9cc03269960705d760c2d015db518eb73cc1'}
 for osname,pin in priorpins.items():
  d=(ref/'prior-hk-panel'/osname/'matrix-receipt.json').read_bytes();assert H(d)==pin,(osname,'PRIOR_HK_RECEIPT_SHA',H(d),pin,len(d))
  x=json.loads(d);assert x['status']=='PASS' and x['target_tree_sha256']==bt and x['migrations']==95 and x['phase']=='COMMITTED'
