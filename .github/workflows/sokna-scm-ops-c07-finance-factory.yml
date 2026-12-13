@@ -254,7 +254,7 @@ jobs:
         run: |
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/prepare-next.py
       - name: Real MariaDB historical setup and actual notification worker
-        if: '!contains(github.event.head_commit.message, ''[c21-browser-only]'') && !contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'') && !contains(github.event.head_commit.message, ''[c23-public-report-only]'') && !contains(github.event.head_commit.message, ''[c23-migration-restore-only]'') && !contains(github.event.head_commit.message, ''[c24-purchase-candidate]'')'
+        if: '!contains(github.event.head_commit.message, ''[c21-browser-only]'') && !contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'') && !contains(github.event.head_commit.message, ''[c23-public-report-only]'') && !contains(github.event.head_commit.message, ''[c23-migration-restore-only]'') && !contains(github.event.head_commit.message, ''[c24-purchase-candidate]'') && !contains(github.event.head_commit.message, ''[c24-generation-only]'')'
         run: |
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-qa.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
@@ -264,7 +264,7 @@ jobs:
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/next-db-setup.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
           php release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c22-migration.php "$RUNNER_TEMP/next-c21/HK" "$RUNNER_TEMP/next-c21/base/HK" "$RUNNER_TEMP/next-proof"
       - name: Real Chromium registered service worker and purchase DOM rendering
-        if: '!contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'') && !contains(github.event.head_commit.message, ''[c23-public-report-only]'') && !contains(github.event.head_commit.message, ''[c23-migration-restore-only]'') && !contains(github.event.head_commit.message, ''[c24-purchase-candidate]'')'
+        if: '!contains(github.event.head_commit.message, ''[c22-migration-only]'') && !contains(github.event.head_commit.message, ''[c22-report-only]'') && !contains(github.event.head_commit.message, ''[c23-public-report-only]'') && !contains(github.event.head_commit.message, ''[c23-migration-restore-only]'') && !contains(github.event.head_commit.message, ''[c24-purchase-candidate]'') && !contains(github.event.head_commit.message, ''[c24-generation-only]'')'
         run: |
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
@@ -317,6 +317,15 @@ jobs:
           docker exec "$C23_DB_CONTAINER" mariadb -uroot "-p$QA_DB_PASSWORD" -e 'CREATE DATABASE sokna_c23_restore CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'
           docker exec -i "$C23_DB_CONTAINER" mariadb -uroot "-p$QA_DB_PASSWORD" sokna_c23_restore < "$D"
           php "$Q/c23-migration-restore.php" "$W" sokna_c23_restore restore "$RUNNER_TEMP/next-proof" "$D"
+      - name: Actual official append-only generation migration and legacy registration boundary
+        if: contains(github.event.head_commit.message, '[c24-generation-only]')
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/next-c21"
+          Q="release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/"
+          php "$Q/next-db-setup.php" "$W/HK" "$W/base/HK" "$RUNNER_TEMP/next-proof"
+          cp "$Q/0097_notification_legacy_registration_generation.sql" "$W/HK/database/migrations/"
+          php "$Q/c24-generation.php" "$W" new "$RUNNER_TEMP/next-proof"
       - name: Compose isolated purchase candidate from immutable HK KA and existing packaging conventions
         if: contains(github.event.head_commit.message, '[c24-purchase-candidate]')
         run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/purchase-candidate-c24.py
