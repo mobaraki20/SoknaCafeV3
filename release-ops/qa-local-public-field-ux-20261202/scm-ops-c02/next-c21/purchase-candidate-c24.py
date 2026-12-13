@@ -31,7 +31,15 @@ pv='3.0.0-g3.6-workspace.35kb-scm-ops-c24-purchase-qa-20261213'
 lr='sokna-local-231hl-scm-ops-c24-purchase-qa-20261213'
 pr='sokna-public-35kb-scm-ops-c24-purchase-qa-20261213'
 l['VERSION.txt']=(lv+'\n').encode();p['VERSION.txt']=(pv+'\n').encode()
-shared=json.loads(l['resources/SHARED_STAFF_UI_MANIFEST.json']);assert shared==json.loads(p['resources/SHARED_STAFF_UI_MANIFEST.json'])
+local_shared=json.loads(l['resources/SHARED_STAFF_UI_MANIFEST.json']);shared=json.loads(p['resources/SHARED_STAFF_UI_MANIFEST.json'])
+# KA has a later accepted host-exception ledger for Public Hall. Preserve
+# that exact ledger, not the older HK description. Check all actual bytes.
+assert all(local_shared[k]==shared[k] for k in local_shared if k not in ('classification_note','host_exceptions'))
+assert [row['local_path'] for row in local_shared['host_exceptions']]==[row['local_path'] for row in shared['host_exceptions']]
+for a,z in zip(local_shared['host_exceptions'],shared['host_exceptions']):
+ if a!=z:
+  assert a['local_path']=='public/assets/staff-app/hall-workspace.js' and a['local_sha256']==z['local_sha256'] and a['local_size_bytes']==z['local_size_bytes']
+  assert H(old_l[z['local_path']])==z['local_sha256'] and H(old_p[z['public_path']])==z['public_sha256']
 for row in shared['files']:
  a,z=l[row['local_path']],p[row['public_path']]
  assert a==z and H(a)==row['sha256'] and len(a)==row['size']
