@@ -7,6 +7,7 @@ $mode=$argv[2];$out=$argv[3];$root=$w.'/HN';$hm=$w.'/HK';$base=$w.'/base/HK';$br
 $pdo=new PDO('mysql:host=127.0.0.1;port=3306;dbname=sokna_c21_notification;charset=utf8mb4','root',getenv('QA_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_TIMEOUT=>3]);$pdo->exec("SET time_zone='+00:00'");
 if($mode==='main'&&!copy(dirname($base).'/config.php',dirname($root).'/config.php'))throw new RuntimeException('fixture config');
 require $root.'/bootstrap.php';
+if(!class_exists(\Sokna\Local\Domain\Notifications\PushBridgeResult::class,false))throw new RuntimeException('actual_bootstrap_missing_bridge_parser');
 $svc=new \Sokna\Local\Domain\Notifications\NotificationService($pdo,\Sokna\Local\Core\Config::fromArray(['public'=>['base_url'=>'https://qa.invalid/cafe']]));
 if($mode==='worker'){
  $tag=$argv[4];$r=$svc->processPending(100,(int)floor(microtime(true)*1000)+8000);
