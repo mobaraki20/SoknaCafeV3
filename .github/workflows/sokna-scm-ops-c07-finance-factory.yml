@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -927,3 +927,30 @@ jobs:
           name: SCM-OPS-C24-KB-EXACT-HK-COMPATIBILITY-RECEIPTS
           path: ${{ runner.temp }}/next-proof/*
           if-no-files-found: warn
+
+  notification-c27-candidate:
+    if: contains(github.event.head_commit.message, '[c27-notification-candidate]')
+    name: Exact HL to HM notification candidate (QA only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49089998303
+          name: SCM-OPS-C24-PURCHASE-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hl
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Compose notification-only exact candidate with historical ledger unchanged
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/notification-candidate-c27.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C27-HM-NOTIFICATION-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/notification-candidate/*
+          if-no-files-found: error
