@@ -3,8 +3,15 @@ declare(strict_types=1);
 if(PHP_SAPI!=='cli'||getenv('SOKNA_QA_DISPOSABLE')!=='YES'||getenv('RUNNER_ENVIRONMENT')!=='github-hosted'||getenv('QA_DB_PASSWORD')!=='synthetic-cp116-ci-only')exit(2);
 $root=realpath($argv[1]);$base=realpath($argv[2]);$out=$argv[3];
 if(!$root||!$base||basename($root)!=='HK'||basename($base)!=='HK'||!str_starts_with($root,getenv('RUNNER_TEMP').DIRECTORY_SEPARATOR))exit(2);
+if($root!==$base){
 foreach(['config.php','install.lock'] as $f){if(!copy(dirname($base).'/'.$f,dirname($root).'/'.$f))throw new RuntimeException('fixture identity copy');}
 if(!copy($base.'/.sokna-installation.json',$root.'/.sokna-installation.json'))throw new RuntimeException('fixture binding');
+}else{
+ require_once $root.'/bootstrap.php';require_once $root.'/src/Setup/BrowserSetupService.php';
+ $setup=new \Sokna\Local\Setup\BrowserSetupService(dirname($root),$root);
+ $binding=json_decode((string)file_get_contents($root.'/.sokna-installation.json'),true,512,JSON_THROW_ON_ERROR);
+ if(($binding['web_version']??'')!==trim((string)file_get_contents($root.'/VERSION.txt'))||!is_file(dirname($root).'/config.php')||!is_file(dirname($root).'/install.lock'))throw new RuntimeException('actual target installation binding absent or stale');
+}
 $pdo=new PDO('mysql:host=127.0.0.1;port=3306;dbname=sokna_c21_notification;charset=utf8mb4','root',getenv('QA_DB_PASSWORD'),[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 require_once $root.'/bootstrap.php';
 $admin=(int)$pdo->query("SELECT id FROM users WHERE username='c21-fixture-admin'")->fetchColumn();if(!$admin)throw new RuntimeException('admin missing');

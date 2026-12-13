@@ -641,8 +641,8 @@ jobs:
           python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/purchase-package-ui-c24.py
           W="$RUNNER_TEMP/next-c21"
           Q="release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21"
-          php "$Q/next-db-setup.php" "$W/HK" "$W/base/HK" "$RUNNER_TEMP/next-proof"
-          php "$Q/c22-report-seed.php" "$W/HK" "$W/base/HK" "$RUNNER_TEMP/next-proof"
+          php "$Q/next-db-setup.php" "$W/HK" "$W/HK" "$RUNNER_TEMP/next-proof"
+          php "$Q/c22-report-seed.php" "$W/HK" "$W/HK" "$RUNNER_TEMP/next-proof"
           python -m pip install playwright==1.51.0
           export SOKNA_CHROMIUM="$(command -v google-chrome)"
           python "$Q/c22-report-browser.py" "$W/HK" "$RUNNER_TEMP/next-proof"
