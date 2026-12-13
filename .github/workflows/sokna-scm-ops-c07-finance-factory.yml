@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -1006,4 +1006,73 @@ jobs:
         with:
           name: SCM-OPS-C31-HM-EXACT-MIGRATION-WORKER-QA
           path: ${{ runner.temp }}/next-proof/*
+          if-no-files-found: warn
+
+  notification-c32-hn-fence:
+    if: contains(github.event.head_commit.message, '[c32-hm-fence]')
+    name: Exact HN successor and claim generation fence QA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49089998303
+          name: SCM-OPS-C24-PURCHASE-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hl
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49095115483
+          name: SCM-OPS-C27-HM-NOTIFICATION-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Compose exact HM successor then test current claim and generation under TLS
+        run: |
+          set -euo pipefail
+          Q="release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21"
+          W="$RUNNER_TEMP/next-c21"
+          O="$RUNNER_TEMP/next-proof"
+          python "$Q/hm-admission-c31.py"
+          python "$Q/notification-candidate-c32.py"
+          php -l "$Q/hm-fence-c32.php"
+          php "$Q/next-db-setup.php" "$W/HK" "$W/base/HK" "$O"
+          mkdir -p "$RUNNER_TEMP/c32-tls" "$O/bridge"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' -addext 'subjectAltName=IP:127.0.0.1' -keyout "$RUNNER_TEMP/c32-tls/key.pem" -out "$RUNNER_TEMP/c32-tls/cert.pem"
+          export C32_QA_TLS_CERT="$RUNNER_TEMP/c32-tls/cert.pem"
+          python "$Q/hm-bridge-c32.py" "$O/bridge" "$C32_QA_TLS_CERT" "$RUNNER_TEMP/c32-tls/key.pem" > "$O/bridge.log" 2>&1 &
+          bridge_pid=$!
+          trap 'kill "$bridge_pid" 2>/dev/null || true' EXIT
+          for i in {1..100}; do test -s "$O/bridge/port" && break; sleep 0.05; done
+          test -s "$O/bridge/port"
+          php -d "openssl.cafile=$C32_QA_TLS_CERT" "$Q/hm-fence-c32.php" "$W" main "$O"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C32-HN-NOTIFICATION-FENCE-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/notification-fence-candidate/*
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C32-HN-CLAIM-FENCE-QA
+          path: ${{ runner.temp }}/next-proof/
           if-no-files-found: warn
