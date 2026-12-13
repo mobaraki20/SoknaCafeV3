@@ -30,7 +30,7 @@ assert all(q[k] is True for k in ('business_backup_consistency_real_mariadb','ca
 assert all(q[k] is False for k in ('real_public_host','remote_vault_real_host','clean_machine_remote_restore'))
 priorpins={'windows-2022':'377f3c908f69198988c4e85180ae2525539759d157d12d68a8d1c84fabf6ba3','windows-2025':'33d4c1020c8f003d528c68898cdc9cc03269960705d760c2d015db518eb73cc1'}
 for osname,pin in priorpins.items():
- d=(ref/'prior-hk-panel'/osname/'matrix-receipt.json').read_bytes();assert H(d)==pin
+ d=(ref/'prior-hk-panel'/osname/'matrix-receipt.json').read_bytes();assert H(d)==pin,(osname,'PRIOR_HK_RECEIPT_SHA',H(d),pin,len(d))
  x=json.loads(d);assert x['status']=='PASS' and x['target_tree_sha256']==bt and x['migrations']==95 and x['phase']=='COMMITTED'
  assert x['candidate_sha256']==old['qa_notes']['lab_original_fixture_sha256'] and x['actual_panel_activation_tested'] and x['package_admission_tested'] and x['independent_restore'] and not x['distribution_authorized']
 pins={'none':'df06294e4ce92d2ff6eae71b55b44daa6fe011d574edb8436a8d1c84fabf6ba3','APACHE_STOPPED':'f1a77b1dc055036a91e700aa8a289b697e9364713c0526b0169f742f9b66f505','POINTER_SWITCHED':'56310d1a237f4cc240866ef6b4436153014c4bfb2858d7664bc3ffa041171def'}

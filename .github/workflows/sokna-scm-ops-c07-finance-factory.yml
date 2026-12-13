@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -857,3 +857,73 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
+
+  purchase-kb-hk-ui:
+    if: contains(github.event.head_commit.message, '[c24-kb-hk-ui]')
+    name: Actual exact existing HK paired to KB independent Public purchase acceptance
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49089998303
+          name: SCM-OPS-C24-PURCHASE-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hl
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49089998303
+          name: SCM-OPS-C24-PURCHASE-PUBLIC-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/kb
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 48981804017
+          name: SCM-OPS-C07-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hk
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Test actual isolated purchase-only package bytes
+        run: |
+          set -euo pipefail
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/purchase-kb-hk-ui-c24.py
+          W="$RUNNER_TEMP/next-c21"
+          Q="release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21"
+          php "$Q/next-db-setup.php" "$W/HK" "$W/HK" "$RUNNER_TEMP/next-proof"
+          php "$Q/c22-report-seed.php" "$W/HK" "$W/HK" "$RUNNER_TEMP/next-proof"
+          python -m pip install playwright==1.51.0
+          export SOKNA_CHROMIUM="$(command -v google-chrome)"
+          touch "$W/.disposable-gate"
+          php "$Q/c23-public-report.php" "$W" prepare "$RUNNER_TEMP/next-proof"
+          printf '%s\n' '<?php $p=parse_url($_SERVER["REQUEST_URI"],PHP_URL_PATH);if(in_array($p,["/setup/api.php","/setup/index.php","/emergency.php","/recovery.php"],true))return false;require __DIR__."/KA/index.php";' > "$W/router.php"
+          PHP_CLI_SERVER_WORKERS=6 php -S 127.0.0.1:18766 -t "$W/KA" "$W/router.php" > "$RUNNER_TEMP/next-proof/public-http.log" 2>&1 &
+          pp=$!
+          trap 'kill "$pp" 2>/dev/null || true' EXIT
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/ops05-lan-repair-pair-c07.py "$W"
+          php "$Q/c23-public-report.php" "$W" sync "$RUNNER_TEMP/next-proof"
+          python "$Q/c23-public-report.py" "$W" "$RUNNER_TEMP/next-proof"
+          python "$Q/purchase-kb-hk-ui-c24.py" verify
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C24-KB-EXACT-HK-COMPATIBILITY-RECEIPTS
+          path: ${{ runner.temp }}/next-proof/*
+          if-no-files-found: warn
