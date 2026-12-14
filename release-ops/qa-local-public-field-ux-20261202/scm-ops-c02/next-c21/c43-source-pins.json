@@ -1,0 +1,21 @@
+{
+  "patch_sha256": "911c1a796628c07054f79684fd8487e307772d83aa23d49405cd5f5efaf10a30",
+  "changed": {
+    "assets/staff-app/public-device.js": {
+      "before": "df284dd4c207831d4344c9afa621bf1525039fb392a370d3074fd4f4deb8c728",
+      "after": "b2a49aee18a4bbdeb6bb3b694b481dec6d78b38f7d3bf0efd89a682f36689288"
+    },
+    "src/Http/PublicHttpKernel.php": {
+      "before": "849883dc57c2d93bf1a1d93b151218a298916a4f6b62503d3638d549e74a971a",
+      "after": "8559f9d1034af66900dbc632e5b4c70e25c4b651e13d5e9f4dade2675da670ac"
+    },
+    "src/Http/RealtimeHttpAdapter.php": {
+      "before": "8e6ddf8d46f71107e49207890f8bb81bd4fc959dce7d9974e6f014242283ae48",
+      "after": "54575a7ab074daefd7d2806c5fec1d0d3f72aea71ad56e3c9459effc1b6d3048"
+    },
+    "src/Remote/RemoteStaffPageRenderer.php": {
+      "before": "3f652f045b32a00f3ac74d127a675b2bba37df14b3f660c29f07112772344899",
+      "after": "f71ce30e8ad9dda88c499be2eb3e800273fe1e94a25a4343b84039680ea43868"
+    }
+  }
+}
