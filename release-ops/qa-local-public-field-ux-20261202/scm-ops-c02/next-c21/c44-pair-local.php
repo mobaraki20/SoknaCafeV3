@@ -21,6 +21,9 @@ if($mode==='pair'){
  $out=$core->publicReenrollment()->initialPair('http://127.0.0.1:18080',$code,'C44 disposable pairing',$uid);
  need(($out['ok']??false)===true,'real_pair');
  $result=['paired'=>true,'installation_id'=>$install,'projection_id'=>'user:'.$uid];
+}elseif($mode==='heartbeat'){
+ $v=$core->publicEdgePublisher()->syncHeartbeat(8);$q=$pdo->query("SELECT last_http_status,detail_json FROM public_sync_state WHERE channel='heartbeat'")->fetch(PDO::FETCH_ASSOC);$detail=json_decode((string)($q['detail_json']??''),true);
+ $result=['success'=>(bool)($v['success']??false),'http_status'=>(int)($q['last_http_status']??0),'code'=>(string)($detail['code']??'')];
 }elseif($mode==='sync'){
  need($core->publicEdgeSyncClient()->publicBaseUrl()==='http://127.0.0.1:18080'&&$core->publicEdgeSyncClient()->configured(),'paired_fixture_only');
  $port=(int)file_get_contents($r.'/c44-bridge/port');need($port>1024&&$port<=65535,'fixture_bridge_port');

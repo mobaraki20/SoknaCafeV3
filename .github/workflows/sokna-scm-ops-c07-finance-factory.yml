@@ -1574,8 +1574,71 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-  notification-c44-pair-integration:
+  notification-c44-version-proof:
     if: contains(github.event.head_commit.message, '[c44-pair-integration]')
+    name: Confirm exact HN3 version overflow and compose bounded metadata correction
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+      C44_DIAGNOSTIC_ONLY: 'YES'
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49384247609
+          name: SCM-OPS-C39-HN3-CUMULATIVE-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hn3
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49414648967
+          name: SCM-OPS-C43-KC-PUBLIC-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/kc
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Confirm exact signed heartbeat and actual SQLSTATE before metadata correction
+        run: |
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c44-pair-integration.py
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/c44-hn3-identity.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C44-ORIGINAL-HN3-VERSION-DEFECT-RECEIPT-ONLY
+          path: ${{ runner.temp }}/c44-pair-receipts/
+          if-no-files-found: warn
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C44-HN3-SHORT-IDENTITY-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/hn3-short/
+          if-no-files-found: error
+          retention-days: 90
+  notification-c44-identity-existing-factory:
+    needs: notification-c44-version-proof
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SCM-OPS-C44-HN3-SHORT-IDENTITY-EXACT-CANDIDATE
+  notification-c44-pair-integration:
+    needs: [notification-c44-version-proof, notification-c44-identity-existing-factory]
     name: Exact HN3 and KC signed product relay and HTTPS sender boundary
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -1606,6 +1669,14 @@ jobs:
           name: SCM-OPS-C43-KC-PUBLIC-EXACT-CANDIDATE
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/kc
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C44-HN3-SHORT-IDENTITY-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/hn3-short
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          path: ${{ runner.temp }}/c44-gate
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'

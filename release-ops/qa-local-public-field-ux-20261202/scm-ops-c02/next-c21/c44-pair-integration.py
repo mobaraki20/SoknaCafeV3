@@ -26,7 +26,7 @@ def managed_same(d,root):return all((root/n).is_file() and (root/n).read_bytes()
 def start(args,name,cwd=None,env=None):
     f=(r/(name+'.log')).open('wb');p=subprocess.Popen(args,cwd=cwd,env=env,stdout=f,stderr=f);f.close();procs.append(p);return p
 def php(script,*args,stdin=None,ca=None):
-    cmd=['php','-d','error_reporting=-1','-d','display_errors=0','-d','log_errors=1']
+    cmd=['php','-d','error_reporting=-1','-d','display_errors=1','-d','log_errors=1']
     if ca:cmd+=['-d','openssl.cafile='+str(ca)]
     return subprocess.run(cmd+[str(script),*map(str,args)],input=stdin,capture_output=True,timeout=100)
 # Do not follow redirects or send any requests beyond this fixture.
@@ -50,10 +50,21 @@ def api(path,body=None,cookie=None):
     if status>=400:receipt['last_http_error']={'path':path.split('?')[0],'status':status,'code':str(d.get('error',''))[:100]};save()
     return status,d
 try:
-    h=(r/'hn3/LOCAL-231HN3-CUMULATIVE-HL-QA-NOT-INSTALL.zip').read_bytes();k=(r/'kc/PUBLIC-35KC-DEVICE-CLEAN-QA-NOT-INSTALL.zip').read_bytes()
-    ck(H(h)=='db9f436772b1832683f1014e0963a1bf5286a8bca2ddcde1083e6196ead21782' and H(k)=='beb2a0de7377060d142b13e34836dbcb10e614f7e45a48ebf34426f0dc34941d','exact_accepted_HN3_KC_bytes')
+    diag=os.getenv('C44_DIAGNOSTIC_ONLY')=='YES'
+    original=(r/'hn3/LOCAL-231HN3-CUMULATIVE-HL-QA-NOT-INSTALL.zip').read_bytes();k=(r/'kc/PUBLIC-35KC-DEVICE-CLEAN-QA-NOT-INSTALL.zip').read_bytes()
+    ck(H(original)=='db9f436772b1832683f1014e0963a1bf5286a8bca2ddcde1083e6196ead21782' and H(k)=='beb2a0de7377060d142b13e34836dbcb10e614f7e45a48ebf34426f0dc34941d','exact_original_HN3_KC_bytes')
+    old=readzip(original);om=json.loads(old['release-set.json']);oldweb=old['artifacts/local/web.zip'];ck(H(oldweb)=='4b1594e58a632e144271fd6ad26484f5df0cd96c8b528756392833429b74fa3e','original_web_pin')
+    if diag:h=original
+    else:
+        h=(r/'hn3-short/LOCAL-231HN3-C44-SHORT-IDENTITY-QA-NOT-INSTALL.zip').read_bytes()
+        proof=json.loads((r/'hn3-short/source-receipt.json').read_text());gate=json.loads((r/'c44-gate/release-decision.json').read_text())
+        ck(H(h)==proof['sha256'] and proof['original_sha256']==H(original) and H(h) in gate['candidate_zip_sha256'] and gate['factory_validated_same_zip'] and not gate['production_authorized'],'exact_short_identity_same_run_factory_candidate')
     outer=readzip(h);m=json.loads(outer['release-set.json']);web=outer['artifacts/local/web.zip']
-    ck(m['status']=='QA_ONLY_NOT_INSTALL' and not m['for_install'] and not m['production_pass'] and m['signature'] is None and H(web)=='4b1594e58a632e144271fd6ad26484f5df0cd96c8b528756392833429b74fa3e','HN3_quarantine_and_web_pin')
+    ck(m['status']=='QA_ONLY_NOT_INSTALL' and not m['for_install'] and not m['production_pass'] and m['signature'] is None and H(web)==m['artifacts']['local-web']['sha256'],'HN3_quarantine_and_web_pin')
+    if not diag:
+        a,b=readzip(oldweb),readzip(web)
+        ck(set(a)==set(b) and {n for n in a if a[n]!=b[n]}=={'VERSION.txt','resources/SHARED_STAFF_UI_MANIFEST.json'} and m['supported_baselines']==om['supported_baselines'] and m['database']==om['database'],'only_identity_metadata_changes')
+        ck(len(b['VERSION.txt'].decode().strip())<=64 and b['VERSION.txt'].decode().strip()==m['targets']['local']['version'],'short_identity_contract')
     local=readzip(web);public=readzip(k);lroot=r/'next-c21/HK';proot=r/'empty-public';storage=r/'private-public';storage.mkdir()
     write(local,lroot);write(public,proot)
     # Standard Setup fixture creation is required for this new cross-product test;
@@ -93,6 +104,11 @@ try:
         return json.loads(q.stdout)
     identity=local_call('pair',paircode.encode());del paircode
     ck(identity['paired'],'actual_Local_pairing_client')
+    if diag:
+        hb=local_call('heartbeat');ck(not hb['success'] and hb['http_status']==500 and hb['code']=='public_internal_error','actual_original_signed_heartbeat_HTTP500')
+        q=php(here/'c44-version-contract.php');ck(q.returncode==0,'actual_KC_ConnectivityService_version_contract');v=json.loads(q.stdout)
+        ck(v['status']=='CONFIRMED_EXACT_HN3_HEARTBEAT_VERSION_COLUMN_OVERFLOW' and v['sqlstate']=='22001' and v['driver_code']==1406 and v['short_version_roundtrip'] and v['diagnostic_rollback'],'actual_SQLSTATE_22001_and_exact_short_roundtrip')
+        receipt.update(status=v['status'],version_contract=v,original_hn3_sha256=H(original),kc_clean_sha256=H(k));save();print(receipt['status']);raise SystemExit(0)
     expected={'expected_installation_id':identity['installation_id'],'expected_projection_id':identity['projection_id']}
     ck(local_call('sync')['signed_sync'],'actual_signed_Local_sync_and_auth_projection')
     # Non-browser HTTP client uses the issued cookie only over loopback. Cookie policy unchanged.
