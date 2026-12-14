@@ -66,6 +66,10 @@ try:
     ck(seed.returncode==0 and b'PASS baseline actual setup' in seed.stdout,'actual_HL_setup_fixture')
     cfg=source.parent/'config.php'
     ck(cfg.is_file(),'actual_fixture_config')
+    # Same fixture configuration placement used by the accepted C33 direct test.
+    # Both extracted candidate roots have their real product-required parent config.
+    (target.parent/'config.php').write_bytes(cfg.read_bytes())
+    ck(H((target.parent/'config.php').read_bytes())==H(cfg.read_bytes()),'fixture_parent_config_contract')
     plan={'SourceFingerprint':f0,'TargetFingerprint':f1,'SourceHead':sorted(c0)[-1],'TargetHead':sorted(c1)[-1],'SourceCount':95,'TargetCount':97}
     def call(label,tgt,mode,p):
         # Same arguments and exact embedded code as RoutineLocalDatabase.Run.
@@ -74,21 +78,6 @@ try:
         raw=q.stdout.strip()
         info={'exit':q.returncode,'exact_sentinel':raw==b'SOKNA_DATABASE_OK','stdout_deprecation':b'Deprecated' in q.stdout,'stderr_deprecation':b'Deprecated' in q.stderr,'sentinel_present':b'SOKNA_DATABASE_OK' in q.stdout}
         receipt['helper_calls'][label]=info;save();return info
-    # Compare original target with patched target, with E_ALL and display_errors=1.
-    legacy=call('original_HN2_inspect',original,'inspect',plan)
-    if series=='8.5':
-        ck(legacy['exit']==0 and legacy['sentinel_present'] and legacy['stdout_deprecation'] and not legacy['exact_sentinel'],'actual_legacy_PHP85_contract_failure')
-    else:
-        ck(legacy['exit']==0 and legacy['exact_sentinel'],'actual_legacy_PHP83_baseline')
-    # Independently use original HL itself as helper code root, not as the normal target.
-    same={**plan,'TargetFingerprint':f0,'TargetHead':sorted(c0)[-1],'TargetCount':95}
-    oldcall=call('HL_same_root_inspect',source,'inspect',same)
-    ck(oldcall['exit']==0 and oldcall['sentinel_present'] and (oldcall['exact_sentinel']==(series=='8.3')),'actual_old_code_root_behavior')
-    for mode in ('inspect','preflight'):
-        x=call('patched_HN2_'+mode,target,mode,plan)
-        ck(x['exit']==0 and x['exact_sentinel'] and not x['stdout_deprecation'] and not x['stderr_deprecation'],'patched_target_'+mode+'_exact_contract')
-    bad=call('wrong_catalog_rejected',target,'inspect',{**plan,'SourceFingerprint':'invalid'})
-    ck(bad['exit']==66 and not bad['sentinel_present'],'catalog_guard_unchanged')
     # Test the real public setup connectivity function, plus native prepared
     # statements and buffered results on the actual product connection.
     witness=r/'c39-pdo-witness.php'
@@ -120,10 +109,26 @@ if($mode==='connection'){
     # Use patched client for read-only inspection; no operation on original HL files.
     before_db=php(witness,target,cfg,'digest')
     ck(before_db.returncode==0 and len(before_db.stdout.strip())==64 and not before_db.stderr,'actual_95_ledger_and_account_digest')
+    # Compare original target with patched target, with E_ALL and display_errors=1.
+    legacy=call('original_HN2_inspect',original,'inspect',plan)
+    if series=='8.5':
+        ck(legacy['exit']==0 and legacy['sentinel_present'] and legacy['stdout_deprecation'] and not legacy['exact_sentinel'],'actual_legacy_PHP85_contract_failure')
+    else:
+        ck(legacy['exit']==0 and legacy['exact_sentinel'],'actual_legacy_PHP83_baseline')
+    # Independently use original HL itself as helper code root, not as the normal target.
+    same={**plan,'TargetFingerprint':f0,'TargetHead':sorted(c0)[-1],'TargetCount':95}
+    oldcall=call('HL_same_root_inspect',source,'inspect',same)
+    ck(oldcall['exit']==0 and oldcall['sentinel_present'] and (oldcall['exact_sentinel']==(series=='8.3')),'actual_old_code_root_behavior')
+    for mode in ('inspect','preflight'):
+        x=call('patched_HN2_'+mode,target,mode,plan)
+        ck(x['exit']==0 and x['exact_sentinel'] and not x['stdout_deprecation'] and not x['stderr_deprecation'],'patched_target_'+mode+'_exact_contract')
+    bad=call('wrong_catalog_rejected',target,'inspect',{**plan,'SourceFingerprint':'invalid'})
+    ck(bad['exit']==66 and not bad['sentinel_present'],'catalog_guard_unchanged')
+
     conn=php(witness,target,cfg,'connection')
     ck(conn.returncode==0 and conn.stdout.strip()==b'C39_REAL_PDO_OK' and not conn.stderr,'actual_PDO_buffered_native_prepare_setup_connection')
     after_db=php(witness,target,cfg,'digest')
-    ck(after_db.returncode==0 and before_db.stdout==after_db.stdout,'readonly_connection_preserves_fixture_rows')
+    ck(after_db.returncode==0 and before_db.stdout==after_db.stdout,'readonly_helper_and_connection_preserve_fixture_rows')
     ck(snapshot(source)==before and snapshot(original)==original_before,'original_HL_and_HN2_web_bytes_unchanged')
     receipt['status']='PASS_REAL_PDO_AND_EXACT_R1_PHP_HELPER_CONTRACT_SCOPE'
     save()
