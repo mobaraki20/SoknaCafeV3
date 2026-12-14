@@ -58,7 +58,7 @@ try:
     else:
         h=(r/'hn3-short/LOCAL-231HN3-C44-SHORT-IDENTITY-QA-NOT-INSTALL.zip').read_bytes()
         proof=json.loads((r/'hn3-short/source-receipt.json').read_text());gate=json.loads((r/'c44-gate/release-decision.json').read_text())
-        ck(H(h)==proof['sha256'] and proof['original_sha256']==H(original) and H(h) in gate['candidate_zip_sha256'] and gate['factory_validated_same_zip'] and not gate['production_authorized'],'exact_short_identity_same_run_factory_candidate')
+        ck(H(h)=='67214a7f8042640a04f557ded2618e70763b3380998fa9adba94d8d95db2083c' and H(h)==proof['sha256'] and proof['original_sha256']==H(original) and H(h) in gate['candidate_zip_sha256'] and gate['factory_validated_same_zip'] and not gate['production_authorized'],'exact_short_identity_prior_factory_candidate')
     outer=readzip(h);m=json.loads(outer['release-set.json']);web=outer['artifacts/local/web.zip']
     ck(m['status']=='QA_ONLY_NOT_INSTALL' and not m['for_install'] and not m['production_pass'] and m['signature'] is None and H(web)==m['artifacts']['local-web']['sha256'],'HN3_quarantine_and_web_pin')
     if not diag:
@@ -126,12 +126,22 @@ try:
     def post(e):return api('/api/staff/realtime',e,cookie)
     def result(e):return api('/api/staff/realtime/result?'+urllib.parse.urlencode({'request_id':e['request_id'],**expected}),cookie=cookie)
     def finish(e,label):
-        for _ in range(7):
+        for i in range(7):
             v=local_call('exchange');st,q=result(e)
             if st==200 and q.get('terminal'):
                 ck(q['request_id']==e['request_id'] and q['state']=='committed',label+'_real_Local_commit')
-                if q.get('visibility',{}).get('visible') is True:return q
-            time.sleep(.1)
+                vis=q.get('visibility',{})
+                receipt.setdefault('visibility_observed',{})[label]={'state':vis.get('state'),'requirements':[{k:x.get(k) for k in ('model_key','required_sequence','current_sequence','satisfied')} for x in vis.get('requirements',[])],'exchange':v};save()
+                if vis.get('visible') is True:
+                    ck(True,label+'_actual_projection_visible');return q
+                # Exercise the normal periodic publisher for durable pending rows, not
+                # new invalidations, not a cursor override, and not a fabricated ACK.
+                periodic=local_call('periodic')
+                receipt['visibility_observed'][label]['periodic']=periodic;save()
+                st,q=result(e)
+                if st==200 and q.get('state')=='committed' and q.get('visibility',{}).get('visible') is True:
+                    ck(True,label+'_actual_projection_visible_after_periodic');return q
+            time.sleep(.5)
         raise RuntimeError(label+'_projection_or_commit_not_visible')
     pref=envelope('notification.preferences.save',dict(in_app_enabled=True,push_enabled=True,push_operations_enabled=True,push_management_enabled=True))
     st,d=post(pref);ck(st==202 and d['state']=='queued','preferences_real_Public_enqueue');finish(pref,'preferences')

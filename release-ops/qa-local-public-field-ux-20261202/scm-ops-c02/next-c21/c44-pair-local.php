@@ -40,6 +40,12 @@ if($mode==='pair'){
  $v=$core->publicEdgeRelay()->syncRealtimeExchange(8,8,(int)floor(microtime(true)*1000)+18000);
  need(($v['success']??false)===true&&($v['configured']??false)===true&&($v['protocol']??null)===2,'actual_realtime_v2');
  $result=['processed'=>(int)($v['processed']??0),'acked'=>(int)($v['acked']??0),'pending_acks'=>(int)($v['pending_acks']??0),'flush_success'=>(bool)($v['commit_flush']['success']??false)];
+}elseif($mode==='periodic'){
+ // The existing scheduled replication lane processes actual durable pending models.
+ // Do not seed an event, overwrite sequence state, or manufacture a Public receipt.
+ $v=$core->publicEdgePublisher()->syncProjectionModelsV2(250,4,4,(int)floor(microtime(true)*1000)+18000);
+ $attempted=[];foreach(($v['models']??$v['attempted']??[]) as $k=>$x){if(is_array($x))$attempted[$k]=['ok'=>(bool)($x['ok']??false),'error_code'=>(string)($x['error_code']??'')];}
+ $result=['success'=>(bool)($v['success']??false),'attempted_models'=>(int)($v['attempted_models']??0),'delivered_events'=>(int)($v['delivered_events']??0),'models'=>$attempted,'keys'=>array_keys($v)];
 }elseif($mode==='owner'){
  $result=owners($pdo,$hash,$uid);
 }elseif($mode==='queue'){
