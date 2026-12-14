@@ -64,6 +64,12 @@ try:
     # Original HL setup is only a disposable baseline fixture, not a new clean acceptance.
     seed=php(here/'next-db-setup.php',target,source,out)
     ck(seed.returncode==0 and b'PASS baseline actual setup' in seed.stdout,'actual_HL_setup_fixture')
+    installed=snapshot(source)
+    receipt['setup_extra_paths']=sorted(set(installed)-set(before))
+    receipt['setup_managed_changes']=sorted(n for n,v in before.items() if installed.get(n)!=v)
+    ck(receipt['setup_extra_paths']==['.sokna-installation.json'] and not receipt['setup_managed_changes'],'standard_setup_adds_only_binding_preserves_managed_bytes')
+    binding=json.loads((source/'.sokna-installation.json').read_bytes())
+    ck(binding['format']=='sokna-local-installation-binding-v1' and binding['web_version']==hl['targets']['local']['version'] and bool(binding['installation_id']),'standard_fixture_binding_valid')
     cfg=source.parent/'config.php'
     ck(cfg.is_file(),'actual_fixture_config')
     # Same fixture configuration placement used by the accepted C33 direct test.
@@ -89,7 +95,7 @@ require $target.'/bootstrap.php';require_once $target.'/src/Setup/BrowserSetupSe
 $cfg=require $config;
 if(($cfg['db']['host']??null)!=='127.0.0.1'||($cfg['db']['name']??null)!=='sokna_c21_notification')exit(3);
 $p=\Sokna\Local\Core\Database::connect(\Sokna\Local\Core\Config::fromArray($cfg));
-if((int)$p->query('SELECT COUNT(*) FROM schema_migrations')->fetchColumn()!==95)exit(4);
+if((int)$p->query('SELECT COUNT(*) FROM schema_migrations')->fetchColumn()!==($mode==='accounts-after'?97:95))exit(4);
 if((int)$p->query("SELECT COUNT(*) FROM schema_migration_statements WHERE state<>'applied'")->fetchColumn()!==0)exit(5);
 if($p->getAttribute(PDO::ATTR_EMULATE_PREPARES)||$p->getAttribute(PDO::ATTR_ERRMODE)!==PDO::ERRMODE_EXCEPTION||$p->query('SELECT @@session.time_zone')->fetchColumn()!=='+03:30')exit(6);
 $s=$p->prepare('SELECT ? AS witness UNION ALL SELECT ?');$s->execute([17,19]);
@@ -102,7 +108,8 @@ if($mode==='connection'){
  echo 'C39_REAL_PDO_OK';
 }else{
  // Fixture-only digest, held in memory and never included in the receipt.
- $rows=[];foreach(['schema_migrations','schema_migration_statements','users','personnel'] as $t){$v=$p->query('SELECT * FROM '.$t)->fetchAll(PDO::FETCH_ASSOC);$v=array_map('serialize',$v);sort($v,SORT_STRING);$rows[$t]=$v;}
+ $tables=str_starts_with($mode,'accounts-')?['users','personnel','remote_user_credentials','user_capabilities','user_preparation_areas','items','categories']:['schema_migrations','schema_migration_statements','users','personnel'];
+ $rows=[];foreach($tables as $t){$v=$p->query('SELECT * FROM '.$t)->fetchAll(PDO::FETCH_ASSOC);$v=array_map('serialize',$v);sort($v,SORT_STRING);$rows[$t]=$v;}
  echo hash('sha256',serialize($rows));
 }
 """,encoding='utf-8')
@@ -129,8 +136,22 @@ if($mode==='connection'){
     ck(conn.returncode==0 and conn.stdout.strip()==b'C39_REAL_PDO_OK' and not conn.stderr,'actual_PDO_buffered_native_prepare_setup_connection')
     after_db=php(witness,target,cfg,'digest')
     ck(after_db.returncode==0 and before_db.stdout==after_db.stdout,'readonly_helper_and_connection_preserve_fixture_rows')
-    ck(snapshot(source)==before and snapshot(original)==original_before,'original_HL_and_HN2_web_bytes_unchanged')
-    receipt['status']='PASS_REAL_PDO_AND_EXACT_R1_PHP_HELPER_CONTRACT_SCOPE'
+    ck(snapshot(source)==installed and snapshot(original)==original_before,'original_HL_installed_binding_and_HN2_web_bytes_unchanged_after_readonly')
+    # Exercise the unchanged embedded apply operation on the disposable
+    # already-qualified HL schema only, never a package admission/slot switch.
+    account_before=php(witness,target,cfg,'accounts-before')
+    ck(account_before.returncode==0 and len(account_before.stdout.strip())==64 and not account_before.stderr,'actual_preservation_digest_before_forward')
+    cfg_pin=H(cfg.read_bytes());target_pin=snapshot(target)
+    result=call('patched_HN2_apply',target,'apply',plan)
+    ck(result['exit']==0 and result['exact_sentinel'] and not result['stdout_deprecation'] and not result['stderr_deprecation'],'actual_R1_helper_forward_migration')
+    account_after=php(witness,target,cfg,'accounts-after')
+    ck(account_after.returncode==0 and account_after.stdout==account_before.stdout and not account_after.stderr,'ledger_97_and_account_catalog_preserved')
+    repeat=call('patched_HN2_apply_retry',target,'apply',plan)
+    ck(repeat['exit']==0 and repeat['exact_sentinel'] and not repeat['stdout_deprecation'] and not repeat['stderr_deprecation'],'actual_R1_helper_forward_idempotent')
+    again=php(witness,target,cfg,'accounts-after')
+    ck(again.returncode==0 and again.stdout==account_before.stdout,'forward_retry_preserves_account_catalog')
+    ck(H(cfg.read_bytes())==cfg_pin and snapshot(source)==installed and snapshot(original)==original_before and snapshot(target)==target_pin,'all_web_config_binding_bytes_unchanged_after_forward')
+    receipt['status']='PASS_REAL_PDO_AND_EXACT_R1_PHP_HELPER_READONLY_FORWARD_SCOPE'
     save()
     print(receipt['status'],receipt['php_version'])
 except Exception:
