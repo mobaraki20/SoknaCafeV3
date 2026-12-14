@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -1075,4 +1075,58 @@ jobs:
         with:
           name: SCM-OPS-C32-HN2-CLAIM-FENCE-QA
           path: ${{ runner.temp }}/next-proof/
+          if-no-files-found: warn
+
+  notification-c33-cumulative:
+    if: contains(github.event.head_commit.message, '[c33-hn2-cumulative]')
+    name: Exact cumulative HL to HN2 direct migration QA
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+    services:
+      db:
+        image: mariadb:11.4.12
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49089998303
+          name: SCM-OPS-C24-PURCHASE-LOCAL-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hl
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49179015966
+          name: SCM-OPS-C32-HN2-NOTIFICATION-FENCE-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hn2
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Compose cumulative package and admit direct migration with account preservation
+        run: |
+          set -euo pipefail
+          Q="release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21"
+          W="$RUNNER_TEMP/next-c21"
+          O="$RUNNER_TEMP/notification-c33-cumulative"
+          python "$Q/notification-cumulative-c33.py"
+          php -l "$Q/hn2-direct-c33.php"
+          php "$Q/next-db-setup.php" "$W/HK" "$W/base/HK" "$O"
+          php "$Q/hn2-direct-c33.php" "$W" "$O"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C33-HN2-CUMULATIVE-HL-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/notification-c33-cumulative/*
           if-no-files-found: warn
