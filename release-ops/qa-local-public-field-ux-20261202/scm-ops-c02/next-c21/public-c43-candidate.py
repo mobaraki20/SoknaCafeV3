@@ -23,7 +23,9 @@ for n,h in expected.items():
  d[n]=(w/n).read_bytes();assert H(d[n])==h['after']
  if n.endswith('.php'):subprocess.run(['php','-l',str(w/n)],check=True)
  else:subprocess.run(['node','--check',str(w/n)],check=True)
-version='3.0.0-g3.6-workspace.35kc-scm-ops-c43-device-reconciliation-qa-20261215';rid='sokna-public-35kc-scm-ops-c43-device-reconciliation-qa-20261215'
+version='3.0.0-g3.6-workspace.35kc-scm-ops-c43-device-qa-20261215';rid='sokna-public-35kc-scm-ops-c43-device-qa-20261215'
+# Existing Routine unified and Emergency v1 verifiers both enforce 64 ASCII characters.
+assert 1<=len(version)<=64 and all(c.isascii() and (c.isalnum() or c in '._+-') for c in version) and version[0].isalnum()
 d['VERSION.txt']=(version+'\n').encode()
 k='src/Update/emergency-owner-v1.json';o=json.loads(d[k]);assert o['sha256']==H(d['src/Update/EmergencyOwnerCandidate.php']);o['release_version']=version;d[k]=J(o)
 k='resources/release-identity-v1.json';i=json.loads(d[k]);ex=set(i['source']['digest_excludes']);tier='CONTROLLED_OPERATOR_FIELD_ACCEPTANCE_PENDING';i.update(version=version,release_set_id=rid,qualification={'tier':tier,'claim_rule':'QA only; exact native gates and separate controlled delivery required.'});i['baseline']['source_versions']=[origin['version']];i['source'].update(source_ref=os.environ['GITHUB_SHA'],managed_file_count=len(b.managed(d)),canonical_file_count=len(set(b.managed(d))-ex),canonical_tree_sha256=b.CANON(b.managed(d),ex));d[k]=J(i)
