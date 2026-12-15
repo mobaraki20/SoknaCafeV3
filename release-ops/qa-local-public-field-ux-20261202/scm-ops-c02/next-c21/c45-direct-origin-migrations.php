@@ -50,6 +50,13 @@ function snap(PDO $p,array $cols):array{
  }
  return ['digests'=>$s,'rows'=>$rows,'columns'=>$columnDigests,'counts'=>$counts];
 }
+// Historical 0053 and 0062 triggers generate report invalidations for each 0095 backfill.
+// Validate these tables separately, including exact preservation of all prior outbox rows.
+$projectionCols=array_intersect_key($cols,array_flip(['public_projection_outbox','public_projection_model_targets']));
+ck(count($projectionCols)===2,'projection_tables_present');
+$cols=array_diff_key($cols,$projectionCols);
+$oldOutbox=$p->query('SELECT * FROM public_projection_outbox ORDER BY sequence_id')->fetchAll(PDO::FETCH_ASSOC);
+$oldTargets=$p->query('SELECT * FROM public_projection_model_targets ORDER BY model_key')->fetchAll(PDO::FETCH_ASSOC);
 $before=snap($p,$cols);
 ck(count($cols)>100&&$before['rows']>100,'nonempty_actual_fixture_snapshot');
 $added=$m->migrate();
@@ -69,9 +76,25 @@ if($after!==$before){
  exit;
 }
 ck(true,'all_existing_business_columns_and_rows_preserved');
+$newOutbox=$p->query('SELECT * FROM public_projection_outbox ORDER BY sequence_id')->fetchAll(PDO::FETCH_ASSOC);
+ck(count($newOutbox)===count($oldOutbox)+2&&array_slice($newOutbox,0,count($oldOutbox))===$oldOutbox,'projection_outbox_old_rows_exact_plus_two');
+$events=array_slice($newOutbox,count($oldOutbox));
+foreach($events as $event)ck($event['event_type']==='accommodation_transfers.update'&&$event['aggregate_type']==='accommodation_transfers'&&$event['aggregate_id']==='*'&&$event['model_keys']==='reports'&&$event['delivered_at']===null&&(int)$event['attempt_count']===0,'expected_report_invalidation_only');
+$newTargets=$p->query('SELECT * FROM public_projection_model_targets ORDER BY model_key')->fetchAll(PDO::FETCH_ASSOC);
+ck(count($oldTargets)===count($newTargets),'projection_target_count_preserved');
+$reportTargetSeen=false;
+foreach($oldTargets as $i=>$row){
+ $after=$newTargets[$i];ck($row['model_key']===$after['model_key'],'projection_target_identity_preserved');
+ if($row['model_key']==='reports'){
+  ck((int)$after['last_sequence']===(int)end($events)['sequence_id']&&(int)$after['last_sequence']>(int)$row['last_sequence'],'report_watermark_advanced_to_last_invalidation');
+  $reportTargetSeen=true;
+ }else ck($after===$row,'other_model_targets_identical');
+}
+ck($reportTargetSeen,'reports_target_present');
+$projectionAfter=snap($p,$projectionCols);
 $q=$p->query("SELECT session_id,allocation_mode,active_session_guard,prepare_request_id FROM accommodation_transfers WHERE external_order_id LIKE 'qa-c45-legacy-%' ORDER BY external_order_id")->fetchAll(PDO::FETCH_ASSOC);
 ck(count($q)===2&&$q[0]['allocation_mode']==='legacy_full'&&$q[1]['allocation_mode']==='legacy_full'&&(int)$q[0]['active_session_guard']===$ids[0]&&$q[1]['active_session_guard']===null&&$q[0]['prepare_request_id']===null&&$q[1]['prepare_request_id']===null,'legacy_open_and_resolved_transfer_backfill');
 $q=$p->prepare('SELECT generation FROM notification_push_endpoint_owners WHERE endpoint_hash=? AND user_id=?');$q->execute([$h,$uid]);$generation=$q->fetchColumn();
 ck(is_string($generation)&&preg_match('/^[a-f0-9]{32}$/D',$generation),'legacy_endpoint_generation_backfilled');
-ck($m->migrate()===[]&&snap($p,$cols)===$before,'retry_idempotent_no_data_change');
-echo json_encode(['status'=>'PASS_DIRECT_SOURCE_MIGRATION','checks'=>$checks,'historical_count'=>94,'target_count'=>97,'existing_tables_compared'=>count($cols),'rows_compared'=>$before['rows'],'synthetic_legacy_transfers'=>2,'synthetic_endpoint_owner'=>1,'owner_updated_at_excluded'=>true,'php_version'=>PHP_VERSION,'database_version'=>$p->query('SELECT VERSION()')->fetchColumn(),'production_authorized'=>false],JSON_THROW_ON_ERROR);
+ck($m->migrate()===[]&&snap($p,$cols)===$before&&snap($p,$projectionCols)===$projectionAfter,'retry_idempotent_no_data_change');
+echo json_encode(['status'=>'PASS_DIRECT_SOURCE_MIGRATION','checks'=>$checks,'historical_count'=>94,'target_count'=>97,'existing_tables_compared'=>count($cols)+count($projectionCols),'projection_outbox_prior_rows'=>count($oldOutbox),'expected_report_invalidations'=>2,'projection_target_count'=>count($oldTargets),'rows_compared'=>$before['rows'],'synthetic_legacy_transfers'=>2,'synthetic_endpoint_owner'=>1,'owner_updated_at_excluded'=>true,'php_version'=>PHP_VERSION,'database_version'=>$p->query('SELECT VERSION()')->fetchColumn(),'production_authorized'=>false],JSON_THROW_ON_ERROR);
