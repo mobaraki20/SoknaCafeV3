@@ -14,7 +14,7 @@ $p->beginTransaction();
 try{
  $id=$p->query("SELECT id FROM notification_outbox WHERE event_key='qa.c35.legacy_sender' AND state='pending' FOR UPDATE")->fetchColumn();
  if(!$id)exit(92);
- file_put_contents($ready,'locked');
+ file_put_contents($ready,(string)$p->query('SELECT CONNECTION_ID()')->fetchColumn());
  $until=microtime(true)+120;
  while(!is_file($release)&&microtime(true)<$until)usleep(50000);
  if(!is_file($release))exit(93);
@@ -27,7 +27,7 @@ try{
     callback=r'''phase=>{
         if(command=="activate" && fault=="none" && phase=="ROUTINE_APACHE_STOP_INTENT"){
             if(DbScalar("SELECT IF(IS_USED_LOCK('__LOCK__') IS NULL,0,1)")!="1")throw new InvalidOperationException("C35_OLD_WORKER_NOT_ACTIVE_AT_STOP_INTENT");
-            if(DbScalar("SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB='sokna_r186_exact' AND INFO LIKE 'UPDATE notification_outbox%'")=="0")throw new InvalidOperationException("C35_OLD_WORKER_NOT_BLOCKED_AT_STOP_INTENT");
+            if(DbScalar("SELECT COUNT(*) FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX r ON r.trx_id=w.requesting_trx_id JOIN information_schema.INNODB_TRX b ON b.trx_id=w.blocking_trx_id JOIN information_schema.INNODB_LOCKS l ON l.lock_id=w.requested_lock_id WHERE r.trx_mysql_thread_id=IS_USED_LOCK('__LOCK__') AND b.trx_mysql_thread_id=__BLOCKER__ AND l.lock_table LIKE '%notification_outbox%'".Replace("__BLOCKER__",Environment.GetEnvironmentVariable("C49_BLOCKER_ID")!))=="0")throw new InvalidOperationException("C35_OLD_WORKER_NOT_BLOCKED_AT_STOP_INTENT");
             oldPids=ApachePids();
             if(oldPids.Length==0)throw new InvalidOperationException("C35_OLD_APACHE_NOT_RUNNING");
             File.WriteAllText(Environment.GetEnvironmentVariable("C35_LOCK_RELEASE")!,"release");
@@ -74,6 +74,8 @@ string DbScalar(string sql){
     $blocker=Start-Process $php -ArgumentList @('-c',('"'+(Join-Path $infra 'PHP/php.ini')+'"'),('"'+$guard+'"'),"$dbPort",('"'+$root+'"'),('"'+$readyFile+'"'),('"'+$env:C35_LOCK_RELEASE+'"')) -PassThru -NoNewWindow
     for($i=0;$i-lt100 -and !(Test-Path $readyFile);$i++){if($blocker.HasExited){break};Start-Sleep -Milliseconds 100}
     Need (Test-Path $readyFile) 'C35_FIXTURE_LOCK_NOT_HELD'
+    $env:C49_BLOCKER_ID=(Get-Content $readyFile -Raw).Trim()
+    Need ($env:C49_BLOCKER_ID -match '^[1-9][0-9]*$') 'C49_BLOCKER_CONNECTION_INVALID'
     $runtimeToken=(Get-Content (Join-Path $root 'Data/secrets/runtime-local.token') -Raw).Trim()
     Need ($runtimeToken.Length-gt20) 'C35_RUNTIME_TOKEN_MISSING'
     $worker=Start-Job -ArgumentList $runtimeToken -ScriptBlock {
@@ -88,18 +90,30 @@ string DbScalar(string sql){
     }
     try{
       $active=$false
-      for($i=0;$i-lt150;$i++){
-        if((C35Scalar "SELECT IF(IS_USED_LOCK('__LOCK__') IS NULL,0,1)")-eq'1' -and [int](C35Scalar "SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE DB='sokna_r186_exact' AND INFO LIKE 'UPDATE notification_outbox%'")-gt0){$active=$true;break}
+      for($i=0;$i-lt220;$i++){
+        if((C35Scalar "SELECT IF(IS_USED_LOCK('__LOCK__') IS NULL,0,1)")-eq'1' -and [int](C35Scalar ("SELECT COUNT(*) FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX r ON r.trx_id=w.requesting_trx_id JOIN information_schema.INNODB_TRX b ON b.trx_id=w.blocking_trx_id JOIN information_schema.INNODB_LOCKS l ON l.lock_id=w.requested_lock_id WHERE r.trx_mysql_thread_id=IS_USED_LOCK('__LOCK__') AND b.trx_mysql_thread_id=__BLOCKER__ AND l.lock_table LIKE '%notification_outbox%'".Replace('__BLOCKER__',$env:C49_BLOCKER_ID)))-gt0){$active=$true;break}
         if($worker.State -eq 'Completed' -or $worker.State -eq 'Failed'){break}
         Start-Sleep -Milliseconds 100
       }
-      if(!$active){$summary=Receive-Job $worker -ErrorAction SilentlyContinue; if($summary){$summary|Set-Content (Join-Path $env:RUNNER_TEMP 'c49-worker-diagnostic.json') -Encoding utf8NoBOM}}
+      if(!$active){
+        $d=@{status='FAILED_OLD_SENDER_LOCK_WITNESS';job_state=[string]$worker.State;runtime_lock=(C35Scalar "SELECT IF(IS_USED_LOCK('__LOCK__') IS NULL,0,1)");runtime_receipt_count=(C35Scalar "SELECT COUNT(*) FROM sokna_r186_exact.runtime_trigger_receipts WHERE request_id='qa-c35-legacy-sender'");runtime_receipt_state=(C35Scalar "SELECT COALESCE(MAX(state),'missing') FROM sokna_r186_exact.runtime_trigger_receipts WHERE request_id='qa-c35-legacy-sender'");actual_outbox_lock_wait=(C35Scalar ("SELECT COUNT(*) FROM information_schema.INNODB_LOCK_WAITS w JOIN information_schema.INNODB_TRX r ON r.trx_id=w.requesting_trx_id JOIN information_schema.INNODB_TRX b ON b.trx_id=w.blocking_trx_id JOIN information_schema.INNODB_LOCKS l ON l.lock_id=w.requested_lock_id WHERE r.trx_mysql_thread_id=IS_USED_LOCK('__LOCK__') AND b.trx_mysql_thread_id=__BLOCKER__ AND l.lock_table LIKE '%notification_outbox%'".Replace('__BLOCKER__',$env:C49_BLOCKER_ID)));total_db_lock_waits=(C35Scalar "SELECT COUNT(*) FROM information_schema.INNODB_LOCK_WAITS")}
+        $d|ConvertTo-Json -Compress|Set-Content (Join-Path $env:RUNNER_TEMP 'c49-worker-diagnostic.json') -Encoding utf8NoBOM
+      }
       Need $active 'C35_ACTUAL_HTTP_WORKER_NOT_BLOCKED'
       Run $harness (@('activate')+$args)
       Need (Test-Path (Join-Path $env:RUNNER_TEMP 'c35-quiescence-receipt.json')) 'C35_QUIESCENCE_WITNESS_MISSING'
     }finally{
       Set-Content $env:C35_LOCK_RELEASE 'release' -Encoding ascii
       if(!$blocker.WaitForExit(10000)){$blocker.Kill()}
+      if(!$active){
+        $null=Wait-Job $worker -Timeout 8
+        $summary=Receive-Job $worker -ErrorAction SilentlyContinue
+        $diag=Join-Path $env:RUNNER_TEMP 'c49-worker-diagnostic.json'
+        if(Test-Path $diag){$d=Get-Content $diag -Raw|ConvertFrom-Json -AsHashtable}else{$d=@{status='FAILED_OLD_SENDER_DIAGNOSTIC'}}
+        $d['final_job_state']=[string]$worker.State
+        if($summary){try{$d['http_response']=$summary|ConvertFrom-Json -AsHashtable}catch{$d['http_response']='unclassified'}}
+        $d|ConvertTo-Json -Depth 4 -Compress|Set-Content $diag -Encoding utf8NoBOM
+      }
       Remove-Job $worker -Force -ErrorAction SilentlyContinue
     }
     # Reuse the authentic runtime endpoint after activation, with a different

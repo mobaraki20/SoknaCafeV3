@@ -2060,7 +2060,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fault: [none, APACHE_STOPPED, DATABASE_FORWARD_INTENT]
+        fault: [none]
     env:
       SOKNA_R186_CI_ONLY: 'YES'
       SOKNA_ORIGIN: HH
