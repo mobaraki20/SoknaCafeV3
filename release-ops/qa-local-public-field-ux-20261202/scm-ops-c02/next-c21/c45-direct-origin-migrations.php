@@ -16,7 +16,12 @@ $uid=(int)$p->query("SELECT id FROM users WHERE username='c21-fixture-admin'")->
 ck($uid>0,'synthetic_admin_exists');
 $tables=$p->query('SELECT id FROM cafe_tables ORDER BY id LIMIT 2')->fetchAll(PDO::FETCH_COLUMN);
 $period=(int)$p->query('SELECT id FROM financial_periods ORDER BY id LIMIT 1')->fetchColumn();
-ck(count($tables)===2&&$period>0,'setup_tables_and_period_exist');
+ck(count($tables)===2,'setup_two_tables_exist');
+if($period===0){
+ $p->prepare("INSERT INTO financial_periods(title,start_date,end_date,opened_by_user_id) VALUES('Synthetic C45','2026-12-01','2026-12-31',?)")->execute([$uid]);
+ $period=(int)$p->lastInsertId();
+}
+ck($period>0,'synthetic_fixture_period_ready');
 $ids=[];
 foreach($tables as $i=>$tid){
  $p->prepare("INSERT INTO table_sessions(public_token,table_id,opened_by_user_id,business_date,business_shift_key,business_shift_label,business_cutoff_snapshot) VALUES(?,?,?,'2026-12-11','qa','QA','00:00')")->execute(['qa-c45-session-'.$i,(int)$tid,$uid]);
