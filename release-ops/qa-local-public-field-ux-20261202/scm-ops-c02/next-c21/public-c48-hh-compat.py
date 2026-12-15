@@ -2,7 +2,7 @@
 Only loopback disposable MariaDB/HTTP. No native Windows or installer invocation.
 No release candidate mutation, no physical device/Push.
 """
-import os,pathlib,hashlib,io,zipfile,json,subprocess,time,urllib.request,urllib.error,urllib.parse,datetime,uuid
+import os,pathlib,hashlib,io,zipfile,json,subprocess,time,urllib.request,urllib.error,urllib.parse,datetime,uuid,http.cookiejar
 P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
 assert os.getenv('GITHUB_ACTIONS')=='true' and os.getenv('RUNNER_ENVIRONMENT')=='github-hosted' and os.getenv('SOKNA_QA_DISPOSABLE')=='YES'
 assert os.getenv('QA_DB_PASSWORD')=='synthetic-cp116-ci-only'
@@ -28,7 +28,8 @@ def php(script,*args,stdin=None):
  return subprocess.run(['php','-d','error_reporting=-1','-d','display_errors=1',str(script),*map(str,args)],input=stdin,capture_output=True,timeout=100)
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):return None
-opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+jar=http.cookiejar.CookieJar()
+opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect(),urllib.request.HTTPCookieProcessor(jar))
 def request(path,body=None,cookie=None,form=False):
  assert path.startswith('/') and not path.startswith('//')
  headers={'Accept':'application/json'}
