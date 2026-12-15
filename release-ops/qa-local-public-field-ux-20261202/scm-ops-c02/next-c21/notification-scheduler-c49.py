@@ -56,19 +56,28 @@ s=s[:a]+r"""
    New-Service -Name SoknaRuntime -BinaryPathName ('"'+$exe+'" --config "'+$config+'"') -StartupType Automatic|Out-Null
    $created=$true
    Start-Service SoknaRuntime
-   $outbox=0;$projection=0;$count=0;$health=$null
+   $outbox=0;$projection=0;$projectionUnpaired=0;$projectionUnexpected=0;$count=0;$health=$null
    for($i=0;$i-lt60;$i++){
      $outbox=[int](Scalar "SELECT COUNT(*) FROM sokna_r186_exact.runtime_trigger_receipts WHERE runtime_instance_id='qa-c49-hn3-runtime' AND trigger_key='notifications.outbox' AND state='completed' AND request_id LIKE 'rt-%'")
      $projection=[int](Scalar "SELECT COUNT(*) FROM sokna_r186_exact.runtime_trigger_receipts WHERE runtime_instance_id='qa-c49-hn3-runtime' AND trigger_key='public.projection_sync' AND state='completed' AND request_id LIKE 'rt-%'")
+     # An unpaired Local must not silently report successful Public transmission.
+     # The exact HN3 handler returns public_not_configured on its control lane.
+     $projectionUnpaired=[int](Scalar "SELECT COUNT(*) FROM sokna_r186_exact.runtime_trigger_receipts WHERE runtime_instance_id='qa-c49-hn3-runtime' AND trigger_key='public.projection_sync' AND state='failed' AND request_id LIKE 'rt-%' AND JSON_UNQUOTE(JSON_EXTRACT(result_json,'$.control.error_code'))='public_not_configured' AND JSON_EXTRACT(result_json,'$.execution.worker_completed')=true")
+     $projectionUnexpected=[int](Scalar "SELECT COUNT(*) FROM sokna_r186_exact.runtime_trigger_receipts WHERE runtime_instance_id='qa-c49-hn3-runtime' AND trigger_key='public.projection_sync' AND state='failed' AND COALESCE(JSON_UNQUOTE(JSON_EXTRACT(result_json,'$.control.error_code')),'')<>'public_not_configured'")
+
      $count=[int](Scalar $countSql)
      try{$health=Get-Content (Join-Path $rt 'runtime-state.json') -Raw|ConvertFrom-Json}catch{}
-     if($outbox-ge2 -and $projection-ge1 -and $count-eq1 -and $health -and $health.scheduler_last_cycle_at){break}
+     if($outbox-ge2 -and $projectionUnpaired-ge1 -and $projectionUnexpected-eq0 -and $count-eq1 -and $health -and $health.scheduler_last_cycle_at){break}
      Start-Sleep -Seconds 1
    }
    Need ((Get-Service SoknaRuntime).Status-eq'Running') 'C49_RUNTIME_NOT_RUNNING'
-   Need ($outbox-ge2 -and $projection-ge1 -and $count-eq1) 'C49_NATURAL_SCHEDULER_NOT_QUALIFIED'
+   # Sanitized observation is written even when qualification is refused.
+   $diag=@{outbox_completed=$outbox;projection_completed=$projection;projection_expected_unpaired=$projectionUnpaired;projection_unexpected_failed=$projectionUnexpected;inbox_event_count=$count;actual_service_status=[string](Get-Service SoknaRuntime).Status}
+   if($health){$diag['runtime_version']=$health.runtime_version;$diag['scheduler_observed']=[bool]$health.scheduler_last_cycle_at;$diag['scheduler_error']=$health.scheduler_error;$diag['trigger_health']=$health.triggers}
+   $diag|ConvertTo-Json -Depth 7|Set-Content (Join-Path $env:RUNNER_TEMP 'c49-scheduler-observation.json') -Encoding utf8NoBOM
+   Need ($outbox-ge2 -and $projectionUnpaired-ge1 -and $projectionUnexpected-eq0 -and $count-eq1) 'C49_NATURAL_SCHEDULER_NOT_QUALIFIED'
    Need ($health -and $health.runtime_version-eq'1.0.7' -and $health.scheduler_last_cycle_at) 'C49_SCHEDULER_HEALTH'
-   @{status='PASS_EXACT_HN3_NATURAL_RUNTIME_SCHEDULER';target_version=$oldVersion;target_web_sha256=(Get-FileHash (Join-Path $expanded 'artifacts/local/web.zip')).Hash.ToLowerInvariant();runtime_sha256=$pin;runtime_version=$health.runtime_version;actual_scm_service=$true;natural_scheduler=$true;manual_trigger_count=0;outbox_completed=$outbox;projection_completed=$projection;inbox_event_count=$count;ledger=97;public_paired=$false;real_web_push=$false;disposable_only=$true;distribution_authorized=$false}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $env:RUNNER_TEMP 'c49-scheduler-receipt.json') -Encoding utf8NoBOM
+   @{status='PASS_EXACT_HN3_NATURAL_RUNTIME_SCHEDULER';target_version=$oldVersion;target_web_sha256=(Get-FileHash (Join-Path $expanded 'artifacts/local/web.zip')).Hash.ToLowerInvariant();runtime_sha256=$pin;runtime_version=$health.runtime_version;actual_scm_service=$true;natural_scheduler=$true;manual_trigger_count=0;outbox_completed=$outbox;projection_completed=$projection;projection_expected_unpaired=$projectionUnpaired;projection_unexpected_failed=$projectionUnexpected;paired_projection_transmission_verified=$false;inbox_event_count=$count;ledger=97;public_paired=$false;real_web_push=$false;disposable_only=$true;distribution_authorized=$false}|ConvertTo-Json -Depth 6|Set-Content (Join-Path $env:RUNNER_TEMP 'c49-scheduler-receipt.json') -Encoding utf8NoBOM
  }finally{
    if($created){Stop-Service SoknaRuntime -ErrorAction SilentlyContinue; & sc.exe delete SoknaRuntime|Out-Null}
  }

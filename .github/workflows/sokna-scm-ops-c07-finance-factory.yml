@@ -2553,13 +2553,14 @@ jobs:
         shell: pwsh
         run: |
           $r=Get-Content "$env:RUNNER_TEMP/c49-scheduler-receipt.json" -Raw|ConvertFrom-Json
-          if($r.status-ne'PASS_EXACT_HN3_NATURAL_RUNTIME_SCHEDULER' -or !$r.actual_scm_service -or !$r.natural_scheduler -or $r.manual_trigger_count-ne0 -or $r.outbox_completed-lt2 -or $r.projection_completed-lt1 -or $r.inbox_event_count-ne1 -or $r.ledger-ne97 -or $r.distribution_authorized){throw 'C49_SCHEDULER_RECEIPT_INVALID'}
+          if($r.status-ne'PASS_EXACT_HN3_NATURAL_RUNTIME_SCHEDULER' -or !$r.actual_scm_service -or !$r.natural_scheduler -or $r.manual_trigger_count-ne0 -or $r.outbox_completed-lt2 -or $r.projection_expected_unpaired-lt1 -or $r.projection_unexpected_failed-ne0 -or $r.paired_projection_transmission_verified -or $r.inbox_event_count-ne1 -or $r.ledger-ne97 -or $r.distribution_authorized){throw 'C49_SCHEDULER_RECEIPT_INVALID'}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: SCM-OPS-C49-HN3-NATURAL-SCHEDULER-RECEIPT-ONLY
           path: |
             ${{ runner.temp }}/c49-scheduler-receipt.json
+            ${{ runner.temp }}/c49-scheduler-observation.json
             ${{ runner.temp }}/seed-free-bridge-failure.txt
           if-no-files-found: warn
           retention-days: 90
