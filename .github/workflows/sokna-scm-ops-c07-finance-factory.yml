@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -1794,5 +1794,102 @@ jobs:
         with:
           name: SCM-OPS-C45-HH-HN3-DIRECT-ORIGIN-DB-RECEIPT-ONLY
           path: ${{ runner.temp }}/c45-origin-receipts/
+          if-no-files-found: warn
+          retention-days: 90
+
+  notification-c46-jx-kc-candidate:
+    if: contains(github.event.head_commit.message, '[c46-jx-kc-direct]')
+    name: Exact KC payload and JX-specific direct update envelope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47892289451
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49414648967
+          name: SCM-OPS-C43-KC-PUBLIC-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/kc
+      - name: Verify preservation and compose only new origin envelope
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c46-direct-candidate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C46-KC-DIRECT-JX-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/c46-public/
+          if-no-files-found: error
+          retention-days: 90
+  notification-c46-jx-kc-factory:
+    needs: notification-c46-jx-kc-candidate
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SCM-OPS-C46-KC-DIRECT-JX-EXACT-CANDIDATE
+  notification-c46-jx-kc-native:
+    needs: [notification-c46-jx-kc-candidate, notification-c46-jx-kc-factory]
+    name: Direct exact JX to KC Public transition, independent restore and no-backup refusal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [routine, emergency, routine-no-backup, emergency-no-backup]
+    env:
+      QA_ROUTE: ${{ matrix.route }}
+      SOKNA_QA_DISPOSABLE: 'YES'
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C46-KC-DIRECT-JX-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          path: ${{ runner.temp }}/gate
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47892289451
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx
+      - name: Native PHP 8.3 and MariaDB
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl php8.3-xml mariadb-client
+          php8.3 -r 'if(!extension_loaded("zlib"))exit(2);'
+      - name: Existing native Public package gates on exact JX origin
+        run: |
+          set -euo pipefail
+          if [[ "$QA_ROUTE" == *-no-backup ]]; then
+            export QA_REFUSE_BACKUP=1
+            export QA_ROUTE="${QA_ROUTE%-no-backup}"
+          fi
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c46-prepare-native.py
+          source "$GITHUB_ENV"
+          export UPDATE_SHA
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_transition_ka_c07.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C46-JX-KC-${{ matrix.route }}-RECEIPT-ONLY
+          path: ${{ runner.temp }}/transition-receipt.json
           if-no-files-found: warn
           retention-days: 90
