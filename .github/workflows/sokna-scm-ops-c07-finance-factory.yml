@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -1893,3 +1893,65 @@ jobs:
           path: ${{ runner.temp }}/transition-receipt.json
           if-no-files-found: warn
           retention-days: 90
+
+  notification-c46-version-negative-input:
+    if: contains(github.event.head_commit.message, '[c46-version-negative]')
+    name: Historical 71-character KC exact QA input for fail-closed regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49413933362
+          name: SCM-OPS-C43-KC-PUBLIC-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: historical-rejected
+      - name: Verify fixed historical negative input; do not rebuild or edit
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          p=pathlib.Path('historical-rejected');c=json.loads((p/'candidate-contract.json').read_bytes())
+          pins={'PUBLIC-35KC-DEVICE-CLEAN-QA-NOT-INSTALL.zip':'4c162993e51b7038a267257486bcb819ae44ef3977ba182582762a080900fd7d','PUBLIC-35KC-DEVICE-UPDATE-QA-NOT-INSTALL.zip':'b1ee86e1f6d7c42da7bd493f9b16d7d528f070f41c2eca62b28dc1138e336580'}
+          assert c['production_authorized'] is False and c['producer']['run_id']=='same_run'
+          assert {x['file']:x['sha256'] for x in c['packages']}==pins and all(len(x['version'])==71 for x in c['packages'])
+          for x in c['packages']+c['supporting_files']:
+              assert hashlib.sha256((p/x['file']).read_bytes()).hexdigest()==x['sha256']
+          assert {x.name for x in p.iterdir()}=={'candidate-contract.json'}|{x['file'] for x in c['packages']+c['supporting_files']}
+          print('PASS pinned historical long-version negative input, no install')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C43-KC-PUBLIC-EXACT-CANDIDATE
+          path: historical-rejected/
+          if-no-files-found: error
+          retention-days: 7
+  notification-c46-version-negative-factory:
+    needs: notification-c46-version-negative-input
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SCM-OPS-C43-KC-PUBLIC-EXACT-CANDIDATE
+  notification-c46-version-negative-decision:
+    if: always() && needs.notification-c46-version-negative-input.result == 'success'
+    needs: [notification-c46-version-negative-input, notification-c46-version-negative-factory]
+    name: Verify factory refused historical overlength input
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          path: decision
+      - name: Confirm no positive factory decision or operator package
+        env:
+          FACTORY_RESULT: ${{ needs.notification-c46-version-negative-factory.result }}
+        run: |
+          python3 - <<'PY'
+          import json,os,pathlib
+          d=json.loads(pathlib.Path('decision/release-decision.json').read_bytes())
+          assert os.environ['FACTORY_RESULT']=='failure'
+          assert d['factory_gate_status']=='failure' and d['factory_validated_same_zip'] is False
+          assert d['operator_package_created'] is False and d['production_authorized'] is False
+          print('PASS expected negative final decision; specific rejection code must be verified in actual gate log')
+          PY
