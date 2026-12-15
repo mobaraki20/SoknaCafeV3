@@ -40,13 +40,15 @@ foreach($tables as $t){
  $cols[$t]=$names;
 }
 function snap(PDO $p,array $cols):array{
- $rows=0;$s=[];
+ $rows=0;$s=[];$columnDigests=[];$counts=[];
  foreach($cols as $t=>$names){
   $fields=implode(',',array_map('ident',$names));
   $v=$p->query('SELECT '.$fields.' FROM '.ident($t))->fetchAll(PDO::FETCH_ASSOC);
-  $rows+=count($v);$v=array_map('serialize',$v);sort($v,SORT_STRING);$s[$t]=hash('sha256',serialize($v));
+  $rows+=count($v);$counts[$t]=count($v);
+  foreach($names as $n){$values=array_map(fn($row)=>serialize($row[$n]),$v);sort($values,SORT_STRING);$columnDigests[$t][$n]=hash('sha256',serialize($values));}
+  $v=array_map('serialize',$v);sort($v,SORT_STRING);$s[$t]=hash('sha256',serialize($v));
  }
- return ['digests'=>$s,'rows'=>$rows];
+ return ['digests'=>$s,'rows'=>$rows,'columns'=>$columnDigests,'counts'=>$counts];
 }
 $before=snap($p,$cols);
 ck(count($cols)>100&&$before['rows']>100,'nonempty_actual_fixture_snapshot');
@@ -56,7 +58,17 @@ ck($m->appliedVersions()===array_merge($history,$added),'all_historical_versions
 $afterLedger=$p->query('SELECT * FROM schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_ASSOC);
 ck(array_slice($afterLedger,0,94)===$ledger,'historical_ledger_rows_identical');
 ck((int)$p->query("SELECT COUNT(*) FROM schema_migration_statements WHERE state<>'applied'")->fetchColumn()===0,'no_pending_migration_statements');
-ck(snap($p,$cols)===$before,'all_existing_business_columns_and_rows_preserved');
+$after=snap($p,$cols);
+if($after!==$before){
+ $delta=[];
+ foreach($before['digests'] as $t=>$digest)if($after['digests'][$t]!==$digest){
+  $changed=[];foreach($before['columns'][$t] as $n=>$h)if($after['columns'][$t][$n]!==$h)$changed[]=$n;
+  $delta[]=['table'=>$t,'columns'=>$changed,'before_count'=>$before['counts'][$t],'after_count'=>$after['counts'][$t]];
+ }
+ echo json_encode(['status'=>'FAIL_PRESERVATION','checks'=>$checks,'historical_count'=>94,'target_count'=>97,'changed'=>$delta,'production_authorized'=>false],JSON_THROW_ON_ERROR);
+ exit;
+}
+ck(true,'all_existing_business_columns_and_rows_preserved');
 $q=$p->query("SELECT session_id,allocation_mode,active_session_guard,prepare_request_id FROM accommodation_transfers WHERE external_order_id LIKE 'qa-c45-legacy-%' ORDER BY external_order_id")->fetchAll(PDO::FETCH_ASSOC);
 ck(count($q)===2&&$q[0]['allocation_mode']==='legacy_full'&&$q[1]['allocation_mode']==='legacy_full'&&(int)$q[0]['active_session_guard']===$ids[0]&&$q[1]['active_session_guard']===null&&$q[0]['prepare_request_id']===null&&$q[1]['prepare_request_id']===null,'legacy_open_and_resolved_transfer_backfill');
 $q=$p->prepare('SELECT generation FROM notification_push_endpoint_owners WHERE endpoint_hash=? AND user_id=?');$q->execute([$h,$uid]);$generation=$q->fetchColumn();

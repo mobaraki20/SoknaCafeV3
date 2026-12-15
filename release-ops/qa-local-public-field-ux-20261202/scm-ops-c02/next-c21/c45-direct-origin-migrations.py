@@ -51,7 +51,7 @@ try:
   m=re.search(rb'RuntimeException: ([A-Za-z0-9_]+)',q.stdout+q.stderr)
   receipt['failure_class']=m.group(1).decode() if m else 'MIGRATION_OR_FIXTURE_FAILED'
   receipt['exit']=q.returncode;save();raise RuntimeError('DIRECT_ORIGIN_TEST_FAILED')
- v=json.loads(q.stdout);ck(v['status']=='PASS_DIRECT_SOURCE_MIGRATION' and v['historical_count']==94 and v['target_count']==97 and all(v['checks'].values()),'actual_direct_source_migration_and_data_preservation')
+ v=json.loads(q.stdout);receipt['db_receipt']=v;save();ck(v['status']=='PASS_DIRECT_SOURCE_MIGRATION' and v['historical_count']==94 and v['target_count']==97 and all(v['checks'].values()),'actual_direct_source_migration_and_data_preservation')
  ck(snapshot(source)==installed and snapshot(target)==newpin and H(cfg.read_bytes())==cfgsha and H((target.parent/'config.php').read_bytes())==cfgsha,'source_target_and_config_bytes_unchanged')
  receipt.update(status='PASS_DIRECT_HH_N08_SHORT_HN3_SOURCE_MIGRATION_SCOPE',hh_sha256=hhsha,hn3_sha256=hnsha,db_receipt=v,source_commit=os.environ['GITHUB_SHA']);save();print(receipt['status'],flush=True)
 finally:save()
