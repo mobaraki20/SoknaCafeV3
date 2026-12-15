@@ -136,9 +136,15 @@ jobs:
           raw=receipt.read_bytes()
           d=json.loads(raw)
           reviews=[]
+          def require_compatible_target_version(version):
+              # Public updater verifier and installation_heartbeats.local_version
+              # have a 64-character contract. Never truncate a release identity.
+              if not isinstance(version,str) or not 1<=len(version)<=64:
+                  raise ValueError('TARGET_VERSION_LENGTH_CONTRACT_1_TO_64')
           if d['profile']=='generic-static-v1':
               assert [p['sha256'] for p in d['package_inputs']]==d['candidate_zip_sha256']
               for p in d['package_inputs']:
+                  require_compatible_target_version(p['version'])
                   if p['kind'] not in ('local-update','public-update'):
                       continue
                   cmd=[sys.executable,'factory-tools/release-ops/qa-local-public-field-ux-20261202/native-qa-plan/check_native_qa_plan.py','review-update-input',str(pathlib.Path('actual-candidate')/p['file']),p['sha256'],p['kind'],'--candidate-receipt',str(receipt),'--receipt-sha256',hashlib.sha256(raw).hexdigest()]
