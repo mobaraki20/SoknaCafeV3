@@ -4,6 +4,7 @@ P=pathlib.Path;r=P(os.environ['RUNNER_TEMP']);here=P(__file__).parent
 assert os.environ['GITHUB_ACTIONS']=='true' and os.environ['RUNNER_ENVIRONMENT']=='github-hosted'
 sys.path.insert(0,str(here.parent.parent/'public-35jv-private-pair'))
 sys.path.insert(0,str(here.parent.parent/'public-exact-ci'))
+sys.path.insert(0,str(P('release-ops').resolve()))
 from prepare_transition_origin import preservation_contract,b
 H,J,T=b.H,b.J,b.TREE
 def pin(p,h):
@@ -31,6 +32,20 @@ change('// Only new finalizations need this network read. Recheck the fence afte
  const clockEpoch=(kind==='table_draft.finalize_atomic'||freshReprint)?await freshFinalizationClock(kind):null;""")
 change(' activeCommands.add(requestId);try{',""" if(kind==='hall.order_reprint'&&remembered.reused&&activeCommands.has(requestId)){const e=requestError('request_pending');e.request_id=requestId;e.unknown_outcome=true;e.blocked_before_send=true;throw e;}
  activeCommands.add(requestId);try{""")
+# Preserve the original Local idempotency key even when the operator retries
+# after an ambiguous response and the Hall UI supplies a new client request ID.
+change("function pendingCommand(kind,payload){", """function preparationReprintResource(p){const scope=String(p?.scope||'round');if(scope==='all'&&Number(p?.session_id)>0&&Number(p?.table_id)>0)return 'all:'+Number(p.session_id)+':'+Number(p.table_id);if(scope==='round'&&Number(p?.order_id)>0)return 'round:'+Number(p.order_id);return '';}
+function pendingPreparationReprint(p){const key=preparationReprintResource(p);return key?readLedger().find(row=>row.kind==='hall.order_reprint'&&row.prep_resource===key&&row.prep_payload)||null:null;}
+function pendingCommand(kind,payload){""")
+change("if(kind===reprintKind)row.settlement_id=", "if(kind==='hall.order_reprint')Object.assign(row,{prep_resource:preparationReprintResource(payload),prep_payload:JSON.parse(JSON.stringify(payload)),keep_until:Number.MAX_SAFE_INTEGER});if(kind===reprintKind)row.settlement_id=")
+# Store the exact original payload in the ledger, and reuse it after the clock
+# await as well (another click may have persisted the original meanwhile).
+change(" const freshReprint=kind==='hall.order_reprint'&&!pendingCommand(kind,payload).row;", """ if(kind==='hall.order_reprint'){const pending=pendingPreparationReprint(payload);if(pending)payload=pending.prep_payload;}
+ const freshReprint=kind==='hall.order_reprint'&&!pendingCommand(kind,payload).row;""")
+change(" const remembered=rememberCommand(kind,payload,clockEpoch),record=", """ if(kind==='hall.order_reprint'){const pending=pendingPreparationReprint(payload);if(pending)payload=pending.prep_payload;}
+ const remembered=rememberCommand(kind,payload,clockEpoch),record=""")
+# Existing background result reconciliation (GET only) can resolve a reprint.
+change("'settlement.discount_correction_abandon','settlement.account_preview_print','settlement.receipt_reprint'].includes(r.kind)", "'settlement.discount_correction_abandon','settlement.account_preview_print','settlement.receipt_reprint','hall.order_reprint'].includes(r.kind)")
 d[path]=s.encode()
 out=r/'c50-public';out.mkdir()
 tmp=r/'c50-transport.js';tmp.write_bytes(d[path]);subprocess.run(['node','--check',str(tmp)],check=True)
