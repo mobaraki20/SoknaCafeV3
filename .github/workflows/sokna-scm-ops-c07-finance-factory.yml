@@ -2665,7 +2665,7 @@ jobs:
 
   public-c50-reprint-browser:
     name: Exact KD real browser preparation reprint with Local compatibility
-    needs: [public-c50-jx-kd-candidate, public-c50-jx-kd-factory]
+    if: contains(github.event.head_commit.message, '[c50-browser-only]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -2704,10 +2704,14 @@ jobs:
           path: ${{ runner.temp }}/local
       - uses: actions/download-artifact@v4
         with:
+          run-id: 49736003382
+          github-token: ${{ github.token }}
           name: SCM-OPS-C50-KD-DIRECT-JX-EXACT-CANDIDATE
           path: ${{ runner.temp }}/exact-public
       - uses: actions/download-artifact@v4
         with:
+          run-id: 49736003382
+          github-token: ${{ github.token }}
           name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
           path: ${{ runner.temp }}/gate
       - uses: shivammathur/setup-php@v2

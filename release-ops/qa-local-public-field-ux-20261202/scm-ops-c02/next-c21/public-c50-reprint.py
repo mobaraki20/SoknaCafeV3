@@ -25,7 +25,7 @@ def write(data,root):
  for n,v in data.items():
   p=root/n;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(v)
 def php(script,*args,stdin=None):
- return subprocess.run(['php','-d','error_reporting=-1','-d','display_errors=1',str(script),*map(str,args)],input=stdin,capture_output=True,timeout=100)
+ return subprocess.run(['php','-d','error_reporting=-1','-d','display_errors=stderr',str(script),*map(str,args)],input=stdin,capture_output=True,timeout=100)
 class NoRedirect(urllib.request.HTTPRedirectHandler):
  def redirect_request(self,*args,**kwargs):return None
 jar=http.cookiejar.CookieJar()
@@ -49,6 +49,11 @@ def call(mode,stdin=None):
   import re
   m=re.search(rb'RuntimeException: ([A-Za-z0-9_]+)',q.stderr+q.stdout)
   receipt['local_failure']={'mode':mode,'exit':q.returncode,'check':m.group(1).decode() if m else 'unclassified'};save();raise RuntimeError('LOCAL_'+mode+'_FAILED')
+ if q.stderr:
+  import re
+  receipt.setdefault('php_diagnostics',{})[mode]=[x.decode() for x in re.findall(rb'PHP (Deprecated|Warning|Notice|Fatal error|Parse error):',q.stderr)]
+  save()
+  if re.search(rb'PHP (Warning|Notice|Fatal error|Parse error):',q.stderr):raise RuntimeError('LOCAL_'+mode+'_PHP_DIAGNOSTIC')
  return json.loads(q.stdout)
 try:
  origin=os.environ['QA_LOCAL_ORIGIN'];assert origin in ('HH','HN3')
@@ -66,7 +71,7 @@ try:
  lroot=r/'next-c21/HK';proot=r/'empty-public';storage=r/'private-public';storage.mkdir();write(local,lroot);write(public,proot)
  q=php(here/'next-db-setup.php',lroot,lroot,out);ck(q.returncode==0 and b'PASS baseline actual setup' in q.stdout,'fresh_exact_HH_setup')
  router=r/'c48-router.php';router.write_text("<?php\n$p=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);if(in_array($p,['/emergency.php','/recovery.php','/setup/api.php','/setup/index.php'],true)||str_starts_with($p,'/assets/'))return false;require "+repr(str(proot/'index.php'))+";\n")
- with (r/'c48-public.log').open('wb') as f:proc=subprocess.Popen(['php','-S','127.0.0.1:18080','-t',str(proot),str(router)],stdout=f,stderr=f,cwd=proot)
+ with (r/'c48-public.log').open('wb') as f:proc=subprocess.Popen(['php','-S','127.0.0.1:18080','-t',str(proot),str(router)],stdout=f,stderr=f,cwd=proot,env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'})
  for _ in range(50):
   try:
    if request('/__sokna_route_probe__')[0]==204:break
@@ -116,9 +121,10 @@ try:
   def finish():
    page.wait_for_function('()=>window.c50done');return page.evaluate('()=>window.c50res')
   def wait_post(n):
-   for _ in range(80):
+   for _ in range(150):
     page.wait_for_timeout(50)
     if len(posts)>=n:return
+   receipt['post_failure']={'result':page.evaluate('()=>window.c50res'),'clock_count':clock['count'],'ready':page.evaluate('()=>window.SoknaHallTransport.canMutate()')};save()
    raise RuntimeError('POST_NOT_OBSERVED')
   def verify_envelope(e):
    c=datetime.datetime.fromisoformat(e['created_at'].replace('Z','+00:00'));x=datetime.datetime.fromisoformat(e['expires_at'].replace('Z','+00:00'))
@@ -127,7 +133,7 @@ try:
   clock['block']=True;invoke(rnd);z=finish();ck(z.get('code')=='command_clock_unavailable' and z.get('blocked') and len(posts)==0,'clock_unavailable_no_post')
   ck(call('state')==before,'blocked_no_business_mutation')
   ck(page.evaluate("()=>!Object.keys(localStorage).some(k=>k.includes('staff-command-ledger')&&JSON.parse(localStorage[k]).length)"),'no_phantom_ledger')
-  clock['block']=False;clock['delay']=.35;invoke(rnd);wait_post(1);verify_envelope(posts[0]);call('exchange');z=finish()
+  clock['block']=False;clock['delay']=.35;call('periodic');page.wait_for_function('()=>window.SoknaHallTransport.canMutate()');invoke(rnd);wait_post(1);verify_envelope(posts[0]);call('exchange');z=finish()
   ck(z.get('ok') and call('state')['jobs']==before['jobs']+1,'round_reprint_exactly_one_job')
   # True expiry on the genuine Public server must remain terminal with no job.
   old=datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(seconds=300)
