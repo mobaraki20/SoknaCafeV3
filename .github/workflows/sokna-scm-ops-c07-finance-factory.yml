@@ -2730,7 +2730,7 @@ jobs:
           retention-days: 90
 
   public-c50-mixed-php:
-    name: Exact HH PHP 8.2.34 / KD PHP 8.3 temporary compatibility
+    name: HH PHP 8.2.36 family / KD PHP 8.3 compatibility (not exact field patch)
     if: contains(github.event.head_commit.message, '[c50-mixed-php]')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -2789,7 +2789,7 @@ jobs:
           coverage: none
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2.34'
+          php-version: '8.2.36'
           extensions: pdo_mysql, mbstring, gd, curl, zip
           coverage: none
       - run: python -m pip install playwright

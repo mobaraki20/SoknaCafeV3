@@ -59,7 +59,7 @@ def call(mode,stdin=None):
 try:
  origin=os.environ['QA_LOCAL_ORIGIN'];assert origin in ('HH','HN3')
  if os.getenv('QA_MIXED_PHP')=='YES':
-  ck(subprocess.check_output(['php','-r','echo PHP_VERSION;'],text=True)=='8.2.34','local_php_exact_8234')
+  ck(subprocess.check_output(['php','-r','echo PHP_VERSION;'],text=True)=='8.2.36','local_php_lab_8236_not_field_8234')
   ck(subprocess.check_output([public_php,'-r','echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;'],text=True)=='8.3','public_php_83')
  if origin=='HH':
   h=exact('local','LOCAL-231HH-N08-CONTROLLED-UNIVERSAL-INSTALLABLE.zip','c82eb662b05ec096b6151fdc4e116927aa20eb7a417df514ea57b080acd18e4b');ledger=94
