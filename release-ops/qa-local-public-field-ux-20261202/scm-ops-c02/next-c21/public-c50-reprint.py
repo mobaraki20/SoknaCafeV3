@@ -10,6 +10,7 @@ r=P(os.environ['RUNNER_TEMP']).resolve();here=P(__file__).resolve().parent
 out=r/'c50-reprint-receipts';out.mkdir();os.umask(0o077)
 receipt={'status':'FAIL','scope':'EXACT_C50_REPRINT_BROWSER_DB','source_commit':os.environ['GITHUB_SHA'],'checks':{},'native_windows':'NOT_RUN','real_device':False,'real_push':False,'distribution_authorized':False}
 proc=None
+public_php=os.getenv('QA_PUBLIC_PHP','php')
 def save(): (out/'compatibility.json').write_text(json.dumps(receipt,indent=2))
 def ck(value,name):
  receipt['checks'][name]=bool(value);save()
@@ -57,6 +58,9 @@ def call(mode,stdin=None):
  return json.loads(q.stdout)
 try:
  origin=os.environ['QA_LOCAL_ORIGIN'];assert origin in ('HH','HN3')
+ if os.getenv('QA_MIXED_PHP')=='YES':
+  ck(subprocess.check_output(['php','-r','echo PHP_VERSION;'],text=True)=='8.2.34','local_php_exact_8234')
+  ck(subprocess.check_output([public_php,'-r','echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;'],text=True)=='8.3','public_php_83')
  if origin=='HH':
   h=exact('local','LOCAL-231HH-N08-CONTROLLED-UNIVERSAL-INSTALLABLE.zip','c82eb662b05ec096b6151fdc4e116927aa20eb7a417df514ea57b080acd18e4b');ledger=94
  else:
@@ -71,7 +75,7 @@ try:
  lroot=r/'next-c21/HK';proot=r/'empty-public';storage=r/'private-public';storage.mkdir();write(local,lroot);write(public,proot)
  q=php(here/'next-db-setup.php',lroot,lroot,out);ck(q.returncode==0 and b'PASS baseline actual setup' in q.stdout,'fresh_exact_HH_setup')
  router=r/'c48-router.php';router.write_text("<?php\n$p=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);if(in_array($p,['/emergency.php','/recovery.php','/setup/api.php','/setup/index.php'],true)||str_starts_with($p,'/assets/'))return false;require "+repr(str(proot/'index.php'))+";\n")
- with (r/'c48-public.log').open('wb') as f:proc=subprocess.Popen(['php','-S','127.0.0.1:18080','-t',str(proot),str(router)],stdout=f,stderr=f,cwd=proot,env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'})
+ with (r/'c48-public.log').open('wb') as f:proc=subprocess.Popen([public_php,'-S','127.0.0.1:18080','-t',str(proot),str(router)],stdout=f,stderr=f,cwd=proot,env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'})
  for _ in range(50):
   try:
    if request('/__sokna_route_probe__')[0]==204:break
@@ -154,7 +158,7 @@ try:
   ck(after['ledger']==ledger,'migration_ledger_unchanged')
   browser.close()
  ck(all((lroot/n).read_bytes()==v for n,v in local.items()) and all((proot/n).read_bytes()==v for n,v in public.items()),'all_exact_product_files_unchanged')
- receipt.update(status='PASS_C50_REAL_PREPARATION_REPRINT',origin=origin,local_web_sha256=H(web),kd_clean_sha256=H(k),direct_update_sha256=H(u),php_version=subprocess.check_output(['php','-r','echo PHP_VERSION;'],text=True),physical_print=False);receipt.pop('last_http_error',None);save();print(receipt['status'],len(receipt['checks']))
+ receipt.update(status='PASS_C50_REAL_PREPARATION_REPRINT',origin=origin,local_web_sha256=H(web),kd_clean_sha256=H(k),direct_update_sha256=H(u),php_version=subprocess.check_output(['php','-r','echo PHP_VERSION;'],text=True),public_php_version=subprocess.check_output([public_php,'-r','echo PHP_VERSION;'],text=True),physical_print=False);receipt.pop('last_http_error',None);save();print(receipt['status'],len(receipt['checks']))
 
 finally:
  save()
