@@ -2662,3 +2662,66 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
+
+  public-c50-reprint-browser:
+    name: Exact KD real browser preparation reprint with Local compatibility
+    needs: [public-c50-jx-kd-candidate, public-c50-jx-kd-factory]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        origin: [HH, HN3]
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+      QA_LOCAL_ORIGIN: ${{ matrix.origin }}
+      QA_DB_PASSWORD: synthetic-cp116-ci-only
+    services:
+      db:
+        image: mariadb:11.4.14
+        env:
+          MARIADB_ROOT_PASSWORD: synthetic-cp116-ci-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        if: matrix.origin == 'HH'
+        with:
+          run-id: 48775145977
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/local
+      - uses: actions/download-artifact@v4
+        if: matrix.origin == 'HN3'
+        with:
+          run-id: 49546172920
+          name: SCM-OPS-C46-HN3-DIRECT-HH-STATIC-QA
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/local
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C50-KD-DIRECT-JX-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          path: ${{ runner.temp }}/gate
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5.13'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - run: python -m pip install playwright
+      - run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c50-reprint.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C50-KD-REPRINT-${{ matrix.origin }}-RECEIPT-ONLY
+          path: ${{ runner.temp }}/c50-reprint-receipts/
+          if-no-files-found: warn
+          retention-days: 90
+

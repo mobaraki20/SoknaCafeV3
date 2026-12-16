@@ -9,7 +9,7 @@ t=r/'exact-public';g=r/'gate';rec=json.loads((t/'source-receipt.json').read_byte
 assert rec['source_commit']==os.environ['GITHUB_SHA'] and rec['status']=='EXACT_C50_KD_PAYLOAD_DIRECT_JX_ENVELOPE_QA_ONLY' and rec['migration_count']==13 and len(rec['product_changes'])==1 and not rec['production_authorized']
 run=os.environ['GITHUB_RUN_ID'];assert gate['factory_validated_same_zip'] and not gate['production_authorized'] and str(gate['factory_gate_run_id'])==str(gate['producer_run_id'])==run
 o=r/'jx/PUBLIC-35JX-CLEAN-QA-NOT-INSTALL.zip';u=t/rec['target_file'];oh='080d62d0288afa345754bd891a0f356b437bf8839bd1c1949a2b7cebc5756cae';uh=rec['target_sha256']
-assert rec['origin_zip_sha256']==oh and gate['candidate_zip_sha256']==[uh]
+assert rec['origin_zip_sha256']==oh and set(gate['candidate_zip_sha256'])=={uh,rec['clean_sha256']}
 for p,h in [(u,uh),(o,oh)]:assert H(p.read_bytes())==h and zipfile.ZipFile(p).testzip() is None
 old=b.readzip(o.read_bytes());uu=b.readzip(u.read_bytes());m=json.loads(uu['manifest.json']);d={n[8:]:v for n,v in uu.items() if n.startswith('payload/')};origin={'version':old['VERSION.txt'].decode().strip(),'managed_tree_sha256':b.TREE(b.managed(old))}
 assert m['compatibility']['supported_baselines']==[origin] and origin==rec['origin'] and b.TREE(d)==m['target_managed_tree_sha256']==rec['target_tree_sha256']
