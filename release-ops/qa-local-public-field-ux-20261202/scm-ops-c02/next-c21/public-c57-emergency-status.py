@@ -28,7 +28,7 @@ def change(a,b):
 change("if(is_string($reqPath)&&$reqPath!==''&&basename($reqPath)!=='emergency.php'){",
 """if(!is_string($reqPath)||basename($reqPath)!=='emergency.php'||($_GET['ui']??null)!=='managed'){""")
 change("header('Location: '.$path,true,303);exit;","header('Location: '.$path.'?ui=managed',true,303);exit;")
-assert s.count('action="?action=')==8
+assert s.count('action="?action=')==9
 s=s.replace('action="?action=','action="?ui=managed&amp;action=')
 # Derive presentation from the existing Routine snapshot and actual UI guards.
 # An ID, commit, or previous backup receipt never proves present restore safety.
