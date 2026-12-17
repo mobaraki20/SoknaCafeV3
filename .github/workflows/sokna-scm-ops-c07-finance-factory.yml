@@ -3052,3 +3052,13 @@ jobs:
           MYSQL_PWD=fixture-db-only mariadb -h 127.0.0.1 -uroot -e 'CREATE DATABASE c57_source; CREATE DATABASE c57_target;'
           php8.3 release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c57-disaster-test.php source "$RUNNER_TEMP/source" c57_source "$RUNNER_TEMP/disaster.skbf"
           php8.3 release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c57-disaster-test.php target "$RUNNER_TEMP/target" c57_target "$RUNNER_TEMP/disaster.skbf"
+      - name: Preserve exact tested Web source for native Windows integration (not installer)
+        run: |
+          cd "$RUNNER_TEMP/c57-disaster-web"
+          zip -qr "$RUNNER_TEMP/c57-disaster-web.zip" .
+          sha256sum "$RUNNER_TEMP/c57-disaster-web.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C57-LOCAL-DISASTER-WEB-SOURCE-QA-NOT-INSTALL
+          path: ${{ runner.temp }}/c57-disaster-web.zip
+          if-no-files-found: error

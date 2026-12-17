@@ -11,15 +11,25 @@ $cfg=require $root.'/config.php';
 $core=sokna_local_bootstrap($cfg);$pdo=$core->database();$service=$core->businessBackup();
 ok((bool)$pdo->query("SELECT COUNT(*) FROM schema_migrations WHERE version='0098_disaster_print_archive'")->fetchColumn(),'MIGRATION_98');
 if($phase==='source'){
-    $token='fixture-old-token-c57-123456789';
+    $token='fixture-old-token-c57-123456789-abcdef';
     $st=$pdo->prepare('INSERT INTO print_agents(name,token_hash,token_hint) VALUES(?,?,?)');$st->execute(['Historical printer',hash('sha256',$token),'fixture']);
     $agent=(int)$pdo->lastInsertId();
     $pdo->prepare("UPDATE print_destinations SET agent_id=?,windows_queue_name='C57 kitchen',active=1 WHERE destination_key='prep_shared'")->execute([$agent]);
     $st=$pdo->prepare("INSERT INTO print_jobs(public_token,idempotency_key,job_type,destination_key,status,payload_json,content_sha256,entity_type) VALUES(?,?,'test','prep_shared',?,'{}',?,'test')");
     foreach(['pending','submitted','reserved'] as $n=>$status)$st->execute([str_pad((string)($n+1),32,'0',STR_PAD_LEFT),'c57-original-'.$n,$status,hash('sha256','{}')]);
-    $pdo->prepare("INSERT INTO print_claim_requests(agent_id,request_id,request_hash,agent_version,response_snapshot_json) VALUES(?,'c57-old-request',?,'6.2.13','{}')")->execute([$agent,hash('sha256','old')]);
+    $old=$core->printing()->authenticate($token);
+    $claim=$core->printing()->claim($old,['request_id'=>'c57-old-request','agent_version'=>'6.2.13','protocol_version'=>4,'limit'=>1,'ready_destination_keys'=>['prep_shared']]);
+    ok(count($claim['jobs'])===1,'NORMAL_SOURCE_CLAIM_WORKS');
+    $oldAttempt=(int)$claim['jobs'][0]['attempt']['id'];
+    $pdo->prepare("UPDATE print_attempts SET lease_expires_at=DATE_SUB(NOW(),INTERVAL 5 MINUTE) WHERE id=?")->execute([$oldAttempt]);
+    file_put_contents(dirname($backup).'/old-attempt.json',json_encode(['agent'=>$agent,'attempt'=>$oldAttempt,'lease'=>$claim['jobs'][0]['attempt']['lease_token']]));
+
     ok((int)$pdo->query('SELECT COUNT(*) FROM print_jobs WHERE recovery_archived_at IS NOT NULL')->fetchColumn()===0,'NORMAL_SOURCE_NOT_ARCHIVED');
-    $meta=$service->createEncrypted($backup,$pass,0,true);
+    $meta=$core->recoveryWorkspace()->create($pass,1,true);
+    $created=$core->recoveryWorkspace()->path($meta['id']);
+    ok(copy($created,$backup)&&hash_file('sha256',$backup)===$meta['sha256'],'EXISTING_ADMIN_WORKSPACE_EXPORT');
+    $history=$core->recoveryWorkspace()->snapshot()['last_disaster_content_verification'];
+    ok($meta['content_verified_at']!==null&&$history['id']===$meta['id']&&$history['current_content_verified']===false&&$history['operational_ready']===false,'HISTORICAL_VERIFICATION_WITHOUT_FALSE_READINESS');
     $i=$service->inspectEncrypted($backup,$pass);
     ok($meta['schema_version']===3&&$i['stream_verified']===true&&$i['target_ready']===false,'AUTHENTICATED_BACKUP_ON_LIVE_SOURCE');
     ok((int)$pdo->query('SELECT COUNT(*) FROM print_jobs WHERE recovery_archived_at IS NOT NULL')->fetchColumn()===0,'BACKUP_DOES_NOT_ARCHIVE_SOURCE');
@@ -38,4 +48,22 @@ if($phase==='source'){
     ok($pdo->query("SELECT windows_queue_name FROM print_destinations WHERE destination_key='prep_shared'")->fetchColumn()==='C57 kitchen','PRINTER_MAPPING_RETAINED');
     ok($pdo->query("SELECT setting_value FROM settings WHERE setting_key='installation.id'")->fetchColumn()===$cfg['installation']['id'],'TARGET_IDENTITY_RETAINED');
     ok($out['public_authority_fence_error']==='explicit_public_reenrollment_required','NO_PUBLIC_REMOTE_MUTATION');
+    $printing=$core->printing();
+    try{$printing->authenticate('fixture-old-token-c57-123456789-abcdef');throw new RuntimeException('OLD_BEARER_ACCEPTED');}catch(\Sokna\Local\Domain\Printing\PrintException $e){ok($e->errorCode==='unauthorized','OLD_BEARER_REJECTED');}
+    $old=json_decode(file_get_contents(dirname($backup).'/old-attempt.json'),true);
+    $oldAgent=['id'=>$old['agent']];
+    try{$printing->claim($oldAgent,['request_id'=>'c57-old-request','agent_version'=>'6.2.13','protocol_version'=>4,'limit'=>1,'ready_destination_keys'=>['prep_shared']]);throw new RuntimeException('OLD_CLAIM_REPLAYED');}catch(\Sokna\Local\Domain\Printing\PrintException $e){ok($e->errorCode==='disaster_print_archived','OLD_CLAIM_REFUSED_EVEN_AT_SERVICE_BOUNDARY');}
+    try{$printing->attemptStatus($oldAgent,['attempt_id'=>$old['attempt'],'lease_token'=>$old['lease']]);throw new RuntimeException('OLD_ATTEMPT_ACTIVE');}catch(\Sokna\Local\Domain\Printing\PrintException $e){ok($e->errorCode==='disaster_print_archived','OLD_ATTEMPT_REFUSED');}
+    $admin=['id'=>(int)$pdo->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1")->fetchColumn()];
+    $new=$printing->createAgent('C57 newly paired printer',$admin);$agent=$printing->authenticate($new['token']);
+    $printing->heartbeat($agent,['agent_version'=>'6.2.13','sqlite_health'=>'ok','printers'=>[['name'=>'C57 kitchen','automation_capable'=>true]]]);
+    $printing->configureDestination('prep_shared',['agent_id'=>$new['agent_id'],'windows_queue_name'=>'C57 kitchen','active'=>true],$admin);
+    $pdo->beginTransaction();$newJob=$printing->enqueueTx('preparation_test','prep_shared',['schema'=>'sokna-print-document-v2','document_kind'=>'preparation','sections'=>[]],'print_test','c57-new',$admin['id'],'c57-new-print',false);$pdo->commit();
+    $claim=$printing->claim($agent,['request_id'=>'c57-new-request','agent_version'=>'6.2.13','protocol_version'=>4,'limit'=>5,'ready_destination_keys'=>['prep_shared']]);
+    ok(count($claim['jobs'])===1&&$claim['jobs'][0]['job']['id']===(int)$newJob['job_id'],'NEW_AGENT_CLAIMS_ONLY_NEW_JOB');
+    ok($pdo->query("SELECT state FROM print_attempts WHERE id=".(int)$old['attempt'])->fetchColumn()==='reserved','EXPIRED_ARCHIVED_ATTEMPT_NOT_REQUEUED');
+    ok((int)$pdo->query("SELECT COUNT(*) FROM print_jobs WHERE recovery_archived_at IS NOT NULL")->fetchColumn()===3,'ARCHIVE_UNCHANGED_AFTER_NEW_CLAIM');
+    $snap=$core->printManagement()->snapshot();
+    ok(count($snap['active_jobs'])===1&&count($snap['history_jobs'])===3,'ACTIVE_HISTORY_SEPARATED');
+
 }

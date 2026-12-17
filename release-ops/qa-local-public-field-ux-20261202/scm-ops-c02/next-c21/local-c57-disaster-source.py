@@ -115,4 +115,52 @@ path=root/'tools/restore-business-backup.php';s=path.read_text()
 change("if(($argv[1]??'')!=='restore'||","if(!in_array(($argv[1]??''),['restore','restore-disaster'],true)||")
 change("$result=$core->businessBackup()->restoreEncryptedToEmptyTarget($source,$pass,0);","$result=$core->businessBackup()->restoreEncryptedToEmptyTarget($source,$pass,0,$argv[1]==='restore-disaster');")
 save()
+path=root/'src/Domain/Recovery/RecoveryWorkspaceService.php';s=path.read_text()
+change('public function create(string $passphrase,int $actorId): array','public function create(string $passphrase,int $actorId,bool $disaster=false): array')
+change('$meta=$this->backup->createEncrypted($path,$passphrase,$actorId);$set=',"""$meta=$this->backup->createEncrypted($path,$passphrase,$actorId,$disaster);$verified=null;
+        if($disaster){
+            $inspection=$this->backup->inspectEncrypted($path,$passphrase);
+            if(($inspection['stream_verified']??false)!==true||($inspection['schema_version']??0)!==3||($inspection['target_issue']['code']??null)==='disaster_contract_incompatible'||hash_file('sha256',$path)!==$meta['sha256'])throw new RecoveryException('backup_integrity','احراز محتوای پشتیبان حادثه ناموفق بود.',409);
+            $verified=gmdate('c');
+        }
+        $set=""")
+change("'excluded_machine_identity'=>$meta['excluded_machine_identity']];file_put_contents","'excluded_machine_identity'=>$meta['excluded_machine_identity'],'schema_version'=>$meta['schema_version'],'content_verified_at'=>$verified,'operational_ready'=>false];file_put_contents")
+change("'download'=>'/system/recovery-download.php?id='.rawurlencode($id)];","'download'=>'/system/recovery-download.php?id='.rawurlencode($id),'content_verified_at'=>$verified,'schema_version'=>$meta['schema_version'],'operational_ready'=>false];")
+change("'uploaded_history'=>$uploaded,'machine_identity_excluded'","'uploaded_history'=>$uploaded,'last_disaster_content_verification'=>$this->lastDisasterVerification($manual['rows']),'machine_identity_excluded'")
+change("    public function inspect(string $id,string $passphrase): array", """    private function lastDisasterVerification(array $rows): ?array
+    {
+        foreach($rows as $row){
+            $id=$row['id'];$path=$this->dir().'/'.$id.'.recovery.json';
+            if(!is_file($path)||is_link($path)||filesize($path)>65536)continue;
+            $m=json_decode((string)file_get_contents($path),true);
+            if(!is_array($m)||($m['format']??null)!=='sokna-recovery-set-v1'||($m['schema_version']??0)!==3||!is_string($m['content_verified_at']??null)||($m['business_backup']['path']??null)!==$id.'.skbf'||!preg_match('/^[a-f0-9]{64}$/D',(string)($m['business_backup']['sha256']??'')))continue;
+            // A historical verification event is NOT a fresh read or a restore drill.
+            return ['id'=>$id,'verified_at'=>$m['content_verified_at'],'sha256'=>$m['business_backup']['sha256'],'current_content_verified'=>false,'operational_ready'=>false];
+        }
+        return null;
+    }
+    public function inspect(string $id,string $passphrase): array""")
+save()
+path=root/'public/system/api.php';s=path.read_text()
+change("$core->recoveryWorkspace()->create((string)($data['passphrase']??''),$actorId)","$core->recoveryWorkspace()->create((string)($data['passphrase']??''),$actorId,($data['disaster']??false)===true)")
+save()
+path=root/'public/system/index.php';s=path.read_text()
+change('<div class="sc-actions"><button class="sc-button" type="button" data-backup-create>ساخت و دانلود نسخه پشتیبان</button></div>',"""<label class="sc-field"><input type="checkbox" data-backup-disaster> پشتیبان حادثه با تاریخچه و تنظیمات چاپ (بدون بازاجرای صف تاریخی)</label>
+      <p class="sc-muted" data-disaster-verification role="status">هنوز شاهد احراز محتوای پشتیبان حادثه خوانده نشده است.</p>
+      <div class="sc-actions"><button class="sc-button" type="button" data-backup-create>ساخت و دانلود نسخه پشتیبان</button></div>""")
+save()
+path=root/'public/assets/system-diagnostics.js';s=path.read_text()
+change("function renderRecovery(){renderAutomaticBackupStatus();","function renderRecovery(){renderAutomaticBackupStatus();const dv=$('[data-disaster-verification]'),de=recovery?.last_disaster_content_verification;if(dv)dv.textContent=de?.verified_at&&!sectionError('recovery')?'آخرین احراز محتوای پشتیبان حادثه: '+(L.instantDateTime||L.dateTime)(de.verified_at)+' · '+de.id+' · سلامت فعلی فایل و آمادگی کامل بازیابی نیازمند بررسی مجدد است.':'شاهد احراز محتوای پشتیبان حادثه در فهرست فعلی موجود نیست.';")
+change("const j=await post({action:'backup_create',passphrase:pass}),b=j?.backup;","const disaster=$('[data-backup-disaster]')?.checked===true;const j=await post({action:'backup_create',passphrase:pass,disaster}),b=j?.backup;")
+change("$('[data-backup-pass]').value='';await refresh('نسخه پشتیبان ساخته شد.');","if(disaster&&(b.schema_version!==3||!b.content_verified_at||b.operational_ready!==false))throw new Error('احراز محتوای پشتیبان حادثه تأیید نشد.');$('[data-backup-pass]').value='';await refresh(disaster?'محتوای پشتیبان حادثه بررسی شد؛ فایل را خارج از دستگاه نگه دار.':'نسخه پشتیبان ساخته شد.');")
+change("if(m.stream_verified!==true)return 'اعتبار کامل فایل تأیید نشد.';","if(m.stream_verified!==true)return 'اعتبار کامل فایل تأیید نشد.';if(m.schema_version===3)return 'محتوای فایل حادثه احراز شد. بازیابی این قرارداد از مرورگر مجاز نیست؛ نیازمند مسیر مستقل حادثه و جداسازی صف چاپ است.';")
+change("restoreChecked=m.stream_verified===true&&m.target_ready===true;","restoreChecked=m.schema_version!==3&&m.stream_verified===true&&m.target_ready===true;")
+path.write_text(s)
+subprocess.run(['node','--check',str(path)],check=True)
+# Archive does not become an active queue again when an order is changed.
+path=root/'src/Domain/Orders/OrderStaffActionService.php';s=path.read_text()
+change("AND job_type IN ('preparation','preparation_reprint') AND status IN ('pending','blocked','failed')","AND job_type IN ('preparation','preparation_reprint') AND recovery_archived_at IS NULL AND status IN ('pending','blocked','failed')")
+save()
+# A verified stream on an incompatible target is not a verified recovery target.
+# Do not export the already-retired authentication tokens as current credentials.
 print('C57 exact HN3 disaster source composed; not installable')
