@@ -2,6 +2,11 @@
 declare(strict_types=1);
 // Disposable actual Local install, encrypted export, and actual fresh-seed restore.
 if(getenv('GITHUB_ACTIONS')!=='true'||getenv('SOKNA_QA_DISPOSABLE')!=='YES')exit(2);
+$event=json_decode((string)file_get_contents((string)getenv('GITHUB_EVENT_PATH')),true,64,JSON_THROW_ON_ERROR);
+if(str_contains((string)($event['head_commit']['message']??''),'[c64-bound-proof]')){
+    require __DIR__.'/local-c64-bound-commit-native.php';exit(0);
+}
+
 $phase=$argv[1];$root=$argv[2];$db=$argv[3];$backup=$argv[4];$pass='C57-disposable-strong-passphrase';
 function ok(bool $v,string $why):void{if(!$v)throw new RuntimeException($why);echo "PASS $why\n";}
 require $root.'/Web/bootstrap.php';

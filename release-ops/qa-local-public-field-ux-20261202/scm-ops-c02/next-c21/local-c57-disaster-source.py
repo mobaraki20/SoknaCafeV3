@@ -164,3 +164,22 @@ save()
 # A verified stream on an incompatible target is not a verified recovery target.
 # Do not export the already-retired authentication tokens as current credentials.
 print('C57 exact HN3 disaster source composed; not installable')
+
+# C64: opt-in real MariaDB test of the accepted two-file C63 patch.
+# Historical C57 composition is unchanged without this explicit mode.
+import json
+event=json.loads(P(os.environ['GITHUB_EVENT_PATH']).read_text())
+if '[c64-bound-proof]' in (event.get('head_commit') or {}).get('message',''):
+    patch=P(__file__).with_name('local-c64-bound-commit.patch')
+    assert hashlib.sha256(patch.read_bytes()).hexdigest()=='3e50c7cfa7b306b1397467a95df1c61f9dce0c1a0e77a843d223710c79cb8113'
+    pins={
+      'src/Domain/Recovery/BusinessBackupService.php':('219a1a417755e734c77211be5c4b0cbb43af5b02b724943e295a9f3deb9a339f','0a51d7a8ce32330761117f1fce629291d9a148cd5f010eacd932cd733d27eb8b'),
+      'tools/restore-business-backup.php':('597c739fc22725ff08ddb2d4a7fd76615a1a72e0311ba38e19c69837e9ee406d','4b8fed2d7be4b60288ba97f47daa683970a09cfa218e7854a87af9a55a376383')
+    }
+    for name,pin in pins.items(): assert hashlib.sha256((root/name).read_bytes()).hexdigest()==pin[0]
+    subprocess.run(['git','apply','--check',str(patch.resolve())],cwd=root,check=True)
+    subprocess.run(['git','apply',str(patch.resolve())],cwd=root,check=True)
+    for name,pin in pins.items():
+        assert hashlib.sha256((root/name).read_bytes()).hexdigest()==pin[1]
+        subprocess.run(['php8.3','-l',str(root/name)],check=True)
+    print('C64 exact C63 patch applied to byte-identical engine; QA only, not installer')
