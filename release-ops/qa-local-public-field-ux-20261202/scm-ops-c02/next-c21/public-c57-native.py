@@ -22,7 +22,7 @@ apache="""    import pwd,grp
     rows += ['TypesConfig /etc/mime.types','DocumentRoot "'+str(root)+'"','<Directory "'+str(root)+'">','AllowOverride All','Require all granted','</Directory>','<FilesMatch "\\\\.php$">','SetHandler application/x-httpd-php','</FilesMatch>','php_value upload_max_filesize 16M','php_value post_max_size 24M','php_flag display_errors Off','php_flag opcache.enable Off','php_value session.save_path "'+str(r/'c57-session')+'"']
     (r/'c57-session').mkdir(exist_ok=True,mode=0o700)
     conf.write_text('\\n'.join(rows)+'\\n')
-    proc=subprocess.Popen(['/usr/sbin/apache2','-f',str(conf),'-DFOREGROUND'],cwd=root,stdout=log,stderr=log)"""
+    proc=subprocess.Popen(['/usr/sbin/apache2','-f',str(conf),'-DFOREGROUND'],cwd=root,stdout=log,stderr=log,start_new_session=True)"""
 once(start,apache)
 # After committed actual new target, check the exact new presentation and routing.
 point="    stop();after=snapshot(DB,target_profile['tables']);"
