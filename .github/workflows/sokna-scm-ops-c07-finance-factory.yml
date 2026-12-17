@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'') && !contains(github.event.head_commit.message, ''[c57-disaster-source]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -3014,3 +3014,41 @@ jobs:
             ${{ runner.temp }}/transition-receipt.json
           if-no-files-found: warn
           retention-days: 90
+
+  local-c57-disaster-source:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[c57-disaster-source]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SOKNA_QA_DISPOSABLE: YES
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: "%"
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: SCM-OPS-C46-HN3-DIRECT-HH-STATIC-QA
+          run-id: 49546172920
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hn3
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl php8.3-xml php8.3-gd mariadb-client
+          php8.3 -r 'if(!extension_loaded("sodium"))exit(2);'
+      - run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c57-disaster-source.py
+      - name: Real HN3-derived product database, verified encrypted backup and recovery
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/source" "$RUNNER_TEMP/target"
+          cp -a "$RUNNER_TEMP/c57-disaster-web" "$RUNNER_TEMP/source/Web"
+          cp -a "$RUNNER_TEMP/c57-disaster-web" "$RUNNER_TEMP/target/Web"
+          MYSQL_PWD=fixture-db-only mariadb -h 127.0.0.1 -uroot -e 'CREATE DATABASE c57_source; CREATE DATABASE c57_target;'
+          php8.3 release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c57-disaster-test.php source "$RUNNER_TEMP/source" c57_source "$RUNNER_TEMP/disaster.skbf"
+          php8.3 release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c57-disaster-test.php target "$RUNNER_TEMP/target" c57_target "$RUNNER_TEMP/disaster.skbf"
