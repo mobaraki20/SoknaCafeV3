@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -2949,3 +2949,68 @@ jobs:
       candidate_contract_path: artifact:candidate-contract.json
       candidate_run_id: ${{ github.run_id }}
       candidate_artifact: SCM-OPS-C57-KE-DIRECT-JX-EXACT-CANDIDATE
+
+  public-c57-emergency-native:
+    if: contains(github.event.head_commit.message, '[c57-emergency-native]')
+    name: C57 exact new KE through actual Apache and independent stable entry (${{ matrix.route }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [routine, emergency]
+    env:
+      QA_ROUTE: ${{ matrix.route }}
+      SOKNA_QA_DISPOSABLE: 'YES'
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47892289451
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50019937041
+          name: SCM-OPS-C57-KE-DIRECT-JX-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50019937041
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/gate
+      - name: Native Apache PHP and MariaDB client
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y apache2 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl php8.3-xml mariadb-client
+          php8.3 -r 'if(!extension_loaded("zlib"))exit(2);'
+      - name: Exact previous factory and source receipt, no rebuild
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c57-prepare-native.py
+      - name: Native exact new target and protected route with real Apache
+        run: |
+          set -euo pipefail
+          source "$GITHUB_ENV"
+          export UPDATE_SHA
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c57-native.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C57-KE-${{ matrix.route }}-NATIVE-RECEIPT-ONLY
+          path: |
+            ${{ runner.temp }}/c57-emergency-ui-receipt.json
+            ${{ runner.temp }}/transition-receipt.json
+          if-no-files-found: warn
+          retention-days: 90
