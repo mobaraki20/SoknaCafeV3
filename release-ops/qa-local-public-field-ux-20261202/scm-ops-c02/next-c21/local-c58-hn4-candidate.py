@@ -1,0 +1,65 @@
+"""C58: compose exact C57 accepted Web via the existing Local release-set contract.
+No new product behavior or gate waiver. Native package acceptance remains required."""
+import os,pathlib,sys,json,zipfile,copy
+P=pathlib.Path;here=P(__file__).resolve().parent;r=P(os.environ['RUNNER_TEMP'])
+assert os.environ['GITHUB_ACTIONS']=='true' and os.environ['RUNNER_ENVIRONMENT']=='github-hosted'
+sys.path.insert(0,str(here.parent.parent/'public-35jv-private-pair'))
+sys.path.insert(0,str(P('release-ops').resolve()))
+import build_public_qa_pair as b
+from audit import audit
+from source_gate import inspect
+H,J,T=b.H,b.J,b.TREE
+source=r/'c57-source/c57-disaster-web.zip';raw=source.read_bytes()
+assert H(raw)=='8a0d673a233090ff5d900f7820683d1430a9d941447e0467c533aef4350a0da5'
+checkpoint='231hn4-c57-disaster-source-20261217'
+p=inspect(source,checkpoint,'local',P('release-ops/source-register.json'))
+assert p['source_integrity']=='PASS',p
+assert p['inventory_missing']==['database/migrations/0098_disaster_print_archive.sql'] and p['inventory_extras']==[]
+oldraw=(r/'hn3/LOCAL-231HN3-DIRECT-HH-N08-QA-NOT-INSTALL.zip').read_bytes()
+assert H(oldraw)=='a5dfd76a0f6e48a6caa5e04e4201b13cb8b26b8e182d7a539e29b578ea8fcaca'
+oldouter=b.readzip(oldraw);m=json.loads(oldouter['release-set.json']);oldweb=oldouter['artifacts/local/web.zip']
+assert H(oldweb)=='b81af521fb8010fce3f3ff4c34a6946c375f02c9c5c401250bb15b4928827bfd'
+old=b.readzip(oldweb);d=b.readzip(raw);assert len(old)==637 and len(d)==638 and set(old)<=set(d)
+changes={'public/assets/system-diagnostics.js','public/system/api.php','public/system/index.php','src/Domain/Orders/OrderStaffActionService.php','src/Domain/Printing/PrintManagementService.php','src/Domain/Printing/PrintService.php','src/Domain/Recovery/BusinessBackupService.php','src/Domain/Recovery/RecoveryWorkspaceService.php','tools/business-backup.php','tools/restore-business-backup.php'}
+migration='0098_disaster_print_archive'
+assert set(d)-set(old)=={'database/migrations/'+migration+'.sql'} and {n for n in old if d[n]!=old[n]}==changes
+sql=lambda d:{P(n).stem:H(v) for n,v in d.items() if n.startswith('database/migrations/') and n.endswith('.sql')}
+before,after=sql(old),sql(d);assert len(before)==97 and len(after)==98 and all(after[n]==v for n,v in before.items())
+assert after[migration]=='ae772ee8e47dc4681374ed12dad6da408d68074a7b067692226add757d58ba40'
+origin=copy.deepcopy(m['targets']['local']);hh=copy.deepcopy(m['supported_baselines'][0]['local'])
+assert origin['managed_tree_sha256']==T(old)=='c1c84398f29469f84f45f0a81f74965b687ae1953b4067b79da854b56728f00e'
+version='3.0.0-g6.2-workspace.231hn4-disaster-recovery-20261217';rid='sokna-local-231hn4-disaster-recovery-20261217'
+assert len(version)<=64
+source_files=d.copy();d['VERSION.txt']=(version+'\n').encode()
+shared=json.loads(d['resources/SHARED_STAFF_UI_MANIFEST.json']);shared['local_version']=version;d['resources/SHARED_STAFF_UI_MANIFEST.json']=J(shared)
+inv=json.loads(d['resources/local-managed-files-v1.json']);inv['files']=sorted(d);d['resources/local-managed-files-v1.json']=J(inv)
+i=json.loads(d['resources/release-identity-v1.json']);v=json.loads(d['resources/build-provenance.json']);ex=set(i['source']['digest_excludes'])
+assert ex=={'resources/release-identity-v1.json','resources/build-provenance.json'}
+i.update(version=version,release_set_id=rid)
+i['baseline']['source_versions']=[hh['version'],origin['version']]
+i['source'].update(canonical_tree_sha256=b.CANON(d,ex),canonical_file_count=len(d)-len(ex),managed_file_count=len(d),source_ref='Exact cumulative QA source SHA256:'+H(raw))
+d['resources/release-identity-v1.json']=J(i)
+v.update(version=version,release_set_id=rid,consolidated_source_sha256=H(raw),identity_contract_sha256=H(d['resources/release-identity-v1.json']),classification='QUARANTINED_EXACT_CANDIDATE',scope='C58 exact C57 accepted schema3 source; candidate packaging only; native qualification pending',operator_warning='NOT INSTALL; native and field acceptance pending',production_authorized=False,production_host_install_verified=False,target_host_install_verified=False,installed_host_accepted=False,full_business_acceptance=False)
+d['resources/build-provenance.json']=J(v)
+meta={'VERSION.txt','resources/SHARED_STAFF_UI_MANIFEST.json','resources/local-managed-files-v1.json','resources/release-identity-v1.json','resources/build-provenance.json'}
+assert {n for n in d if d[n]!=source_files[n]}==meta and sql(d)==after
+fp='migration-ledger-sha256-v1:'+H(''.join(n+'\0'+v+'\n' for n,v in sorted(after.items())).encode())
+target=origin.copy();target.update(release_id=rid,version=version,managed_tree_sha256=T(d),managed_files=len(d),schema_fingerprint=fp,migration_head=migration)
+m.update(release_set_id=rid,sequence=m['sequence']+1,status='QA_ONLY_NOT_INSTALL',for_install=False,production_pass=False,signature=None,created_at='2026-12-17T00:00:00Z')
+m['targets']['local']=target;m['supported_baselines']=[{'local':hh},{'local':origin}]
+m['database']['local']['migration_dag'].append(dict(id=migration,depends_on=[origin['migration_head']],sha256=after[migration]))
+m['qualification']={k:(False if isinstance(v,bool) else 0 if isinstance(v,int) else 'C58_NATIVE_NOT_RUN') for k,v in m['qualification'].items()}
+m['qa_notes']={'scope':'C58 exact C57 accepted disaster source; direct HH/HN3 candidate with native package acceptance pending','operator_install_allowed':False,'distribution_authorized':False,'production_deployment_authorized':False,'field_install_verified':False}
+stamp=(2026,12,17,0,0,0);web=b.pack(d,stamp);m['artifacts']['local-web'].update(sha256=H(web),size_bytes=len(web))
+release=b.pack({'release-set.json':J(m),'artifacts/local/web.zip':web},stamp)
+out=r/'hn4-candidate';out.mkdir()
+un='LOCAL-231HN4-CUMULATIVE-QA-NOT-INSTALL.zip';cn='LOCAL-231HN4-CLEAN-WEB-QA-NOT-INSTALL.zip'
+(out/un).write_bytes(release);(out/cn).write_bytes(web)
+for name,kind,raw in [(un,'local-update',release),(cn,'local-clean',web)]:
+ a=audit(out/name,expected_kind=kind,expected_sha=H(raw));assert a['static']=='PASS' and a['release_authorized'] is False,a
+assert b.readzip(release)['artifacts/local/web.zip']==web
+rec=dict(status='EXACT_C58_HN4_CANDIDATE_PENDING_NATIVE',source_commit=os.environ['GITHUB_SHA'],checkpoint=checkpoint,source_sha256=H(source.read_bytes()),source_gate=p,accepted_c57_run=50024371731,source_artifact=17102680287,origins=[hh,origin],target=target,all_97_historical_migrations_unchanged=True,source_product_changes=sorted(changes),added_migration=migration,metadata_changes=sorted(meta),update_sha256=H(release),clean_web_sha256=H(web),native_acceptance='NOT_RUN',production_authorized=False,delivery_authorized=False)
+(out/'source-receipt.json').write_bytes(J(rec))
+contract=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='SCM-OPS-C58-HN4-EXACT-CANDIDATE'),component='local',source_authority=dict(approved_checkpoint=checkpoint,source_sha256=H(source.read_bytes())),packages=[dict(file=un,sha256=H(release),kind='local-update',component='local',version=version),dict(file=cn,sha256=H(web),kind='local-clean',component='local',version=version)],supporting_files=[dict(file='source-receipt.json',sha256=H((out/'source-receipt.json').read_bytes()))],production_authorized=False)
+(out/'candidate-contract.json').write_bytes(J(contract))
+print('PASS exact source, metadata, 98 migrations, update and clean static checks',H(release),H(web))

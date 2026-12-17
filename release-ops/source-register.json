@@ -236,6 +236,22 @@
           }
         }
       }
+    },
+    "231hn4-c57-disaster-source-20261217": {
+      "status": "SOURCE_ONLY_NOT_INSTALLABLE",
+      "authority": "C58 owner-directed continuation of exact C57 source accepted in management libfile_384116737fb8819189b4bcffdc8aeac3. Scope: source integrity and QA composition only, not global approval. C57 Run 50024371731 artifact 17102680287; accepted disaster schema3, print archive and same-agent rotation.",
+      "source_approved": false,
+      "owner_approval_for_release": false,
+      "sources": {
+        "local": {
+          "file": "c57-disaster-web.zip",
+          "zip_sha256": "8a0d673a233090ff5d900f7820683d1430a9d941447e0467c533aef4350a0da5",
+          "source_tree_sha256": "c56b6ae01a85ce6f6ef293a81c766ecbe8ccc899be9db7f75617d5c0c8d07d66",
+          "file_count": 638,
+          "original_version": "3.0.0-g6.2-workspace.231hn3-scm-ops-c44-pdo-qa-20261215",
+          "migration_count": 98
+        }
+      }
     }
   }
 }

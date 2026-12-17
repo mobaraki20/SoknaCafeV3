@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'') && !contains(github.event.head_commit.message, ''[c57-disaster-source]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'') && !contains(github.event.head_commit.message, ''[c57-disaster-source]'') && !contains(github.event.head_commit.message, ''[c58-hn4-candidate]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -3062,3 +3062,40 @@ jobs:
           name: SCM-OPS-C57-LOCAL-DISASTER-WEB-SOURCE-QA-NOT-INSTALL
           path: ${{ runner.temp }}/c57-disaster-web.zip
           if-no-files-found: error
+
+  local-c58-hn4-candidate:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[c58-hn4-candidate]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50024371731
+          name: SCM-OPS-C57-LOCAL-DISASTER-WEB-SOURCE-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c57-source
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 49546172920
+          name: SCM-OPS-C46-HN3-DIRECT-HH-STATIC-QA
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hn3
+      - name: Compose exact new Local identity and append-only migration using existing release-set builder
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c58-hn4-candidate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C58-HN4-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/hn4-candidate/
+          if-no-files-found: error
+          retention-days: 90
+  local-c58-hn4-factory:
+    needs: local-c58-hn4-candidate
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SCM-OPS-C58-HN4-EXACT-CANDIDATE
