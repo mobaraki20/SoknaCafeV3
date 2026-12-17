@@ -57,7 +57,7 @@ change("            // The business backup identifies its source,","""          
                 $this->pdo->exec('UPDATE print_jobs SET recovery_archived_at=COALESCE(recovery_archived_at,NOW()),updated_at=updated_at');
                 $this->pdo->exec('UPDATE print_claim_requests SET recovery_archived_at=COALESCE(recovery_archived_at,NOW()),response_snapshot_json=NULL');
                 $agents=$this->pdo->query('SELECT id FROM print_agents ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
-                $retire=$this->pdo->prepare("UPDATE print_agents SET active=0,retired_at=COALESCE(retired_at,NOW()),token_hash=?,token_hint='recovery',last_error='disaster_reenrollment_required',updated_at=updated_at WHERE id=?");
+                $retire=$this->pdo->prepare("UPDATE print_agents SET token_hash=?,token_hint='recovery',last_error=CASE WHEN active=1 AND retired_at IS NULL THEN 'disaster_reenrollment_required' ELSE last_error END,last_heartbeat_at=NULL,last_seen_at=NULL,bridge_protocol_version=0,bridge_port=0,bridge_pairing_id=NULL,bridge_origin=NULL,bridge_runtime_seen_at=NULL,sqlite_health=NULL,health_json=NULL,uptime_seconds=NULL,local_backlog_count=0,local_unknown_count=0,disk_free_mb=NULL,updated_at=updated_at WHERE id=?");
                 foreach($agents as $agent)$retire->execute([hash('sha256',random_bytes(32)),$agent]);
             }
             // The business backup identifies its source,""")

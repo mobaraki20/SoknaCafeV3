@@ -44,7 +44,7 @@ if($phase==='source'){
     ok((int)$pdo->query("SELECT COUNT(*) FROM print_jobs WHERE recovery_archived_at IS NOT NULL")->fetchColumn()===3,'ALL_OLD_JOBS_ARCHIVED');
     ok($pdo->query("SELECT status FROM print_jobs WHERE idempotency_key='c57-original-2'")->fetchColumn()==='reserved','NO_FALSE_TERMINAL_STATUS');
     ok((int)$pdo->query("SELECT COUNT(*) FROM print_claim_requests WHERE recovery_archived_at IS NOT NULL AND response_snapshot_json IS NULL")->fetchColumn()===1,'OLD_CLAIM_ARCHIVED_NO_CACHED_LEASE');
-    ok((int)$pdo->query("SELECT COUNT(*) FROM print_agents WHERE active=0 AND name='Historical printer'")->fetchColumn()===1,'IDENTITY_RETAINED_CREDENTIAL_RETIRED');
+    ok((int)$pdo->query("SELECT COUNT(*) FROM print_agents WHERE active=1 AND retired_at IS NULL AND last_heartbeat_at IS NULL AND bridge_pairing_id IS NULL AND last_error='disaster_reenrollment_required' AND name='Historical printer'")->fetchColumn()===1,'IDENTITY_RETAINED_CREDENTIAL_INVALIDATED_NOT_READY');
     ok($pdo->query("SELECT windows_queue_name FROM print_destinations WHERE destination_key='prep_shared'")->fetchColumn()==='C57 kitchen','PRINTER_MAPPING_RETAINED');
     ok($pdo->query("SELECT setting_value FROM settings WHERE setting_key='installation.id'")->fetchColumn()===$cfg['installation']['id'],'TARGET_IDENTITY_RETAINED');
     ok($out['public_authority_fence_error']==='explicit_public_reenrollment_required','NO_PUBLIC_REMOTE_MUTATION');
@@ -55,12 +55,20 @@ if($phase==='source'){
     try{$printing->claim($oldAgent,['request_id'=>'c57-old-request','agent_version'=>'6.2.13','protocol_version'=>4,'limit'=>1,'ready_destination_keys'=>['prep_shared']]);throw new RuntimeException('OLD_CLAIM_REPLAYED');}catch(\Sokna\Local\Domain\Printing\PrintException $e){ok($e->errorCode==='disaster_print_archived','OLD_CLAIM_REFUSED_EVEN_AT_SERVICE_BOUNDARY');}
     try{$printing->attemptStatus($oldAgent,['attempt_id'=>$old['attempt'],'lease_token'=>$old['lease']]);throw new RuntimeException('OLD_ATTEMPT_ACTIVE');}catch(\Sokna\Local\Domain\Printing\PrintException $e){ok($e->errorCode==='disaster_print_archived','OLD_ATTEMPT_REFUSED');}
     $admin=['id'=>(int)$pdo->query("SELECT id FROM users WHERE role='admin' ORDER BY id LIMIT 1")->fetchColumn()];
-    $new=$printing->createAgent('C57 newly paired printer',$admin);$agent=$printing->authenticate($new['token']);
+    $pair=$core->windowsServicesPairing();
+    $admin['role']='admin';
+    $ticket=$pair->createRotation($admin,(int)$old['agent']);
+    $exchange=$pair->exchange($ticket['pairing_code'],'127.0.0.1');
+    $newToken=$exchange['bundle']['print_agent_token'];
+    try{$printing->authenticate($newToken);throw new RuntimeException('UNCONFIRMED_TOKEN_ACCEPTED');}catch(\Sokna\Local\Domain\Printing\PrintException $e){ok($e->errorCode==='unauthorized','NEW_TOKEN_REFUSED_BEFORE_CONFIRM');}
+    $confirmed=$pair->confirm($ticket['pairing_code'],'127.0.0.1');
+    $agent=$printing->authenticate($newToken);
+    ok($confirmed['confirmed']===true&&(int)$agent['id']===(int)$old['agent'],'OFFICIAL_PAIRING_ROTATION_PRESERVES_AGENT_ID');
+    ok((int)$pdo->query("SELECT agent_id FROM print_destinations WHERE destination_key='prep_shared'")->fetchColumn()===(int)$old['agent'],'DESTINATION_RETAINED_WITHOUT_RECONFIGURE');
     $printing->heartbeat($agent,['agent_version'=>'6.2.13','sqlite_health'=>'ok','printers'=>[['name'=>'C57 kitchen','automation_capable'=>true]]]);
-    $printing->configureDestination('prep_shared',['agent_id'=>$new['agent_id'],'windows_queue_name'=>'C57 kitchen','active'=>true],$admin);
     $pdo->beginTransaction();$newJob=$printing->enqueueTx('preparation_test','prep_shared',['schema'=>'sokna-print-document-v2','document_kind'=>'preparation','sections'=>[]],'print_test','c57-new',$admin['id'],'c57-new-print',false);$pdo->commit();
     $claim=$printing->claim($agent,['request_id'=>'c57-new-request','agent_version'=>'6.2.13','protocol_version'=>4,'limit'=>5,'ready_destination_keys'=>['prep_shared']]);
-    ok(count($claim['jobs'])===1&&$claim['jobs'][0]['job']['id']===(int)$newJob['job_id'],'NEW_AGENT_CLAIMS_ONLY_NEW_JOB');
+    ok(count($claim['jobs'])===1&&$claim['jobs'][0]['job']['id']===(int)$newJob['job_id'],'REENROLLED_SAME_AGENT_CLAIMS_ONLY_NEW_JOB');
     ok($pdo->query("SELECT state FROM print_attempts WHERE id=".(int)$old['attempt'])->fetchColumn()==='reserved','EXPIRED_ARCHIVED_ATTEMPT_NOT_REQUEUED');
     ok((int)$pdo->query("SELECT COUNT(*) FROM print_jobs WHERE recovery_archived_at IS NOT NULL")->fetchColumn()===3,'ARCHIVE_UNCHANGED_AFTER_NEW_CLAIM');
     $snap=$core->printManagement()->snapshot();
