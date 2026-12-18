@@ -5143,7 +5143,16 @@ jobs:
           if(!(Test-Path $conf)){throw 'REAL_APACHE_CONFIG_MISSING'}
           if($source.Name -ne 'SoknaApache' -and $source.State -eq 'Running'){Stop-Service $source.Name -Force}
           $confText=Get-Content $conf -Raw
-          $confText=[regex]::Replace($confText,'(?m)^(\s*Listen\s+)80(\s*(?:#.*)?)
+          $confText=[regex]::Replace($confText,'(?m)^\s*Listen\s+80\s*(?:#.*)?$','Listen 127.0.0.1:18777')
+          if($confText -match '(?m)^\s*Listen\s+80\s*(?:#.*)?$'){throw 'APACHE_LISTEN_PORT_80_REMAINS'}
+          $customConf=Join-Path (Split-Path $conf -Parent) 'httpd-sokna-c75.conf'
+          Set-Content $customConf $confText -Encoding utf8NoBOM
+          & $exe -t -f $customConf
+          if($LASTEXITCODE -ne 0){throw 'SOKNA_APACHE_CUSTOM_CONFIG_INVALID'}
+          if($source.Name -ne 'SoknaApache'){
+            & $exe -k install -n SoknaApache -f $customConf
+            if($LASTEXITCODE -ne 0){throw 'SOKNA_APACHE_SERVICE_INSTALL_FAILED'}
+          }
           $svc=Get-CimInstance Win32_Service -Filter "Name='SoknaApache'"
           if(!$svc -or $svc.StartName -notin @('LocalSystem','NT AUTHORITY\SYSTEM','SYSTEM') -or $svc.PathName -notmatch 'httpd\.exe'){throw 'DISPOSABLE_APACHE_SERVICE_IDENTITY_INVALID'}
           Start-Service SoknaApache -ErrorAction SilentlyContinue
