@@ -300,7 +300,7 @@ try:
   ck(ui_response.status==200 and ui_mime=='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','F08_ui_download_mime')
   ck(expected_filename in ui_disposition and downloaded.suggested_filename==expected_filename,'F08_ui_download_filename')
   ck(ui_bytes==response_bytes,'F08_ui_download_bytes_match_response')
-  ck(ui_bytes[:4]==b'PK\\x03\\x04','F08_ui_download_real_xlsx')
+  ck(ui_bytes[:4]==b'PK\x03\x04','F08_ui_download_real_xlsx')
   ui_book=load_workbook(io.BytesIO(ui_bytes),data_only=True)
   ck(ui_book.sheetnames==['README','Overview','Daily','Destinations','Top_Items'],'F08_ui_workbook_sheets')
   ui_notes={str(row[0]):row[1] for row in list(ui_book['README'].values)[1:] if row and row[0] is not None}
