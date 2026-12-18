@@ -23,7 +23,18 @@ apache="""    import pwd,grp
     (r/'c57-session').mkdir(exist_ok=True,mode=0o700)
     conf.write_text('\\n'.join(rows)+'\\n')
     proc=subprocess.Popen(['/usr/sbin/apache2','-f',str(conf),'-DFOREGROUND'],cwd=root,stdout=log,stderr=log,start_new_session=True)"""
-once(start,apache)
+if os.environ.get('QA_PUBLIC_SERVER')=='ols':
+    helper=str(P(__file__).with_name('public-field-ols-transport.py').resolve())
+    once(start,"    import runpy\n    transport=runpy.run_path("+repr(helper)+")\n    proc=transport['start'](root,storage,log)")
+    once("    if proc is not None and proc.poll() is None:proc.terminate();proc.wait(timeout=10)","    import runpy\n    runpy.run_path("+repr(helper)+")['stop'](proc)")
+    # Before any stage/upload, an independent SQL dump is actually restored.
+    # Retain the distinct guarded automatic backup test and its original meaning.
+    once("    if not guarded:\n        dump=r/'pretransition-fixture.sql'","    if not guarded or os.environ.get('QA_PUBLIC_SERVER')=='ols':\n        dump=r/'pretransition-fixture.sql'")
+    once("        print('PASS independent fixture backup and restore of all '+str(len(before))+' origin tables before transition',flush=True)","        print('PASS independent fixture backup and restore of all '+str(len(before))+' origin tables before transition',flush=True)\n        if os.environ.get('QA_PUBLIC_SERVER')=='ols':\n            (r/'c66-ols-independent-backup.json').write_text(json.dumps({'status':'PASS_INDEPENDENT_QUIESCENT_SQL_RESTORE_BEFORE_STAGE','dump_sha256':dump_sha,'tables_restored':len(before),'automatic_product_backup':False,'fixture_only':True},indent=2))")
+    once("    st=state();assert st['active_version']==proof['target_version']","    # Exact protected paths must stay protected after the new rewrite rules load.\n    for private in ['/config.php','/install.lock','/resources/public-db-backup-profile-v1.json','/emergency-next.php']:\n        status,_=req(private);assert status in (403,404),('PRIVATE_ROUTE',private,status)\n    st=state();assert st['active_version']==proof['target_version']")
+    once("    (r/'transition-receipt.json').write_text(json.dumps(result,indent=2)+'\\n');print('PASS '+profile+' in disposable CI only',flush=True)","    if os.environ.get('QA_PUBLIC_SERVER')=='ols':\n        result['runtime_environment']=json.loads((r/'c66-ols-environment.json').read_text())\n        result['independent_pre_stage_backup']=json.loads((r/'c66-ols-independent-backup.json').read_text())\n    (r/'transition-receipt.json').write_text(json.dumps(result,indent=2)+'\\n');print('PASS '+profile+' in disposable CI only',flush=True)")
+else:
+    once(start,apache)
 compile(s,str(p),'exec')
 p.write_text(s)
 subprocess.run([sys.executable,'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_transition_ka_c07.py'],check=True)

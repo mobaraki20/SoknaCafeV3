@@ -1,0 +1,129 @@
+"""C66: OpenLiteSpeed transport for the existing disposable exact Public transition.
+No product patch, no change to vendor image or package, no live deployment.
+"""
+import json,os,pathlib,subprocess
+P=pathlib.Path
+assert os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.environ.get('SOKNA_QA_DISPOSABLE')=='YES'
+r=P(os.environ['RUNNER_TEMP']).resolve()
+image='litespeedtech/openlitespeed:1.8.4-lsphp83'
+name='sokna-c66-ols-fixture'
+meta=r/'c66-ols-environment.json'
+def run(*a,**kw):
+    return subprocess.run(list(a),check=True,**kw)
+def start(root,storage,log):
+    root=root.resolve();storage=storage.resolve()
+    assert root==r/'transition-web' and storage==r/'transition-private'
+    session=r/'c66-ols-sessions';session.mkdir(mode=0o700,exist_ok=True)
+    envdir=r/'c66-ols-conf';envdir.mkdir(mode=0o700,exist_ok=True)
+    assert os.getuid()>0
+    conf=f"""serverName sokna-disposable
+user QAUSER
+group QAGROUP
+priority 0
+autoRestart 1
+enableChroot 0
+disableWebAdmin 1
+mime conf/mime.properties
+indexFiles index.php, index.html
+errorlog logs/error.log {{
+  logLevel WARN
+  rollingSize 10M
+}}
+tuning {{
+  maxConnections 64
+  maxSSLConnections 0
+  connTimeout 90
+  maxReqBodySize 24M
+  maxDynRespSize 24M
+}}
+extProcessor lsphp {{
+  type lsapi
+  address uds://tmp/lshttpd/sokna-c66-lsphp.sock
+  maxConns 8
+  env PHP_LSAPI_CHILDREN=8
+  initTimeout 60
+  retryTimeout 0
+  persistConn 1
+  respBuffer 0
+  autoStart 1
+  path /usr/local/lsws/lsphp83/bin/lsphp
+  backlog 32
+  instances 1
+}}
+scriptHandler {{
+  add lsapi:lsphp php
+}}
+virtualHost Fixture {{
+  vhRoot {root}/
+  allowSymbolLink 0
+  enableScript 1
+  restrained 1
+  setUIDMode 0
+  chrootMode 0
+  configFile /usr/local/lsws/conf/sokna-c66-vh.conf
+}}
+listener Fixture {{
+  address 127.0.0.1:18080
+  secure 0
+  map Fixture *
+}}
+"""
+    vh=f"""docRoot {root}/
+index {{
+  useServer 0
+  indexFiles index.php, index.html
+  autoIndex 0
+}}
+context / {{
+  location {root}/
+  allowBrowse 1
+  rewrite {{
+    RewriteFile .htaccess
+  }}
+}}
+rewrite {{
+  enable 1
+  autoLoadHtaccess 1
+  logLevel 0
+}}
+phpIniOverride {{
+  php_admin_value upload_max_filesize 16M
+  php_admin_value post_max_size 24M
+  php_admin_value session.save_path {session}
+  php_admin_flag display_errors Off
+  php_admin_flag opcache.enable Off
+}}
+"""
+    (envdir/'httpd.conf').write_text(conf)
+    (envdir/'vh.conf').write_text(vh)
+    # Align file ownership to the runner for exact archive and DB restore witnesses.
+    # Only the disposable container is mutated; no host accounts or services.
+    boot="""set -euo pipefail
+uid="$1"; gid="$2"
+group="$(getent group "$gid" | cut -d: -f1 || true)"
+if [ -z "$group" ]; then group=soknaqa; groupadd -g "$gid" "$group"; fi
+user="$(getent passwd "$uid" | cut -d: -f1 || true)"
+if [ -z "$user" ]; then user=soknaqa; useradd -M -u "$uid" -g "$gid" -s /usr/sbin/nologin "$user"; fi
+sed -e "s/QAUSER/$user/g" -e "s/QAGROUP/$group/g" /qa-conf/httpd.conf >/usr/local/lsws/conf/httpd_config.conf
+cp /qa-conf/vh.conf /usr/local/lsws/conf/sokna-c66-vh.conf
+mkdir -p /tmp/lshttpd
+/usr/local/lsws/bin/openlitespeed -t
+/usr/local/lsws/bin/lswsctrl start
+trap '/usr/local/lsws/bin/lswsctrl stop || true; exit 0' TERM INT
+while /usr/local/lsws/bin/lswsctrl status | grep -q 'running'; do sleep 1; done
+exit 5
+"""
+    # Pull once before startup and resolve the immutable content identity for this run.
+    if not meta.exists():
+        run('docker','pull',image,stdout=log,stderr=log)
+        inspect=json.loads(subprocess.check_output(['docker','image','inspect',image]))[0]
+        iid=inspect['Id'];assert iid.startswith('sha256:')
+        version=subprocess.check_output(['docker','run','--rm','--network','none','--entrypoint','/usr/local/lsws/bin/openlitespeed',iid,'-v'],stderr=subprocess.STDOUT,text=True).strip()
+        php=subprocess.check_output(['docker','run','--rm','--network','none','--entrypoint','/usr/local/lsws/lsphp83/bin/php',iid,'-r','echo PHP_VERSION;'],text=True).strip()
+        assert '1.8.4' in version and php.startswith('8.3.')
+        meta.write_text(json.dumps({'server':'OpenLiteSpeed','server_version':version,'php':php,'image_id':iid,'repo_digests':inspect.get('RepoDigests',[]),'enterprise_cpanel':False,'fixture_only':True,'listener':'127.0.0.1:18080'},indent=2))
+    iid=json.loads(meta.read_text())['image_id']
+    return subprocess.Popen(['docker','run','--rm','--name',name,'--network','host','--entrypoint','/bin/bash','-v',f'{root}:{root}:rw','-v',f'{storage}:{storage}:rw','-v',f'{session}:{session}:rw','-v',f'{envdir}:/qa-conf:ro',iid,'-c',boot,'--',str(os.getuid()),str(os.getgid())],stdout=log,stderr=log)
+def stop(proc):
+    subprocess.run(['docker','stop','-t','10',name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    if proc is not None and proc.poll() is None:proc.wait(timeout=20)

@@ -3459,3 +3459,70 @@ jobs:
           path: ${{ runner.temp }}/field-browser-receipts/
           if-no-files-found: warn
           retention-days: 90
+
+  public-field-kf-ols:
+    if: contains(github.event.head_commit.message, '[field-kf-ols]')
+    name: Exact KF on OpenLiteSpeed with independent pre-stage restore (${{ matrix.route }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        route: [emergency]
+    env:
+      QA_PUBLIC_SERVER: ols
+      QA_ROUTE: ${{ matrix.route }}
+      SOKNA_QA_DISPOSABLE: 'YES'
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 47892289451
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/jx
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50245464837
+          name: SCM-OPS-FIELD-KF-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-public
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50245464837
+          name: SOKNA-UNIFIED-FACTORY-CANDIDATE-DECISION-ONLY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/gate
+      - name: Host PHP and MariaDB client for independent restore
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl php8.3-xml mariadb-client
+          php8.3 -r 'if(!extension_loaded("zlib"))exit(2);'
+      - name: Exact previous factory and source receipt, no rebuild
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-field-prepare-native.py
+      - name: Native exact Emergency and protected routes with OpenLiteSpeed
+        run: |
+          set -euo pipefail
+          source "$GITHUB_ENV"
+          export UPDATE_SHA
+          python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-field-native.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-FIELD-KF-OLS-${{ matrix.route }}-RECEIPT-ONLY
+          path: |
+            ${{ runner.temp }}/transition-receipt.json
+            ${{ runner.temp }}/c66-ols-environment.json
+            ${{ runner.temp }}/c66-ols-independent-backup.json
+          if-no-files-found: warn
+          retention-days: 90
