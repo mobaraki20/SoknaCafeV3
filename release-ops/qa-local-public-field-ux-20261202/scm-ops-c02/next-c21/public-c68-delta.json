@@ -1,0 +1,19 @@
+{
+  "base": "KF exact clean",
+  "base_sha256": "e867414c079ae3c4a59785d19295f9addb2d54a8a3f126e6fa78a99e40030e8c",
+  "files": {
+    "src/Http/PublicProjectedReportExport.php": {
+      "before": "24ae3094e74e9c29eb208ded8f6e848993f88c1cd23d9474376ac8329724e19b",
+      "after": "ce20d807948752e5b20a771f7512e562e4b29b3ac6939207cb0dfdb827024465"
+    },
+    "assets/staff-app/public-health.js": {
+      "before": "01be74f381d46be89254dcc5fa3b103443f164313c78c53974ccd332770c1bf4",
+      "after": "7d4df47259aaa5f11632c143390ff03e02918d416ff2256e20b9014ed606b048"
+    },
+    "assets/product-ui.css": {
+      "before": "d9ad380358b6cb101c40c332d55b38015aaeb6edd5ecfc5372f0b79101478fb2",
+      "after": "9ac3d77042102577c26e417bca583eb5ed79b7261c9bcb853801355e7593bdfc"
+    }
+  },
+  "scope": "source only, not installer"
+}
