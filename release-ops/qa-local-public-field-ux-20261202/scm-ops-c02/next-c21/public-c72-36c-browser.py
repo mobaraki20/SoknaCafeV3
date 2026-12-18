@@ -122,11 +122,30 @@ try:
  pin=summary['projected_export_snapshot']
  for action in ['export_current','export_analytical_projection']:
   path='/staff/reports-adapter?'+urllib.parse.urlencode(dict(action=action,from_=day)).replace('from_=','from=')+'&to='+day+'&snapshot='+pin
-  st,raw,headers=request(path,cookie=cookie);ck(st==200 and raw[:4]==b'PK\\x03\\x04','actual_'+action)
+  st,raw,headers=request(path,cookie=cookie)
+  mime=headers.get_content_type()
+  disposition=headers.get('Content-Disposition','')
+  filename=f'sokna-public-projection-{day}-{day}.xlsx'
+  ck(st==200 and raw[:4]==b'PK\x03\x04','actual_'+action)
+  ck(mime=='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','mime_'+action)
+  ck(f'filename="{filename}"' in disposition,'filename_'+action)
   from openpyxl import load_workbook
-  book=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
-  metrics={row[0]:row[1] for row in list(book['Overview'].values)[1:]}
-  ck(metrics['net_sales']==net,'workbook_net_'+action)
+  book=load_workbook(io.BytesIO(raw),data_only=True)
+  ck(book.sheetnames==['README','Overview','Daily','Destinations','Top_Items'],'workbook_sheets_'+action)
+  notes={str(row[0]):row[1] for row in list(book['README'].values)[1:] if row and row[0] is not None}
+  ck(notes.get('از')==day and notes.get('تا')==day and notes.get('شناسه snapshot')==pin,'workbook_range_snapshot_'+action)
+  ck(notes.get('نوع خروجی')==('تحلیلی محدود Public' if action=='export_analytical_projection' else 'خلاصه همگام‌شده Public'),'workbook_scope_'+action)
+  metrics={row[0]:row[1] for row in list(book['Overview'].values)[1:] if row and row[0] is not None}
+  for metric,value in [('net_sales',net),('gross_sales',f['summary']['gross_sales']),('discount_total',f['summary']['discount_total']),('net_tax_amount',f['summary']['net_tax_amount'])]:
+   ck(metrics.get(metric)==value,'workbook_'+metric+'_'+action)
+  daily_rows=list(book['Daily'].values)[1:]
+  ck(len(daily_rows)==1 and daily_rows[0][0]==day and daily_rows[0][2]==net,'workbook_daily_range_'+action)
+  destination_rows=list(book['Destinations'].values)[1:]
+  ck(bool(destination_rows) and sum(int(row[2] or 0) for row in destination_rows)==net,'workbook_destination_reconcile_'+action)
+  ck(len(list(book['Top_Items'].values)[1:])<=20,'workbook_top_items_bound_'+action)
+  for sheet in book.worksheets:
+   ck(bool(sheet.auto_filter.ref) and sheet.freeze_panes=='A2','workbook_filter_freeze_'+sheet.title+'_'+action)
+  book.close()
   st,_=api(path.replace(pin,'0'*64),cookie=cookie);ck(st==409,'wrong_snapshot_'+action)
 
  st,a=report('department_sales');ck(st==200 and a['department_sales']['totals']==allrows['totals'] and a['department_sales']['coverage']['historical_only'],'offline_same_departments')
@@ -165,8 +184,107 @@ try:
   csv_check('departments');page.screenshot(path=str(out/'departments.png'),full_page=False)
   root.locator('select[name=kind]').select_option('historical_category_sales');root.locator('button[type=submit]').click();root.locator('[data-department-export]:enabled').wait_for()
   csv_check('categories');page.screenshot(path=str(out/'categories.png'),full_page=False)
+
+  # C75 F02: real stale/offline readback plus controlled rendering of all three status states.
+  st,offline=api('/api/staff/connectivity',cookie=cookie)
+  ck(st==200 and offline.get('ok') is True and offline.get('state')=='offline' and offline.get('connectivity',{}).get('local_fresh') is False,'F02_actual_local_offline_api')
+  page.goto('http://127.0.0.1:18080/staff/health/')
+  page.locator('[data-public-health]').wait_for()
+  page.wait_for_function("() => document.querySelector('[data-health-summary]')?.classList.contains('is-offline')")
+  offline_text=page.locator('[data-health-summary]').inner_text()
+  ck('ارتباط با سامانهٔ کافه قطع است' in offline_text,'F02_actual_offline_red_status')
+  page.screenshot(path=str(out/'health-offline-actual.png'),full_page=False)
+  now=datetime.datetime.now(datetime.timezone.utc).isoformat()
+  old=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(minutes=10)).isoformat()
+  empty_relay={'queued':0,'claimed':0,'claimed_stale':0,'expired_due':0,'error':False,'detail_error':False,'queue_by_kind':[],'pending_samples':[],'pending_error':False,'recent_terminal':[],'terminal_error':False,'last_failure':None,'last_successful_at':now}
+  health_states={
+   'ok':{'ok':True,'state':'ok','connectivity':{'local_fresh':True,'last_seen_at':now,'runtime_status':'healthy','local_version':'232A'},'operation_route_available':True,'relay':empty_relay,'relay_stalled':False,'relay_round_trip_fresh':True,'health_reason':'healthy','heartbeat_age_seconds':2},
+   'degraded':{'ok':True,'state':'degraded','connectivity':{'local_fresh':True,'last_seen_at':now,'runtime_status':'unverified','local_version':'232A'},'operation_route_available':True,'relay':empty_relay,'relay_stalled':False,'relay_round_trip_fresh':False,'health_reason':'runtime_unverified','heartbeat_age_seconds':2},
+   'offline':{'ok':True,'state':'offline','connectivity':{'local_fresh':False,'last_seen_at':old,'runtime_status':'stale','local_version':'232A'},'operation_route_available':False,'relay':empty_relay,'relay_stalled':False,'relay_round_trip_fresh':False,'health_reason':'local_heartbeat_stale','heartbeat_age_seconds':600}
+  }
+  selected={'state':'ok'}
+  def health_mock(route):
+   route.fulfill(status=200,content_type='application/json',body=json.dumps(health_states[selected['state']],ensure_ascii=False))
+  page.route('**/api/staff/connectivity',health_mock)
+  for state,css in [('ok','is-ok'),('degraded','is-warning'),('offline','is-offline')]:
+   selected['state']=state
+   page.reload(wait_until='domcontentloaded')
+   page.locator('[data-health-summary]').wait_for()
+   page.wait_for_function("(cls)=>document.querySelector('[data-health-summary]')?.classList.contains(cls)",arg=css)
+   ck(css in page.locator('[data-health-summary]').get_attribute('class'),f'F02_render_{state}')
+  page.unroute('**/api/staff/connectivity',health_mock)
+  page.goto('http://127.0.0.1:18080/staff/health/')
+  page.locator('[data-health-tab="technical"]').click()
+  tools_box=page.locator('[data-health-technical-tools]')
+  tools_box.wait_for(state='visible')
+  page.locator('[data-health-download]').wait_for(state='visible')
+  page.locator('[data-health-probe-button]').wait_for(state='visible')
+  nav=page.locator('.sc-public-health-nav')
+  nav_box=nav.bounding_box()
+  tabs_box=page.locator('.sc-public-health-nav>.sc-tabs').bounding_box()
+  refresh_box=page.locator('.sc-public-health-nav>.sc-refresh-action').bounding_box()
+  tools_rect=tools_box.bounding_box()
+  ck(all(x is not None for x in [nav_box,tabs_box,refresh_box,tools_rect]),'F03_desktop_toolbar_boxes')
+  ck(max(tabs_box['y'],refresh_box['y'],tools_rect['y'])-min(tabs_box['y'],refresh_box['y'],tools_rect['y'])<=6,'F03_desktop_same_toolbar_row')
+  ck(tools_rect['x']>=nav_box['x']-1 and tools_rect['x']+tools_rect['width']<=nav_box['x']+nav_box['width']+1,'F03_desktop_actions_inside_toolbar')
+  page.screenshot(path=str(out/'health-technical-desktop.png'),full_page=False)
+  page.set_viewport_size({'width':390,'height':844})
+  page.reload(wait_until='domcontentloaded')
+  page.locator('[data-health-tab="technical"]').click()
+  page.locator('[data-health-technical-tools]').wait_for(state='visible')
+  mobile_nav=page.locator('.sc-public-health-nav').evaluate("(e)=>({x:e.getBoundingClientRect().x,width:e.getBoundingClientRect().width,scroll:e.scrollWidth,client:e.clientWidth})")
+  mobile_tools=page.locator('[data-health-technical-tools]').bounding_box()
+  ck(mobile_nav['x']>=0 and mobile_nav['x']+mobile_nav['width']<=391 and mobile_nav['scroll']<=mobile_nav['client']+2,'F03_mobile_no_horizontal_overflow')
+  ck(mobile_tools is not None and mobile_tools['x']>=mobile_nav['x']-1 and mobile_tools['x']+mobile_tools['width']<=mobile_nav['x']+mobile_nav['width']+1,'F03_mobile_actions_inside_toolbar')
+  ck(page.locator('[data-health-download]').is_visible() and page.locator('[data-health-probe-button]').is_visible(),'F03_mobile_actions_visible')
+  page.screenshot(path=str(out/'health-technical-mobile.png'),full_page=False)
+  # F05 actual invoice archive UI: bounded stale snapshot, list, and detail.
+  page.set_viewport_size({'width':1366,'height':920})
+  page.goto('http://127.0.0.1:18080/staff/reports/')
+  invoice_tab=page.locator('#report-tab-invoices')
+  ck(invoice_tab.count()==1,'F05_invoice_tab_available')
+  invoice_tab.click()
+  invoice_root=page.locator('[data-public-invoices]')
+  invoice_rows=invoice_root.locator('[data-invoice-id]')
+  invoice_rows.first.wait_for()
+  scope_text=invoice_root.locator('[data-invoice-scope]').inner_text()
+  ck('پوشش همگام‌شده' in scope_text and 'آخرین همگام‌سازی' in scope_text and 'تاریخی فقط‌خواندنی' in scope_text,'F05_ui_stale_scope_and_sync_time')
+  invoice_rows.first.click()
+  detail_box=invoice_root.locator('[data-invoice-detail]')
+  detail_box.wait_for(state='visible')
+  ck('فاکتور' in detail_box.inner_text() and 'آخرین همگام‌سازی' in detail_box.inner_text(),'F05_ui_invoice_detail')
+  # F08 actual browser control: no Local web/relay process is running during this Public-only download.
+  page.goto('http://127.0.0.1:18080/staff/reports/')
+  main_form=page.locator('[data-report-form]')
+  main_form.locator('input[name="from"]').fill(day)
+  main_form.locator('input[name="to"]').fill(day)
+  main_form.locator('button[type="submit"]').click()
+  page.wait_for_function("() => {const a=document.querySelector('[data-export-analytical]');return !!a&&a.getAttribute('aria-disabled')==='false'&&a.href.includes('snapshot=')}")
+  page.locator('.sc-report-export-disclosure>summary').click()
+  analytical_link=page.locator('[data-export-analytical]')
+  ck(analytical_link.is_visible() and analytical_link.get_attribute('aria-disabled')=='false','F08_analytical_ui_enabled')
+  with page.expect_download(timeout=20000) as ui_download:
+   analytical_link.click()
+  downloaded=ui_download.value
+  ui_path=out/'public-36c-ui-analytical.xlsx'
+  downloaded.save_as(ui_path)
+  ui_bytes=ui_path.read_bytes()
+  ck(ui_bytes[:4]==b'PK\x03\x04','F08_ui_download_real_xlsx')
+  ck(downloaded.suggested_filename==f'sokna-public-projection-{day}-{day}.xlsx','F08_ui_download_filename')
+  ui_book=load_workbook(io.BytesIO(ui_bytes),data_only=True)
+  ck(ui_book.sheetnames==['README','Overview','Daily','Destinations','Top_Items'],'F08_ui_workbook_sheets')
+  ui_notes={str(row[0]):row[1] for row in list(ui_book['README'].values)[1:] if row and row[0] is not None}
+  ck(ui_notes.get('از')==day and ui_notes.get('تا')==day and ui_notes.get('نوع خروجی')=='تحلیلی محدود Public','F08_ui_workbook_scope_and_range')
+  ui_metrics={row[0]:row[1] for row in list(ui_book['Overview'].values)[1:] if row and row[0] is not None}
+  ck(ui_metrics.get('net_sales')==net,'F08_ui_workbook_financial_reconcile')
+  ui_book.close()
+  receipt['local_web_process']=False
+  receipt['public_only_download_after_local_disconnect']=True
+  receipt['public_xlsx_ui_filename']=downloaded.suggested_filename
+  save()
+
   ck(not errors,'no_browser_page_error');browser.close()
- receipt.update(status='PASS_C72_EXACT_36C_PUBLIC_F04_WITH_LOCAL_PRODUCER_SOURCE',package_created=True,public_clean_sha256=H(k),public_overlay_applied=False,production_authorized=False,local_web_process=False,source_overlays=[ld['files'],pd['files']])
+ receipt.update(status='PASS_C75_EXACT_36C_PUBLIC_BROWSER_F02_F05_F08',package_created=True,public_clean_sha256=H(k),public_overlay_applied=False,production_authorized=False,local_web_process=False,source_overlays=[ld['files'],pd['files']])
  save();print(receipt['status'],len(receipt['checks']))
 finally:
  save()
