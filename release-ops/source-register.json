@@ -252,6 +252,22 @@
           "migration_count": 98
         }
       }
+    },
+    "231hn5-c64-bound-recovery-source-20261218": {
+      "status": "SOURCE_ONLY_NOT_INSTALLABLE",
+      "authority": "C65 continuation of exact C64 QA source reviewed in management libfile_bad859164b6c81919e3dd4ca6cbb830c; exact bound commit engine scope accepted by Run 50177575035, artifact 17173036595; no source approval or deployment authority.",
+      "source_approved": false,
+      "owner_approval_for_release": false,
+      "sources": {
+        "local": {
+          "file": "LOCAL-231HN5-BOUND-RECOVERY-SOURCE-QA-NOT-INSTALL.zip",
+          "zip_sha256": "037319e96d435d1d6f4e7fd041bd8f0a8ca9f715d8faeed29b219b652d180ef7",
+          "source_tree_sha256": "812c5b1fc25bfe371c4cf03e5bc0364eae4c5e4829e8b802f042bc227e03ecfa",
+          "file_count": 638,
+          "original_version": "3.0.0-g6.2-workspace.231hn5-bound-recovery-20261218",
+          "migration_count": 98
+        }
+      }
     }
   }
 }

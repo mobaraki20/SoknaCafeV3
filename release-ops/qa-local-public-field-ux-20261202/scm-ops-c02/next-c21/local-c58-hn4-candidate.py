@@ -50,6 +50,61 @@ m['targets']['local']=target;m['supported_baselines']=[{'local':hh},{'local':ori
 m['database']['local']['migration_dag'].append(dict(id=migration,depends_on=[origin['migration_head']],sha256=after[migration]))
 m['qualification']={k:(False if isinstance(v,bool) else 0 if isinstance(v,int) else 'C58_NATIVE_NOT_RUN') for k,v in m['qualification'].items()}
 m['qa_notes']={'scope':'C58 exact C57 accepted disaster source; direct HH/HN3 candidate with native package acceptance pending','operator_install_allowed':False,'distribution_authorized':False,'production_deployment_authorized':False,'field_install_verified':False}
+# C65 uses the same composer and registered-candidate factory. HN4 is
+# reconstructed only as the immutable parent input; its ZIP is not reissued.
+event=json.loads(P(os.environ['GITHUB_EVENT_PATH']).read_text())
+if '[c65-hn5-package]' in (event.get('head_commit') or {}).get('message',''):
+    import tempfile,subprocess
+    assert H(b.pack(d,(2026,12,17,0,0,0)))=='acba62b4b326fb59e95a03df87ea442efd0e154072a857d8489241897b0a0d74'
+    assert T(d)=='f1ae4ad75b52ed7e82bc8e82d1f0b90a0f8dab5cce83ae0b01267f5a2bd21bfa'
+    hn4=copy.deepcopy(target);before_hn4=d.copy()
+    patch=here/'local-c64-bound-commit.patch'
+    assert H(patch.read_bytes())=='3e50c7cfa7b306b1397467a95df1c61f9dce0c1a0e77a843d223710c79cb8113'
+    with tempfile.TemporaryDirectory(dir=r) as tmp:
+        tmp=P(tmp)
+        for n,vv in d.items():
+            f=tmp/n;f.parent.mkdir(parents=True,exist_ok=True);f.write_bytes(vv)
+        subprocess.run(['git','apply','--check',str(patch.resolve())],cwd=tmp,check=True)
+        subprocess.run(['git','apply',str(patch.resolve())],cwd=tmp,check=True)
+        d={f.relative_to(tmp).as_posix():f.read_bytes() for f in tmp.rglob('*') if f.is_file()}
+    behavior={'src/Domain/Recovery/BusinessBackupService.php':'0a51d7a8ce32330761117f1fce629291d9a148cd5f010eacd932cd733d27eb8b','tools/restore-business-backup.php':'4b8fed2d7be4b60288ba97f47daa683970a09cfa218e7854a87af9a55a376383'}
+    assert set(d)==set(before_hn4) and {n for n in d if d[n]!=before_hn4[n]}==set(behavior)
+    assert all(H(d[n])==v for n,v in behavior.items()) and sql(d)==after
+    source_digest=T(d);assert source_digest=='8eee99826283ff8775134bb312f653e0536b72fc2f5933da0dc099034ee64052'
+    version='3.0.0-g6.2-workspace.231hn5-bound-recovery-20261218';rid='sokna-local-231hn5-bound-recovery-20261218'
+    d['VERSION.txt']=(version+'\n').encode()
+    shared=json.loads(d['resources/SHARED_STAFF_UI_MANIFEST.json']);shared['local_version']=version;d['resources/SHARED_STAFF_UI_MANIFEST.json']=J(shared)
+    i=json.loads(d['resources/release-identity-v1.json']);v=json.loads(d['resources/build-provenance.json']);ex=set(i['source']['digest_excludes'])
+    i.update(version=version,release_set_id=rid);i['baseline']['source_versions'].append(hn4['version'])
+    i['source'].update(canonical_tree_sha256=b.CANON(d,ex),canonical_file_count=len(d)-len(ex),managed_file_count=len(d),source_ref='C64 bound-recovery QA tree SHA256:'+source_digest)
+    d['resources/release-identity-v1.json']=J(i)
+    v.update(version=version,release_set_id=rid,consolidated_source_sha256=source_digest,identity_contract_sha256=H(d['resources/release-identity-v1.json']),classification='QUARANTINED_EXACT_CANDIDATE',scope='C64 exact HN4 plus two-file bound commit source; QA source only; Native and factory qualification pending',operator_warning='NOT INSTALL; no field authorization',production_authorized=False,production_host_install_verified=False,target_host_install_verified=False,installed_host_accepted=False,full_business_acceptance=False)
+    d['resources/build-provenance.json']=J(v)
+    # Pin every output byte to the already delivered C64 source; do not make a new source identity.
+    assert T(d)=='a7be200e1d4c31ab683294b45a1540c8995b3c20ffe84dadf2e02c1ceac9635c' and sql(d)==after
+    stamp=(2026,12,18,0,0,0);web=b.pack(d,stamp);assert H(web)=='037319e96d435d1d6f4e7fd041bd8f0a8ca9f715d8faeed29b219b652d180ef7'
+    checkpoint='231hn5-c64-bound-recovery-source-20261218'
+    out=r/'hn4-candidate';out.mkdir()
+    cn='LOCAL-231HN5-CLEAN-WEB-QA-NOT-INSTALL.zip';un='LOCAL-231HN5-CUMULATIVE-QA-NOT-INSTALL.zip'
+    (out/cn).write_bytes(web)
+    sourceproof=inspect(out/cn,checkpoint,'local',P('release-ops/source-register.json'))
+    assert sourceproof['source_integrity']=='PASS' and not sourceproof['errors'] and not sourceproof['inventory_missing'] and not sourceproof['inventory_extras'],sourceproof
+    target=copy.deepcopy(hn4);target.update(version=version,release_id=rid,managed_tree_sha256=T(d))
+    m.update(release_set_id=rid,sequence=m['sequence']+1,status='QA_ONLY_NOT_INSTALL',for_install=False,production_pass=False,signature=None,created_at='2026-12-18T00:00:00Z')
+    m['targets']['local']=target;m['supported_baselines'].append({'local':hn4})
+    m['qualification']={k:(False if isinstance(v,bool) else 0 if isinstance(v,int) else 'C65_NATIVE_NOT_RUN') for k,v in m['qualification'].items()}
+    m['qa_notes']={'scope':'C65 exact C64 HN5; normal native package acceptance pending for exact HH N08, HN3, HN4 origins','operator_install_allowed':False,'distribution_authorized':False,'production_deployment_authorized':False,'field_install_verified':False}
+    m['artifacts']['local-web'].update(sha256=H(web),size_bytes=len(web))
+    release=b.pack({'release-set.json':J(m),'artifacts/local/web.zip':web},stamp);(out/un).write_bytes(release)
+    for name,kind,rr in [(un,'local-update',release),(cn,'local-clean',web)]:
+        a=audit(out/name,expected_kind=kind,expected_sha=H(rr));assert a['static']=='PASS' and a['release_authorized'] is False,a
+    assert b.readzip(release)['artifacts/local/web.zip']==web
+    rec=dict(status='C65_EXACT_HN5_PACKAGES_PENDING_NATIVE',source_commit=os.environ['GITHUB_SHA'],checkpoint=checkpoint,source_sha256=H(web),source_gate=sourceproof,accepted_c64_run=50177575035,accepted_c64_artifact=17173036595,origins=[hh,origin,hn4],target=target,all_98_historical_migrations_unchanged=True,source_product_changes=behavior,update_sha256=H(release),clean_web_sha256=H(web),native_acceptance='NOT_RUN',production_authorized=False,delivery_authorized=False)
+    (out/'source-receipt.json').write_bytes(J(rec))
+    contract=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='SCM-OPS-C58-HN4-EXACT-CANDIDATE'),component='local',source_authority=dict(approved_checkpoint=checkpoint,source_sha256=H(web)),packages=[dict(file=un,sha256=H(release),kind='local-update',component='local',version=version),dict(file=cn,sha256=H(web),kind='local-clean',component='local',version=version)],supporting_files=[dict(file='source-receipt.json',sha256=H((out/'source-receipt.json').read_bytes()))],production_authorized=False)
+    (out/'candidate-contract.json').write_bytes(J(contract))
+    print('PASS_C65_EXACT_HN5_CLEAN_UPDATE_STATIC_THREE_ORIGINS',H(release),H(web))
+    sys.exit(0)
 stamp=(2026,12,17,0,0,0);web=b.pack(d,stamp);m['artifacts']['local-web'].update(sha256=H(web),size_bytes=len(web))
 release=b.pack({'release-set.json':J(m),'artifacts/local/web.zip':web},stamp)
 out=r/'hn4-candidate';out.mkdir()
