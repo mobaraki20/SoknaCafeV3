@@ -27,6 +27,8 @@ if os.environ.get('QA_PUBLIC_SERVER')=='ols':
     helper=str(P(__file__).with_name('public-field-ols-transport.py').resolve())
     once(start,"    import runpy\n    transport=runpy.run_path("+repr(helper)+")\n    proc=transport['start'](root,storage,log)")
     once("    if proc is not None and proc.poll() is None:proc.terminate();proc.wait(timeout=10)","    import runpy\n    runpy.run_path("+repr(helper)+")['stop'](proc)")
+    once("    for _ in range(60):\n        try:\n            code,_=req('/__sokna_route_probe__')","    probe_status=[]\n    for _ in range(180):\n        try:\n            code,_=req('/__sokna_route_probe__')\n            probe_status.append(code)")
+    once("    raise RuntimeError('FIXTURE_HTTP_START_FAILED')","    if not (root/'install.lock').exists():\n        log.flush()\n        d={'initial_probe_http_statuses':probe_status,'process_exit':proc.poll()}\n        q=subprocess.run(['docker','exec','sokna-c66-ols-fixture','tail','-n','40','/usr/local/lsws/logs/error.log'],capture_output=True,text=True)\n        d['ols_startup_error_log']=q.stdout[-6000:] if q.returncode==0 else ''\n        d['fixture_initial_start_log']=(r/'transition-private.log').read_text(errors='replace')[-6000:]\n        (r/'c66-ols-startup-diagnosis.json').write_text(json.dumps(d,indent=2))\n    raise RuntimeError('FIXTURE_HTTP_START_FAILED')")
     # Before any stage/upload, an independent SQL dump is actually restored.
     # Retain the distinct guarded automatic backup test and its original meaning.
     once("    if not guarded:\n        dump=r/'pretransition-fixture.sql'","    if not guarded or os.environ.get('QA_PUBLIC_SERVER')=='ols':\n        dump=r/'pretransition-fixture.sql'")

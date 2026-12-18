@@ -5,7 +5,7 @@ import json,os,pathlib,subprocess
 P=pathlib.Path
 assert os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('RUNNER_ENVIRONMENT')=='github-hosted' and os.environ.get('SOKNA_QA_DISPOSABLE')=='YES'
 r=P(os.environ['RUNNER_TEMP']).resolve()
-image='litespeedtech/openlitespeed:1.8.4-lsphp83'
+image='litespeedtech/openlitespeed@sha256:6f50ba204e66f1c746dd183f3022340ca912124c414669755db7f4701167f268'
 name='sokna-c66-ols-fixture'
 meta=r/'c66-ols-environment.json'
 def run(*a,**kw):
@@ -110,8 +110,9 @@ mkdir -p /tmp/lshttpd
 /usr/local/lsws/bin/openlitespeed -t
 /usr/local/lsws/bin/lswsctrl start
 trap '/usr/local/lsws/bin/lswsctrl stop || true; exit 0' TERM INT
-while /usr/local/lsws/bin/lswsctrl status | grep -q 'running'; do sleep 1; done
-exit 5
+# Keep the disposable container attached; report only initial server status.
+if [ ! -f /usr/local/lsws/logs/lshttpd.pid ]; then /usr/local/lsws/bin/lswsctrl status || true; fi
+while :; do sleep 1; done
 """
     # Pull once before startup and resolve the immutable content identity for this run.
     if not meta.exists():
