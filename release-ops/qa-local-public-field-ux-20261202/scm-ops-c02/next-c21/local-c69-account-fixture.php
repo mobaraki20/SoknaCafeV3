@@ -28,7 +28,7 @@ $mg->assignProfile(['personnel_id'=>$other,'policy_id'=>0,'active'=>true],$actor
 $day=$core->businessClock()->assignment()['business_date'];
 $when=$day.' 12:00:00';$posted=[];
 foreach([[$person,'FREE',0],[$person,'PERCENT',70000],[$person,'FULL',100000],[$other,'FULL',100000]] as $i=>$row){
- [$pid,$label,$amount]=$row;$data=['items'=>[['id'=>$items[$label],'quantity'=>1]],'occurred_at'=>$when,'request_token'=>'c69-qa-post-'.$i];
+ [$pid,$label,$amount]=$row;$data=['items'=>[['id'=>$items[$label],'quantity'=>1]],'occurred_at'=>$when,'request_token'=>'c69-qa-post-token-'.$i];
  $quote=$core->staffConsumptionWorkspace()->quoteForPersonnel($pid,$data,$actor)['quote'];
  need($quote['payable_amount']===$amount,'QUOTE_'.$i);
  $data['confirmation_signature']=$quote['confirmation_signature'];
