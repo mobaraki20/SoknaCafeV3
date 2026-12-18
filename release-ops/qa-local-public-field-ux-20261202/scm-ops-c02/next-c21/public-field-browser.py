@@ -110,7 +110,17 @@ try:
   ctx.add_cookies([{'name':cookie.split('=',1)[0],'value':cookie.split('=',1)[1],'url':'http://127.0.0.1:18080/'}])
   page=ctx.new_page();errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
   page.goto('http://127.0.0.1:18080/staff/reports/');page.wait_for_selector('[data-report-form]')
-  page.locator('input[name=from]').first.fill(day);page.locator('input[name=to]').first.fill(day);page.locator('[data-report-form] button[type=submit]').click()
+  def select_day(name,value):
+   selector='[data-report-form] input[name="'+name+'"]'
+   src=page.locator(selector)
+   # Product converts the ISO source input into a visible Jalali date field.
+   # Use the visible control, not a force-fill on the hidden input.
+   page.wait_for_function('(s)=>document.querySelector(s)?.dataset.jalaliEnhanced==="1"',arg=selector)
+   text=page.evaluate('d=>{const parts=new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Tehran"}).formatToParts(new Date(d+"T12:00:00Z"));const o=Object.fromEntries(parts.map(x=>[x.type,x.value]));return o.year+"/"+o.month+"/"+o.day}',value)
+   visible=page.locator(selector+' + .sc-jalali-control input.sc-jalali-date')
+   visible.fill(text);visible.press('Tab')
+   ck(src.input_value()==value,'jalali_date_'+name+'_'+value)
+  select_day('from',day);select_day('to',day);page.locator('[data-report-form] button[type=submit]').click()
   page.wait_for_function('()=>!document.querySelector("[data-reports]").hasAttribute("aria-busy") && document.querySelector("[data-summary]").children.length>0')
   page.locator('.sc-report-export-disclosure summary').click()
   page.screenshot(path=str(out/(product+'-reports-desktop.png')),full_page=True)
@@ -129,7 +139,7 @@ try:
    exp='/staff/reports-adapter?'+urllib.parse.urlencode({'action':'export_current','from':day,'to':day,'snapshot':'0'*64})
    st,err=api(exp,cookie=cookie);ck(st==409,'wrong_snapshot_refused')
    other=(date.fromisoformat(day)+timedelta(days=400)).isoformat()
-   page.locator('input[name=to]').first.fill(other)
+   select_day('to',other)
    ck(page.locator('[data-export-analytical]').get_attribute('aria-disabled')=='true','range_change_disables_download')
    st,err=api('/staff/reports-adapter?'+urllib.parse.urlencode({'action':'export_current','from':other,'to':other,'snapshot':pin}),cookie=cookie);ck(st>=400,'uncovered_range_refused')
    # Separate empty-cookie context; do not rely on the logged-in HTTP cookie jar.
@@ -140,7 +150,7 @@ try:
    finally:anonymous.dispose()
    st,hist=api('/staff/reports-adapter?action=invoice_history',cookie=cookie);ck(st==200 and hist['invoice_history']['coverage']['historical_only'] is True,'actual_offline_invoice_archive')
    st,inv=api('/staff/reports-adapter?action=invoice_detail&id='+str(f['settlement_id']),cookie=cookie);ck(st==200 and inv['coverage']['historical_only'] and int(inv['invoice']['total'])==net,'actual_offline_invoice_detail')
-   page.locator('input[name=to]').first.fill(day);page.locator('[data-report-form] button[type=submit]').click();page.wait_for_function('()=>!document.querySelector("[data-reports]").hasAttribute("aria-busy")')
+   select_day('to',day);page.locator('[data-report-form] button[type=submit]').click();page.wait_for_function('()=>!document.querySelector("[data-reports]").hasAttribute("aria-busy")')
   page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(out/(product+'-reports-mobile.png')),full_page=True)
   page.set_viewport_size({'width':1366,'height':920});page.goto('http://127.0.0.1:18080/staff/health/');page.wait_for_selector('[data-public-health]')
   for tab in ['relay','technical']:
