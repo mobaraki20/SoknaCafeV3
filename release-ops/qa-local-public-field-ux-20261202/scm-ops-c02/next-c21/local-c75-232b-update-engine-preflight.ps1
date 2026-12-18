@@ -386,4 +386,5 @@ $receipt=[ordered]@{
  owner_field_acceptance=$false
 }|ConvertTo-Json -Depth 12
 $receipt|Set-Content (Join-Path $proof 'receipt.json') -Encoding utf8NoBOM
+if(Test-Path $supervisorDataRoot){Remove-Item $supervisorDataRoot -Recurse -Force}
 Write-Output $receipt
