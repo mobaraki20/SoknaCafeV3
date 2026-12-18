@@ -165,13 +165,19 @@ try:
   ctx.add_cookies([{'name':cookie.split('=',1)[0],'value':cookie.split('=',1)[1],'url':'http://127.0.0.1:18080/'}])
   page=ctx.new_page();errors=[];page.on('pageerror',lambda e: errors.append(str(e)))
   page.goto('http://127.0.0.1:18080/staff/reports/');root=page.locator('[data-department-report]');root.locator('summary').click()
+  def enter_visible_report_date(container,name,iso_day,check_name):
+   field=container.locator('input[name="'+name+'"]')
+   if field.get_attribute('data-jalali-enhanced')=='1' or not field.is_visible():
+    jalali=page.evaluate('d=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Tehran"}).formatToParts(new Date(d+"T12:00:00Z")).map(x=>[x.type,x.value]));return p.year+"/"+p.month+"/"+p.day}',iso_day)
+    visible=container.locator('input[name="'+name+'"] + .sc-jalali-control input.sc-jalali-date')
+    visible.wait_for(state='visible',timeout=10000)
+    ck(visible.is_visible(),check_name+'_visible_control')
+    visible.fill(jalali);visible.press('Tab')
+   else:
+    field.fill(iso_day)
+   ck(field.input_value()==iso_day,check_name)
   for name in ['from','to']:
-   field=root.locator('input[name="'+name+'"]')
-   if field.get_attribute('data-jalali-enhanced')=='1':
-    value=page.evaluate('d=>{const p=Object.fromEntries(new Intl.DateTimeFormat("en-US-u-ca-persian",{year:"numeric",month:"2-digit",day:"2-digit",timeZone:"Asia/Tehran"}).formatToParts(new Date(d+"T12:00:00Z")).map(x=>[x.type,x.value]));return p.year+"/"+p.month+"/"+p.day}',day)
-    v=root.locator('input[name="'+name+'"] + .sc-jalali-control input.sc-jalali-date');v.fill(value);v.press('Tab')
-   else:field.fill(day)
-   ck(field.input_value()==day,'actual_date_'+name)
+   enter_visible_report_date(root,name,day,'actual_date_'+name)
   root.locator('button[type=submit]').click();root.locator('[data-department-export]:enabled').wait_for()
   def csv_check(key):
    ui=root.locator('tbody tr').evaluate_all('(rs)=>rs.map(r=>Array.from(r.cells,c=>c.textContent))')
@@ -262,33 +268,51 @@ try:
   # F08 actual browser control: no Local web/relay process is running during this Public-only download.
   page.goto('http://127.0.0.1:18080/staff/reports/')
   main_form=page.locator('[data-report-form]')
-  main_form.locator('input[name="from"]').fill(day)
-  main_form.locator('input[name="to"]').fill(day)
+  main_form.wait_for(state='visible')
+  for name in ['from','to']:
+   enter_visible_report_date(main_form,name,day,'F08_actual_date_'+name)
   main_form.locator('button[type="submit"]').click()
-  page.wait_for_function("() => {const a=document.querySelector('[data-export-analytical]');return !!a&&a.getAttribute('aria-disabled')==='false'&&a.href.includes('snapshot=')}")
+  page.wait_for_function("""() => {
+   const a=document.querySelector('[data-export-analytical]');
+   if(!a||a.getAttribute('aria-disabled')!=='false')return false;
+   const u=new URL(a.href,window.location.href);
+   return /^[0-9a-f]{64}$/i.test(u.searchParams.get('snapshot')||'');
+  }""",timeout=30000)
   page.locator('.sc-report-export-disclosure>summary').click()
   analytical_link=page.locator('[data-export-analytical]')
   ck(analytical_link.is_visible() and analytical_link.get_attribute('aria-disabled')=='false','F08_analytical_ui_enabled')
-  with page.expect_download(timeout=20000) as ui_download:
-   analytical_link.click()
+  ui_href=analytical_link.get_attribute('href')
+  ui_snapshot=urllib.parse.parse_qs(urllib.parse.urlparse(ui_href).query).get('snapshot',[''])[0]
+  ck(ui_snapshot==pin and len(ui_snapshot)==64,'F08_ui_snapshot_matches_api')
+  page.screenshot(path=str(out/'public-f08-analytical-ready.png'),full_page=False)
+  expected_filename=f'sokna-public-projection-{day}-{day}.xlsx'
+  with page.expect_response(lambda response:'export_analytical_projection' in response.url and response.status==200,timeout=20000) as ui_response:
+   with page.expect_download(timeout=20000) as ui_download:
+    analytical_link.click()
+  ui_response=ui_response.value
   downloaded=ui_download.value
   ui_path=out/'public-36c-ui-analytical.xlsx'
   downloaded.save_as(ui_path)
   ui_bytes=ui_path.read_bytes()
-  ck(ui_bytes[:4]==b'PK\x03\x04','F08_ui_download_real_xlsx')
-  ck(downloaded.suggested_filename==f'sokna-public-projection-{day}-{day}.xlsx','F08_ui_download_filename')
+  response_bytes=ui_response.body()
+  ui_mime=ui_response.headers.get('content-type','').split(';',1)[0].strip().lower()
+  ui_disposition=ui_response.headers.get('content-disposition','')
+  ck(ui_response.status==200 and ui_mime=='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','F08_ui_download_mime')
+  ck(expected_filename in ui_disposition and downloaded.suggested_filename==expected_filename,'F08_ui_download_filename')
+  ck(ui_bytes==response_bytes,'F08_ui_download_bytes_match_response')
+  ck(ui_bytes[:4]==b'PK\\x03\\x04','F08_ui_download_real_xlsx')
   ui_book=load_workbook(io.BytesIO(ui_bytes),data_only=True)
   ck(ui_book.sheetnames==['README','Overview','Daily','Destinations','Top_Items'],'F08_ui_workbook_sheets')
   ui_notes={str(row[0]):row[1] for row in list(ui_book['README'].values)[1:] if row and row[0] is not None}
-  ck(ui_notes.get('از')==day and ui_notes.get('تا')==day and ui_notes.get('نوع خروجی')=='تحلیلی محدود Public','F08_ui_workbook_scope_and_range')
+  ck(ui_notes.get('از')==day and ui_notes.get('تا')==day and ui_notes.get('شناسه snapshot')==pin and ui_notes.get('نوع خروجی')=='تحلیلی محدود Public','F08_ui_workbook_scope_range_snapshot')
   ui_metrics={row[0]:row[1] for row in list(ui_book['Overview'].values)[1:] if row and row[0] is not None}
   ck(ui_metrics.get('net_sales')==net,'F08_ui_workbook_financial_reconcile')
   ui_book.close()
+  screenshot_bytes=(out/'public-f08-analytical-ready.png').read_bytes()
   receipt['local_web_process']=False
   receipt['public_only_download_after_local_disconnect']=True
-  receipt['public_xlsx_ui_filename']=downloaded.suggested_filename
+  receipt['public_xlsx_ui_download']={'filename':downloaded.suggested_filename,'mime':ui_mime,'size_bytes':len(ui_bytes),'sha256':H(ui_bytes),'snapshot':ui_snapshot,'from':day,'to':day,'screenshot_sha256':H(screenshot_bytes)}
   save()
-
   ck(not errors,'no_browser_page_error');browser.close()
  receipt.update(status='PASS_C75_EXACT_36C_PUBLIC_BROWSER_F02_F05_F08',package_created=True,public_clean_sha256=H(k),public_overlay_applied=False,production_authorized=False,local_web_process=False,source_overlays=[ld['files'],pd['files']])
  save();print(receipt['status'],len(receipt['checks']))
