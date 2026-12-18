@@ -6,9 +6,12 @@ sys.path.insert(0,str(P('release-ops/qa-local-public-field-ux-20261202/public-ex
 sys.path.insert(0,str(P('release-ops').resolve()))
 from prepare_transition_origin import preservation_contract,b
 t=r/'exact-public';g=r/'gate';rec=json.loads((t/'source-receipt.json').read_bytes());gate_raw=(g/'release-decision.json').read_bytes();gate=json.loads(gate_raw)
-assert rec['source_commit']=='6ff2614189ddfab39dda782004bea0f8cf5b4ca6' and rec['status']=='EXACT_FIELD_KF_PAYLOAD_DIRECT_JX_ENVELOPE_QA_ONLY' and rec['migration_count']==13 and len(rec['product_changes'])==12 and not rec['production_authorized']
-run='50245464837';assert gate['factory_validated_same_zip'] and not gate['production_authorized'] and str(gate['factory_gate_run_id'])==str(gate['producer_run_id'])==run
-o=r/'jx/PUBLIC-35JX-CLEAN-QA-NOT-INSTALL.zip';u=t/rec['target_file'];oh='080d62d0288afa345754bd891a0f356b437bf8839bd1c1949a2b7cebc5756cae';uh=rec['target_sha256'];assert uh=='7509c2a75a669d8aab59ae718aaf238cb2fe399b7a2531da26e8027e7fed1cc1'
+successor=os.getenv('QA_FIELD_SUCCESSOR')=='36A'
+expected_source='f5ee97d781051bdd89e9ad7291e1b4ef4e2c4ee0' if successor else '6ff2614189ddfab39dda782004bea0f8cf5b4ca6'
+assert rec['source_commit']==expected_source and rec['status']==('EXACT_FIELD_36A_PAYLOAD_DIRECT_JX_ENVELOPE_QA_ONLY' if successor else 'EXACT_FIELD_KF_PAYLOAD_DIRECT_JX_ENVELOPE_QA_ONLY') and rec['migration_count']==13 and len(rec['product_changes'])==(3 if successor else 12) and not rec['production_authorized']
+if successor:assert rec['display_version']=='36A' and rec['target_version']=='3.0.0-g3.6-workspace.36a' and rec['clean_sha256']=='05f65315f9fbb23ac57930dc6861d7afcb50d9eea7245b65b4999fcb6d11f063' and rec['base_update_sha256']=='7509c2a75a669d8aab59ae718aaf238cb2fe399b7a2531da26e8027e7fed1cc1'
+run='50290624248' if successor else '50245464837';assert gate['factory_validated_same_zip'] and not gate['production_authorized'] and str(gate['factory_gate_run_id'])==str(gate['producer_run_id'])==run
+o=r/'jx/PUBLIC-35JX-CLEAN-QA-NOT-INSTALL.zip';u=t/rec['target_file'];oh='080d62d0288afa345754bd891a0f356b437bf8839bd1c1949a2b7cebc5756cae';uh=rec['target_sha256'];assert uh==('8118b1a0686bc5f83ee332bfecfedd4667a4aac7f96628d4de1d90eee7bd8ec6' if successor else '7509c2a75a669d8aab59ae718aaf238cb2fe399b7a2531da26e8027e7fed1cc1')
 assert rec['origin_zip_sha256']==oh and set(gate['candidate_zip_sha256'])=={uh,rec['clean_sha256']}
 for p,h in [(u,uh),(o,oh)]:assert H(p.read_bytes())==h and zipfile.ZipFile(p).testzip() is None
 old=b.readzip(o.read_bytes());uu=b.readzip(u.read_bytes());m=json.loads(uu['manifest.json']);d={n[8:]:v for n,v in uu.items() if n.startswith('payload/')};origin={'version':old['VERSION.txt'].decode().strip(),'managed_tree_sha256':b.TREE(b.managed(old))}
