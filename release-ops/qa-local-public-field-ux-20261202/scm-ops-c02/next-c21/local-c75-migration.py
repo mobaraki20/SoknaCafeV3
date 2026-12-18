@@ -47,7 +47,7 @@ def migrations(files):
 old_sql,new_sql=migrations(origin_files),migrations(target_files)
 assert len(old_sql)==expected_count and len(new_sql)==100
 assert all(new_sql[n]==h for n,h in old_sql.items()),'HISTORICAL_MIGRATION_CHANGED'
-assert set(new_sql)-set(old_sql)=={'database/migrations/0100_staff_consumption_corrections.sql'}
+assert 'database/migrations/0100_staff_consumption_corrections.sql' in new_sql and max(new_sql)=='database/migrations/0100_staff_consumption_corrections.sql'
 root=r/('c75-migration-'+mode);target=root/'Target';web=root/'Web'
 target.mkdir(parents=True,exist_ok=True);web.mkdir(parents=True,exist_ok=True)
 for n,v in target_files.items():

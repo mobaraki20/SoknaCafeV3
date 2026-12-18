@@ -1,4 +1,4 @@
-import os,pathlib,zipfile,hashlib,json,subprocess
+import os,pathlib,zipfile,hashlib,json,subprocess,io
 P=pathlib.Path
 H=lambda b:hashlib.sha256(b).hexdigest()
 assert os.environ.get('GITHUB_ACTIONS')=='true' and os.environ.get('SOKNA_QA_DISPOSABLE')=='YES'

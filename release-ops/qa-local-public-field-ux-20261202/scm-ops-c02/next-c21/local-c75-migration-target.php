@@ -41,7 +41,7 @@ need(($fk['fk_sc100_ledger']??[])===['RESTRICT','RESTRICT'],'MIGRATION_0100_LEDG
 need(($fk['fk_sc100_actor']??[])===['CASCADE','RESTRICT'],'MIGRATION_0100_ACTOR_FK');
 need((int)$pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='staff_consumption_corrections'")->fetchColumn()===1,'MIGRATION_0100_TABLE');
 need((int)$pdo->query('SELECT COUNT(*) FROM staff_consumption_corrections')->fetchColumn()===0,'MIGRATION_0100_EMPTY_ON_UPGRADE');
-$full=(int)$pdo->query("SELECT id FROM staff_consumptions WHERE personnel_id=".$p." AND payable_amount=100000 ORDER BY id LIMIT 1")->fetchColumn();
+$full=(int)$pdo->query("SELECT id FROM staff_consumptions WHERE consumer_personnel_id=".$p." AND payable_amount=100000 ORDER BY id LIMIT 1")->fetchColumn();
 need($full>0,'HISTORICAL_FULL_CONSUMPTION_FOUND');
 $pdo->beginTransaction();
 $insert=$pdo->prepare("INSERT INTO staff_consumption_corrections(consumption_id,previous_correction_id,ledger_entry_id,actor_user_id,request_id,disposition,previous_payable_amount,corrected_payable_amount,amount_delta,reason,occurred_at) VALUES(?,NULL,NULL,?,?,'consumed',100000,100000,0,'migration FK restriction probe',NOW())");
