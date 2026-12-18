@@ -252,6 +252,7 @@ try:
   invoice_rows.first.click()
   detail_box=invoice_root.locator('[data-invoice-detail]')
   detail_box.wait_for(state='visible')
+  detail_box.locator('.sc-invoice-standard, .sc-alert--warning').first.wait_for(state='visible',timeout=25000)
   detail_text=detail_box.inner_text()
   detail_standard_count=detail_box.locator('.sc-invoice-standard').count()
   detail_warning_count=detail_box.locator('.sc-alert--warning').count()
