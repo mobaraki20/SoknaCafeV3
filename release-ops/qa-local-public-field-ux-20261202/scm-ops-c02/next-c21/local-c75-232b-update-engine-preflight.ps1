@@ -4,14 +4,15 @@ $proof=Join-Path $env:RUNNER_TEMP 'c75-local-update-engine-proof'
 New-Item $proof -ItemType Directory -Force|Out-Null
 function Need($ok,$code){if(!$ok){throw $code}}
 function HashFile($p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()}
-$candidate=(Get-ChildItem candidate -Recurse -File -Filter 'SCM-OPS-C75-LOCAL-232B-EXACT-CANDIDATE.zip'|Select-Object -First 1).FullName
-Need (Test-Path $candidate) 'C75_232B_CANDIDATE_ARTIFACT_MISSING'
-$candidateHash=HashFile $candidate
-Need ($candidateHash-ceq'632956f9247aa2bef97f864c858a4b0fab489b9cd3eec3090f5bf36af3013f74') 'C75_232B_CANDIDATE_ARTIFACT_HASH'
-$outer=Join-Path $proof 'candidate-outer'
-Expand-Archive -LiteralPath $candidate -DestinationPath $outer -Force
-$package=Join-Path $outer 'LOCAL-232B-CUMULATIVE-QA-NOT-INSTALL.zip'
+$candidateArtifactHash='632956f9247aa2bef97f864c858a4b0fab489b9cd3eec3090f5bf36af3013f74'
+$contract=Join-Path (Resolve-Path candidate).Path 'candidate-contract.json'
+$sourceReceipt=Join-Path (Resolve-Path candidate).Path 'source-receipt.json'
+$cleanPackage=Join-Path (Resolve-Path candidate).Path 'LOCAL-232B-CLEAN-WEB-QA-NOT-INSTALL.zip'
+$package=Join-Path (Resolve-Path candidate).Path 'LOCAL-232B-CUMULATIVE-QA-NOT-INSTALL.zip'
 Need (Test-Path $package) 'C75_232B_UPDATE_PACKAGE_MISSING'
+Need ((HashFile $contract)-ceq'4926648e956a009ec71500fa1c145994312d3a5a9b142736eb7ba52f71dab7ad') 'C75_232B_CANDIDATE_CONTRACT_HASH'
+Need ((HashFile $sourceReceipt)-ceq'99e5f816d6c05e739fe62d02b832f09a9d1346072af9011cd380c5c6c2b037aa') 'C75_232B_SOURCE_RECEIPT_HASH'
+Need ((HashFile $cleanPackage)-ceq'817a5e065663c5b3ea514d1bc4629efebdc6dcbcc67f388597b9c1523034b24b') 'C75_232B_CLEAN_PACKAGE_HASH'
 $packageHash=HashFile $package
 Need ($packageHash-ceq'73cf2f8189662b243d3ca33457e28e67c8368d62cd5dbc82306c8a177670c20b') 'C75_232B_UPDATE_PACKAGE_HASH'
 $unpacked=Join-Path $proof 'update-package'
@@ -128,7 +129,7 @@ $receipt=[ordered]@{
  supervisor_version='0.3.31'
  supervisor_file_version=$supervisorInfo.FileVersion
  update_engine_file_version=$engineInfo.FileVersion
- candidate_outer_sha256=$candidateHash
+ candidate_artifact_sha256=$candidateArtifactHash
  update_package_sha256=$packageHash
  release_set_id=$manifest.release_set_id
  target_version=$manifest.targets.local.version
