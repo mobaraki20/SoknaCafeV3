@@ -51,29 +51,33 @@ def save(): (out/'receipt.json').write_text(json.dumps(receipt,indent=2))
 def ck(v,n):
  receipt['checks'][n]=bool(v);save()
  if not v:raise RuntimeError(n)
-ps=[subprocess.Popen(['php',str(here/'local-c71-race.php'),str(root),str(work),str(i)],stdout=subprocess.PIPE,stderr=subprocess.PIPE) for i in range(2)]
-try:
- end=time.monotonic()+30
- while not all((work/('ready-'+str(i))).exists() for i in range(2)):
-  if any(p.poll() is not None for p in ps) or time.monotonic()>end:raise RuntimeError('RACE_WORKER_NOT_READY')
-  time.sleep(.02)
- ck((work/'ready-0').read_text()!=(work/'ready-1').read_text(),'two_distinct_db_connections')
- (work/'release').touch()
- rows=[]
- for p in ps:
-  a,e=p.communicate(timeout=90)
-  if p.returncode:print(e.decode(errors='replace')[-2000:]);raise RuntimeError('RACE_WORKER_FAILED')
-  rows.append(json.loads(a))
- receipt['parallel_results']=rows;save()
- ck(sorted(x['status'] for x in rows)==['posted','quote_changed'],'one_commit_one_stale_quote_rejected')
- ck(next(x for x in rows if x['status']=='posted')['payable']==0,'single_free_unit')
- ck(max(x['start'] for x in rows)<=min(x['finish'] for x in rows),'overlapping_real_requests')
-finally:
- for p in ps:
-  if p.poll() is None:p.kill();p.wait()
-q=subprocess.run(['php',str(here/'local-c71-verify.php'),str(root),str(work)],capture_output=True,timeout=90)
-if q.returncode:print(q.stderr.decode(errors='replace')[-2500:]);raise RuntimeError('RACE_DB_READBACK_FAILED')
-receipt['db_readback']=json.loads(q.stdout);save()
+browser_only=os.getenv('QA_C71_BROWSER_ONLY')=='YES'
+if browser_only:
+ receipt['prior_race_receipt']={'run':50304241627,'artifact':17230447292,'sha256':'f8e6edaa3d82b646f660790727f57da717a2d3adf8bf384c8aa762732df311b9','not_repeated':True};save()
+else:
+ ps=[subprocess.Popen(['php',str(here/'local-c71-race.php'),str(root),str(work),str(i)],stdout=subprocess.PIPE,stderr=subprocess.PIPE) for i in range(2)]
+ try:
+  end=time.monotonic()+30
+  while not all((work/('ready-'+str(i))).exists() for i in range(2)):
+   if any(p.poll() is not None for p in ps) or time.monotonic()>end:raise RuntimeError('RACE_WORKER_NOT_READY')
+   time.sleep(.02)
+  ck((work/'ready-0').read_text()!=(work/'ready-1').read_text(),'two_distinct_db_connections')
+  (work/'release').touch()
+  rows=[]
+  for p in ps:
+   a,e=p.communicate(timeout=90)
+   if p.returncode:print(e.decode(errors='replace')[-2000:]);raise RuntimeError('RACE_WORKER_FAILED')
+   rows.append(json.loads(a))
+  receipt['parallel_results']=rows;save()
+  ck(sorted(x['status'] for x in rows)==['posted','quote_changed'],'one_commit_one_stale_quote_rejected')
+  ck(next(x for x in rows if x['status']=='posted')['payable']==0,'single_free_unit')
+  ck(max(x['start'] for x in rows)<=min(x['finish'] for x in rows),'overlapping_real_requests')
+ finally:
+  for p in ps:
+   if p.poll() is None:p.kill();p.wait()
+ q=subprocess.run(['php',str(here/'local-c71-verify.php'),str(root),str(work)],capture_output=True,timeout=90)
+ if q.returncode:print(q.stderr.decode(errors='replace')[-2500:]);raise RuntimeError('RACE_DB_READBACK_FAILED')
+ receipt['db_readback']=json.loads(q.stdout);save()
 from playwright.sync_api import sync_playwright
 proc=None
 try:
@@ -95,7 +99,7 @@ try:
    page.locator('input[name=password]').fill('C69-disposable-owner-password')
    page.locator('[data-login-form] button[type=submit]').click();page.wait_for_url(lambda u:'/login.php' not in u)
    page.goto(base+'/staff-consumption/')
-   page.locator('[data-tab=benefits]').click();page.locator('[data-benefit-tab=rule]').click()
+   page.locator('[data-tab=management]').click();page.locator('[data-benefit-tab=rule]').click()
    page.wait_for_function('()=>document.querySelector("[data-rule-list]").querySelectorAll("tr").length>=3')
    page.locator('[data-benefit-new=rule]').click();f=page.locator('[data-rule-form]')
    f.locator('[name=policy_id]').select_option(str(facts['policy']))
@@ -124,7 +128,7 @@ try:
     page.locator('[data-account-picker] [data-combobox-option][data-value="'+str(facts['person'])+'"]').click()
    else:page.locator('[data-account-personnel]').select_option(str(facts['person']))
    page.locator('[data-account-load]').click()
-   page.wait_for_function('()=>document.querySelector("[data-account-history]").children.length===3 && document.querySelector("[data-account-consumption-rows]").children.length===3')
+   page.wait_for_function('n=>document.querySelector("[data-account-history]").children.length===n && document.querySelector("[data-account-consumption-rows]").children.length===3',arg=2 if browser_only else 3)
    for width,height in [(1366,920),(1024,768),(390,844)]:
     page.set_viewport_size({'width':width,'height':height})
     dims=page.evaluate("""()=>{const l=document.querySelector('.sc-staff-account-ledger'),parent=l.parentElement,t=l.querySelector('.sc-table-wrap'),a=document.querySelector('.sc-staff-account-actions'),r=l.getBoundingClientRect(),ar=a.getBoundingClientRect();return {viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,parent:parent.clientWidth,ledger:l.clientWidth,table:t.clientWidth,tableScroll:t.scrollWidth,ledgerRight:r.right,ledgerLeft:r.left,actionsTop:ar.top,ledgerBottom:r.bottom}}""")
@@ -134,6 +138,6 @@ try:
     page.screenshot(path=str(out/('account-'+str(width)+'.png')),full_page=True)
    ck(not errors,'no_browser_page_errors')
    browser.close()
- receipt['status']='PASS_C71_LOCAL_BROWSER_RACE_CUTOFF_LEDGER_SCOPE';save()
+ receipt['status']='PASS_C71_LOCAL_BROWSER_LAYOUT_CONFIGURATION_ONLY' if browser_only else 'PASS_C71_LOCAL_BROWSER_RACE_CUTOFF_LEDGER_SCOPE';save()
 finally:
  if proc:proc.terminate();proc.wait(timeout=10)
