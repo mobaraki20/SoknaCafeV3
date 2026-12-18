@@ -43,7 +43,7 @@ if os.environ.get('QA_PUBLIC_SERVER')=='ols':
         (r/'c66-ols-startup-diagnosis.json').write_text(json.dumps(err,indent=2))
         raise RuntimeError('OLS_ORIGIN_SETUP_FAILED_'+str(installed.get('code','UNKNOWN')))
 """
-    once(anchor,witness)
+    once('\n'+anchor+'\n    pair=dict(', '\n'+witness+'    pair=dict(')
     # Before any stage/upload, an independent SQL dump is actually restored.
     # Retain the distinct guarded automatic backup test and its original meaning.
     once("    if not guarded:\n        dump=r/'pretransition-fixture.sql'","    if not guarded or os.environ.get('QA_PUBLIC_SERVER')=='ols':\n        dump=r/'pretransition-fixture.sql'")
