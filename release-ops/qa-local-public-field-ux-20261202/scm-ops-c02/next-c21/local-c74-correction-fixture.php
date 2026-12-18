@@ -4,7 +4,12 @@ declare(strict_types=1);
 if(getenv('GITHUB_ACTIONS')!=='true'||getenv('SOKNA_QA_DISPOSABLE')!=='YES')exit(2);
 $root=$argv[1];require $root.'/Web/bootstrap.php';
 $setup=new \Sokna\Local\Setup\BrowserSetupService($root,$root.'/Web');
-$setup->installNew(['data_dir'=>$root.'/Data','db'=>['host'=>'127.0.0.1','port'=>'3306','name'=>'c69_staff','user'=>'root','pass'=>'fixture-db-only'],'admin_user'=>'c69-owner','admin_password'=>'C69-disposable-owner-password','cafe_name'=>'C69 Cafe','table_count'=>2]);
+try{$setup->installNew(['data_dir'=>$root.'/Data','db'=>['host'=>'127.0.0.1','port'=>'3306','name'=>'c69_staff','user'=>'root','pass'=>'fixture-db-only'],'admin_user'=>'c69-owner','admin_password'=>'C69-disposable-owner-password','cafe_name'=>'C69 Cafe','table_count'=>2]);}catch(Throwable $e){
+ // The fixture is disposable. Stop the acceptance and diagnose its failed migration independently.
+ $diag=['status'=>'SETUP_FAILED','setup_code'=>$e->errorCode??get_class($e),'checks'=>[],'production_authorized'=>false];
+ try{$cfg=require $root.'/config.php';$core=sokna_local_bootstrap($cfg);$pdo=$core->database();$diag['latest_migrations']=$pdo->query('SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 3')->fetchAll(PDO::FETCH_COLUMN);$diag['migration_count']=(int)$pdo->query('SELECT COUNT(*) FROM schema_migrations')->fetchColumn();$core->migrations()->migrate();$diag['migration_diagnostic']='No failure from migration retry';}catch(Throwable $x){$diag['migration_diagnostic']=get_class($x);$diag['migration_version']=$x->migrationVersion??null;$diag['statement_ordinal']=$x->statementOrdinal??null;$diag['database_errno']=$x->mysqlErrno??null;$diag['database_message']=$x->databaseMessage??$x->getMessage();}
+ file_put_contents($root.'/c74-correction.json',json_encode($diag,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT));throw $e;
+}
 $cfg=require $root.'/config.php';$core=sokna_local_bootstrap($cfg);$pdo=$core->database();
 function need(bool $ok,string $why):void{if(!$ok)throw new RuntimeException($why);}
 $actor=$pdo->query("SELECT id,role FROM users WHERE username='c69-owner'")->fetch(PDO::FETCH_ASSOC);
