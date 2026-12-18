@@ -149,7 +149,7 @@ try{
  Need (Test-Path $aclPath) 'SUPERVISOR_WEB_ADAPTER_ACL_EVIDENCE_MISSING'
  $acl=Get-Content $aclPath -Raw|ConvertFrom-Json
  $supervisorAclState=$acl.state
- Need ($supervisorAclState-eq'ready' -and $acl.service_name-eq'SoknaApache' -and $acl.service_account-eq'LocalSystem') 'SUPERVISOR_WEB_ADAPTER_ACL_NOT_READY'
+ Need ($supervisorAclState-eq'ready' -and $acl.service_name-eq'SoknaApache' -and $acl.service_account-in @('LocalSystem','NT AUTHORITY\SYSTEM','SYSTEM')) 'SUPERVISOR_WEB_ADAPTER_ACL_NOT_READY'
  $keyPath=Join-Path $supervisorDataRoot 'secrets/web-adapter.key'
  Need (Test-Path $keyPath) 'SUPERVISOR_WEB_ADAPTER_KEY_MISSING'
  $webKey=[Convert]::FromBase64String((Get-Content $keyPath -Raw).Trim())
