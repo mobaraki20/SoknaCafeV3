@@ -52,6 +52,22 @@ if os.environ.get('QA_PUBLIC_SERVER')=='ols':
     once("    (r/'transition-receipt.json').write_text(json.dumps(result,indent=2)+'\\n');print('PASS '+profile+' in disposable CI only',flush=True)","    if os.environ.get('QA_PUBLIC_SERVER')=='ols':\n        result['runtime_environment']=json.loads((r/'c66-ols-environment.json').read_text())\n        result['independent_pre_stage_backup']=json.loads((r/'c66-ols-independent-backup.json').read_text())\n    (r/'transition-receipt.json').write_text(json.dumps(result,indent=2)+'\\n');print('PASS '+profile+' in disposable CI only',flush=True)")
 else:
     once(start,apache)
+if os.environ.get('QA_FIELD_SUCCESSOR')=='36C':
+    # Establish the first guarded JX transition in this freshly installed origin.
+    # This is not a claim about a different, unguarded historical foundation.
+    once("    ledger_before=sql(DB,'SELECT * FROM schema_migrations ORDER BY version').splitlines()","""    first_vault=storage/'maintenance-v4/public-db-recovery-v1'
+    assert not state().get('previous_version') and not state().get('pending_verification') and not state().get('activation_journal') and not state().get('staged')
+    assert not any(e.get('action')=='activate_commit' for e in state().get('history',[]))
+    assert not first_vault.exists() or not list(first_vault.glob('*.sokna-db'))
+    first_jx_pristine=True
+    ledger_before=sql(DB,'SELECT * FROM schema_migrations ORDER BY version').splitlines()""")
+    once("    pending=state()['pending_verification'];journal=state()['activation_journal'];marker=storage/'routine-update-v2/activation.lock'","""    pending=state()['pending_verification'];journal=state()['activation_journal'];marker=storage/'routine-update-v2/activation.lock'
+    assert first_jx_pristine and guarded and journal.get('lab_db_backup_verified') is True""")
+    once("    if registered:\n        result['runtime_environment']", """    result['first_jx_update_automatic_transaction_backup_restored']=True
+    result['first_jx_update_no_preexisting_product_backup']=first_jx_pristine
+    result['first_jx_backup_scope']='fresh exact guarded JX; actual transaction backup restored independently, not earlier unguarded foundation'
+    if registered:
+        result['runtime_environment']""")
 compile(s,str(p),'exec')
 p.write_text(s)
 subprocess.run([sys.executable,'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/public_transition_ka_c07.py'],check=True)
