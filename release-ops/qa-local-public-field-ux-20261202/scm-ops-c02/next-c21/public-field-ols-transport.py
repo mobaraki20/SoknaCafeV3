@@ -107,8 +107,21 @@ if [ -z "$user" ]; then user=soknaqa; useradd -M -u "$uid" -g "$gid" -s /usr/sbi
 sed -e "s/QAUSER/$user/g" -e "s/QAGROUP/$group/g" /qa-conf/httpd.conf >/usr/local/lsws/conf/httpd_config.conf
 cp /qa-conf/vh.conf /usr/local/lsws/conf/sokna-c66-vh.conf
 mkdir -p /tmp/lshttpd
+printf 'C67_CONFIG_TEST_BEGIN\n'
+set +e
 /usr/local/lsws/bin/openlitespeed -t
+test_rc=$?
+set -e
+printf 'C67_CONFIG_TEST_EXIT=%s\n' "$test_rc"
+if [ "$test_rc" -ne 0 ]; then exit "$test_rc"; fi
+printf 'C67_SERVICE_START_BEGIN\n'
+set +e
 /usr/local/lsws/bin/lswsctrl start
+start_rc=$?
+set -e
+printf 'C67_SERVICE_START_EXIT=%s\n' "$start_rc"
+if [ "$start_rc" -ne 0 ]; then exit "$start_rc"; fi
+/usr/local/lsws/bin/lswsctrl status || true
 trap '/usr/local/lsws/bin/lswsctrl stop || true; exit 0' TERM INT
 # Keep the disposable container attached; report only initial server status.
 if [ ! -f /usr/local/lsws/logs/lshttpd.pid ]; then /usr/local/lsws/bin/lswsctrl status || true; fi
@@ -124,7 +137,32 @@ while :; do sleep 1; done
         assert '1.8.4' in version and php.startswith('8.3.')
         meta.write_text(json.dumps({'server':'OpenLiteSpeed','server_version':version,'php':php,'image_id':iid,'repo_digests':inspect.get('RepoDigests',[]),'enterprise_cpanel':False,'fixture_only':True,'listener':'127.0.0.1:18080'},indent=2))
     iid=json.loads(meta.read_text())['image_id']
-    return subprocess.Popen(['docker','run','--rm','--name',name,'--network','host','--entrypoint','/bin/bash','-v',f'{root}:{root}:rw','-v',f'{storage}:{storage}:rw','-v',f'{session}:{session}:rw','-v',f'{envdir}:/qa-conf:ro',iid,'-c',boot,'--',str(os.getuid()),str(os.getgid())],stdout=log,stderr=log)
+    return subprocess.Popen(['docker','run','--name',name,'--network','host','--entrypoint','/bin/bash','-v',f'{root}:{root}:rw','-v',f'{storage}:{storage}:rw','-v',f'{session}:{session}:rw','-v',f'{envdir}:/qa-conf:ro',iid,'-c',boot,'--',str(os.getuid()),str(os.getgid())],stdout=log,stderr=log)
+def diagnostics(proc,probe_status):
+    # Before setup only. Collect the precise failure boundary rather than
+    # conflating route readiness, LSAPI, config and daemon startup.
+    import urllib.request,urllib.error
+    result={'fixture_only':True,'probe_http_statuses':probe_status,'docker_client_exit':proc.poll()}
+    def capture(args,key):
+        q=subprocess.run(args,capture_output=True,text=True,timeout=15)
+        result[key]={'exit':q.returncode,'output':(q.stdout+q.stderr)[-10000:]}
+    capture(['docker','inspect','--format','{{json .State}}',name],'container_state')
+    capture(['docker','logs','--tail','100',name],'container_startup_log')
+    capture(['docker','exec',name,'/bin/sh','-c','/usr/local/lsws/bin/lswsctrl status; printf "\\nLISTENER\\n"; if command -v ss >/dev/null; then ss -ltn; else cat /proc/net/tcp; fi; printf "\\nPHP_LSAPI\\n"; ls -l /usr/local/lsws/lsphp83/bin/lsphp /tmp/lshttpd; printf "\\nOLS_ERROR\\n"; tail -n 80 /usr/local/lsws/logs/error.log'],'runtime_status')
+    probes={}
+    for path in ['/index.php','/__sokna_route_probe__','/setup/api.php?action=status']:
+        try:
+            q=urllib.request.Request('http://127.0.0.1:18080'+path)
+            try:res=urllib.request.urlopen(q,timeout=4)
+            except urllib.error.HTTPError as e:res=e
+            with res:
+                data=res.read(32768)
+                # No response body or cookies in the receipt.
+                probes[path]={'status':res.status,'server':res.headers.get('Server'),'route_probe':res.headers.get('X-Sokna-Route-Probe'),'content_type':res.headers.get('Content-Type'),'body_sha256':__import__('hashlib').sha256(data).hexdigest()}
+        except OSError as e:probes[path]={'error_type':type(e).__name__}
+    result['independent_http_probes']=probes
+    return result
 def stop(proc):
     subprocess.run(['docker','stop','-t','10',name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
     if proc is not None and proc.poll() is None:proc.wait(timeout=20)
+    subprocess.run(['docker','rm',name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
