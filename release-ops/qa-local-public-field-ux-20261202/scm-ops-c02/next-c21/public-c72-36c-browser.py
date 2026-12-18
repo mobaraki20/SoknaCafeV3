@@ -252,7 +252,8 @@ try:
   invoice_rows.first.click()
   detail_box=invoice_root.locator('[data-invoice-detail]')
   detail_box.wait_for(state='visible')
-  ck('فاکتور' in detail_box.inner_text() and 'آخرین همگام‌سازی' in detail_box.inner_text(),'F05_ui_invoice_detail')
+  detail_text=detail_box.inner_text()
+  ck('فاکتور' in detail_text and detail_box.locator('.sc-invoice-standard').count()==1 and detail_box.locator('.sc-alert--warning').count()==0,'F05_ui_invoice_detail')
   # F08 actual browser control: no Local web/relay process is running during this Public-only download.
   page.goto('http://127.0.0.1:18080/staff/reports/')
   main_form=page.locator('[data-report-form]')
