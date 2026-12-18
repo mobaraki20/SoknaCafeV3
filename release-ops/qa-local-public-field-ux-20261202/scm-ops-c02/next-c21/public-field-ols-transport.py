@@ -22,11 +22,16 @@ group QAGROUP
 priority 0
 autoRestart 1
 enableChroot 0
+chrootPath /
+inMemBufSize 60M
+swappingDir /tmp/lshttpd/swap
 disableWebAdmin 1
 mime conf/mime.properties
 indexFiles index.php, index.html
 errorlog logs/error.log {{
-  logLevel WARN
+  logLevel DEBUG
+  debugLevel 0
+  enableStderrLog 1
   rollingSize 10M
 }}
 # Required server-level access log (OLS config test returned exit 2 without it).
@@ -47,6 +52,7 @@ extProcessor lsphp {{
   address uds://tmp/lshttpd/sokna-c66-lsphp.sock
   maxConns 8
   env PHP_LSAPI_CHILDREN=8
+  env LSAPI_AVOID_FORK=200M
   initTimeout 60
   retryTimeout 0
   persistConn 1
@@ -55,6 +61,11 @@ extProcessor lsphp {{
   path /usr/local/lsws/lsphp83/bin/lsphp
   backlog 32
   instances 1
+  priority 0
+  memSoftLimit 0
+  memHardLimit 0
+  procSoftLimit 1400
+  procHardLimit 1500
 }}
 scriptHandler {{
   add lsapi:lsphp php
@@ -112,7 +123,9 @@ user="$(getent passwd "$uid" | cut -d: -f1 || true)"
 if [ -z "$user" ]; then user=soknaqa; useradd -M -u "$uid" -g "$gid" -s /usr/sbin/nologin "$user"; fi
 sed -e "s/QAUSER/$user/g" -e "s/QAGROUP/$group/g" /qa-conf/httpd.conf >/usr/local/lsws/conf/httpd_config.conf
 cp /qa-conf/vh.conf /usr/local/lsws/conf/sokna-c66-vh.conf
-mkdir -p /tmp/lshttpd
+mkdir -p /tmp/lshttpd/swap
+chown "$uid:$gid" /tmp/lshttpd/swap
+chmod 0700 /tmp/lshttpd/swap
 printf 'C67_CONFIG_TEST_BEGIN\n'
 set +e
 /usr/local/lsws/bin/openlitespeed -t
@@ -154,7 +167,7 @@ def diagnostics(proc,probe_status):
         result[key]={'exit':q.returncode,'output':(q.stdout+q.stderr)[-10000:]}
     capture(['docker','inspect','--format','{{json .State}}',name],'container_state')
     capture(['docker','logs','--tail','100',name],'container_startup_log')
-    capture(['docker','exec',name,'/bin/sh','-c','/usr/local/lsws/bin/lswsctrl status; printf "\\nLISTENER\\n"; if command -v ss >/dev/null; then ss -ltn; else cat /proc/net/tcp; fi; printf "\\nPHP_LSAPI\\n"; ls -l /usr/local/lsws/lsphp83/bin/lsphp /tmp/lshttpd; printf "\\nOLS_ERROR\\n"; tail -n 80 /usr/local/lsws/logs/error.log'],'runtime_status')
+    capture(['docker','exec',name,'/bin/sh','-c','/usr/local/lsws/bin/lswsctrl status; printf "\\nLISTENER\\n"; awk \'$2 ~ /:46A0$/ && $4 == "0A" {print $2,$4}\' /proc/net/tcp; printf "\\nPHP_LSAPI\\n"; ls -l /usr/local/lsws/lsphp83/bin/lsphp /tmp/lshttpd; printf "\\nOLS_ERROR\\n"; tail -n 60 /usr/local/lsws/logs/error.log; printf "\\nOLS_STDERR\\n"; tail -n 60 /usr/local/lsws/logs/stderr.log; printf "\\nWORKERS\\n"; ps -eo uid,gid,pid,comm | grep -E "litespeed|lshttpd|lsphp" || true'],'runtime_status')
     probes={}
     for path in ['/index.php','/__sokna_route_probe__','/setup/api.php?action=status']:
         try:
