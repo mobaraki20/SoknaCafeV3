@@ -5088,7 +5088,7 @@ jobs:
           retention-days: 90
 
   local-c75-232b-update-engine:
-    name: C75 exact 232B Update Engine 0.3.31 baseline preflight and quarantine refusal
+    name: C75 exact 232B through real Maintenance Supervisor 0.3.31 Preflight and quarantine refusal
     if: github.ref == 'refs/heads/qa/scm-ops-c02-20261212' && contains(github.event.head_commit.message, '[c75-local-update-engine]')
     runs-on: windows-2022
     timeout-minutes: 30
@@ -5115,6 +5115,23 @@ jobs:
           name: SCM-OPS-C75-LOCAL-232B-EXACT-CANDIDATE
           github-token: ${{ github.token }}
           path: candidate
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50376672322
+          name: SCM-OPS-C75-LOCAL-232B-UPDATE-ENGINE-PREFLIGHT-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: prior-proof
+      - name: Provision disposable Apache service identity for real Supervisor ACL
+        shell: pwsh
+        run: |
+          choco install apache-httpd --version=2.4.55 --yes --no-progress --params '"/installLocation:C:\SoknaC75Apache /serviceName:SoknaApache /port:18777"'
+          if($LASTEXITCODE -notin @(0,3010,1641)){throw 'DISPOSABLE_APACHE_INSTALL_FAILED'}
+          $svc=Get-CimInstance Win32_Service -Filter "Name='SoknaApache'"
+          if(!$svc -or $svc.StartName -ne 'LocalSystem' -or $svc.PathName -notmatch 'httpd\.exe'){throw 'DISPOSABLE_APACHE_SERVICE_IDENTITY_INVALID'}
+          $exe=if($svc.PathName.StartsWith('"')){$svc.PathName.Split('"')[1]}else{($svc.PathName -split '\.exe',2)[0]+'.exe'}
+          if(!(Test-Path $exe)){throw 'DISPOSABLE_APACHE_HTTPD_MISSING'}
+          Start-Service SoknaApache -ErrorAction SilentlyContinue
+          (Get-Service SoknaApache).WaitForStatus('Running',[TimeSpan]::FromSeconds(30))
       - name: Run exact Update Engine 0.3.31 against HH, HN5 and 232A identities
         shell: pwsh
         run: ./release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c75-232b-update-engine-preflight.ps1
