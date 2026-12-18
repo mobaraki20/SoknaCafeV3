@@ -18,7 +18,7 @@ old=b.readzip(o.read_bytes());uu=b.readzip(u.read_bytes());m=json.loads(uu['mani
 assert m['compatibility']['supported_baselines']==[origin] and origin==rec['origin'] and b.TREE(d)==m['target_managed_tree_sha256']==rec['target_tree_sha256']
 op,tp=preservation_contract(old,d);assert op==tp==rec['origin_profile']==rec['target_profile'] and len(op['migrations'])==13
 scope=r/'origin-fixture';scope.mkdir();shutil.copyfile(o,scope/'origin-clean-fixture.zip')
-proof=dict(scope='C07_CONTROLLED_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY',scope_extension='Field exact JX to exact KF product payload',production_authorized=False,synthetic_only=False,origin=origin,origin_zip_sha256=oh,target_file=u.name,target_sha256=uh,target_version=m['version'],target_tree_sha256=rec['target_tree_sha256'],migrations=13,origin_profile=op,target_profile=tp,original_factory_run=int(run),original_producer_run=int(run),gate_receipt_sha256=H(gate_raw))
+proof=dict(scope='C07_CONTROLLED_EXACT_GUARDED_ORIGIN_FIXTURE_ONLY',scope_extension=('Field exact JX to exact 36A product payload' if successor else 'Field exact JX to exact KF product payload'),production_authorized=False,synthetic_only=False,origin=origin,origin_zip_sha256=oh,target_file=u.name,target_sha256=uh,target_version=m['version'],target_tree_sha256=rec['target_tree_sha256'],migrations=13,origin_profile=op,target_profile=tp,original_factory_run=int(run),original_producer_run=int(run),gate_receipt_sha256=H(gate_raw))
 (scope/'origin-receipt.json').write_text(json.dumps(proof))
 with open(os.environ['GITHUB_ENV'],'a') as f:f.write('UPDATE_SHA='+uh+'\n')
 print('PASS exact JX and C57 prior same-run factory decision')
