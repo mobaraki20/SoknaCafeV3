@@ -5121,7 +5121,7 @@ jobs:
           name: SCM-OPS-C75-LOCAL-232B-UPDATE-ENGINE-PREFLIGHT-RECEIPT-ONLY
           github-token: ${{ github.token }}
           path: prior-proof
-      - name: Provision a real Apache httpd service identity for Supervisor ACL
+      - name: Provision real Apache httpd service identity for Supervisor ACL
         shell: pwsh
         run: |
           $services=@(Get-CimInstance Win32_Service | Where-Object { $_.PathName -match 'httpd\.exe' })
@@ -5141,7 +5141,7 @@ jobs:
           if($confMatch.Success){$conf=$confMatch.Groups[1].Value}
           else{$conf=Join-Path (Split-Path (Split-Path $exe -Parent) -Parent) 'conf/httpd.conf'}
           if(!(Test-Path $conf)){throw 'REAL_APACHE_CONFIG_MISSING'}
-          if($source.Name -ne 'SoknaApache' -and $source.State -eq 'Running'){Stop-Service $source.Name -Force}
+          if($source.State -eq 'Running'){Stop-Service $source.Name -Force}
           $confText=Get-Content $conf -Raw
           $confText=[regex]::Replace($confText,'(?m)^\s*Listen\s+80\s*(?:#.*)?$','Listen 127.0.0.1:18777')
           if($confText -match '(?m)^\s*Listen\s+80\s*(?:#.*)?$'){throw 'APACHE_LISTEN_PORT_80_REMAINS'}
@@ -5149,49 +5149,14 @@ jobs:
           Set-Content $customConf $confText -Encoding utf8NoBOM
           & $exe -t -f $customConf
           if($LASTEXITCODE -ne 0){throw 'SOKNA_APACHE_CUSTOM_CONFIG_INVALID'}
-          if($source.Name -ne 'SoknaApache'){
-            & $exe -k install -n SoknaApache -f $customConf
-            if($LASTEXITCODE -ne 0){throw 'SOKNA_APACHE_SERVICE_INSTALL_FAILED'}
+          $existingSokna=Get-CimInstance Win32_Service -Filter "Name='SoknaApache'"
+          if($existingSokna){
+            Stop-Service SoknaApache -Force -ErrorAction SilentlyContinue
+            & $exe -k uninstall -n SoknaApache
+            if($LASTEXITCODE -ne 0){throw 'SOKNA_APACHE_OLD_SERVICE_REMOVE_FAILED'}
           }
-          $svc=Get-CimInstance Win32_Service -Filter "Name='SoknaApache'"
-          if(!$svc -or $svc.StartName -notin @('LocalSystem','NT AUTHORITY\SYSTEM','SYSTEM') -or $svc.PathName -notmatch 'httpd\.exe'){throw 'DISPOSABLE_APACHE_SERVICE_IDENTITY_INVALID'}
-          Start-Service SoknaApache -ErrorAction SilentlyContinue
-          (Get-Service SoknaApache).WaitForStatus('Running',[TimeSpan]::FromSeconds(30))
-      - name: Run exact 232B through the real Maintenance Supervisor 0.3.31 canonical API
-        shell: pwsh
-        run: ./release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c75-232b-update-engine-preflight.ps1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: SCM-OPS-C75-LOCAL-232B-UPDATE-ENGINE-PREFLIGHT-RECEIPT-ONLY
-          path: ${{ runner.temp }}/c75-local-update-engine-proof/
-          if-no-files-found: warn
-          retention-days: 90
-,'\${1}127.0.0.1:18777\${2}')
-          if($confText -match '(?m)^\s*Listen\s+80\s*
-          $svc=Get-CimInstance Win32_Service -Filter "Name='SoknaApache'"
-          if(!$svc -or $svc.StartName -notin @('LocalSystem','NT AUTHORITY\SYSTEM','SYSTEM') -or $svc.PathName -notmatch 'httpd\.exe'){throw 'DISPOSABLE_APACHE_SERVICE_IDENTITY_INVALID'}
-          Start-Service SoknaApache -ErrorAction SilentlyContinue
-          (Get-Service SoknaApache).WaitForStatus('Running',[TimeSpan]::FromSeconds(30))
-      - name: Run exact 232B through the real Maintenance Supervisor 0.3.31 canonical API
-        shell: pwsh
-        run: ./release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c75-232b-update-engine-preflight.ps1
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: SCM-OPS-C75-LOCAL-232B-UPDATE-ENGINE-PREFLIGHT-RECEIPT-ONLY
-          path: ${{ runner.temp }}/c75-local-update-engine-proof/
-          if-no-files-found: warn
-          retention-days: 90
-){throw 'APACHE_LISTEN_PORT_80_REMAINS'}
-          $customConf=Join-Path (Split-Path $conf -Parent) 'httpd-sokna-c75.conf'
-          Set-Content $customConf $confText -Encoding utf8NoBOM
-          & $exe -t -f $customConf
-          if($LASTEXITCODE -ne 0){throw 'SOKNA_APACHE_CUSTOM_CONFIG_INVALID'}
-          if($source.Name -ne 'SoknaApache'){
-            & $exe -k install -n SoknaApache -f $customConf
-            if($LASTEXITCODE -ne 0){throw 'SOKNA_APACHE_SERVICE_INSTALL_FAILED'}
-          }
+          & $exe -k install -n SoknaApache -f $customConf
+          if($LASTEXITCODE -ne 0){throw 'SOKNA_APACHE_SERVICE_INSTALL_FAILED'}
           $svc=Get-CimInstance Win32_Service -Filter "Name='SoknaApache'"
           if(!$svc -or $svc.StartName -notin @('LocalSystem','NT AUTHORITY\SYSTEM','SYSTEM') -or $svc.PathName -notmatch 'httpd\.exe'){throw 'DISPOSABLE_APACHE_SERVICE_IDENTITY_INVALID'}
           Start-Service SoknaApache -ErrorAction SilentlyContinue
