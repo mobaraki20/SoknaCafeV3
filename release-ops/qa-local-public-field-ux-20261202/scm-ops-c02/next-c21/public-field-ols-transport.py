@@ -29,6 +29,12 @@ errorlog logs/error.log {{
   logLevel WARN
   rollingSize 10M
 }}
+# Required server-level access log (OLS config test returned exit 2 without it).
+accesslog logs/access.log {{
+  rollingSize 10M
+  keepDays 1
+  compressArchive 0
+}}
 tuning {{
   maxConnections 64
   maxSSLConnections 0
