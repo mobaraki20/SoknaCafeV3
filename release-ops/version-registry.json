@@ -161,6 +161,42 @@
       "sha256": "05f65315f9fbb23ac57930dc6861d7afcb50d9eea7245b65b4999fcb6d11f063",
       "status": "EXACT_QA_FACTORY_AND_BROWSER_PASS_NOT_INSTALL",
       "evidence": "C69 exact factory run 50290624248 artifact 17224326838; factory decision 17224101683; native/browser run 50290897692; no field or production authorization; source f5ee97d781051bdd89e9ad7291e1b4ef4e2c4ee0"
+    },
+    {
+      "component": "public",
+      "kind": "public-update",
+      "short_code": "36b",
+      "version": "3.0.0-g3.6-workspace.36b",
+      "sha256": "6fe8d723c1cdc52567b5baa70c306b8bc384ec168f2bd4b0dfa4ea7b3d15f56f",
+      "status": "EXACT_QA_ONLY_NOT_INSTALL",
+      "evidence": "C70 run 50298592703"
+    },
+    {
+      "component": "public",
+      "kind": "public-clean",
+      "short_code": "36b",
+      "version": "3.0.0-g3.6-workspace.36b",
+      "sha256": "67f3ae388b2a1ce1a950d04b9388af198ce8490869fc70e4394074645a69873c",
+      "status": "EXACT_QA_ONLY_NOT_INSTALL",
+      "evidence": "C70 run 50298592703"
+    },
+    {
+      "component": "public",
+      "kind": "public-update",
+      "short_code": "36c",
+      "version": "3.0.0-g3.6-workspace.36c",
+      "sha256": "864f77defb6b56210996aa9303fbc1119881a6a7b3db0f88cf46b8d9bb69a821",
+      "status": "EXACT_QA_ONLY_NOT_INSTALL",
+      "evidence": "C72 run 50326333842; Apache both routes run 50326881715; OLS and browser pending"
+    },
+    {
+      "component": "public",
+      "kind": "public-clean",
+      "short_code": "36c",
+      "version": "3.0.0-g3.6-workspace.36c",
+      "sha256": "e4bf2734d2f7f6fd4910aae670753e42ce5a749d26fa8d4f8f48f3fa0bf1e2df",
+      "status": "EXACT_QA_ONLY_NOT_INSTALL",
+      "evidence": "C72 run 50326333842; clean browser incomplete run 50326881715"
     }
   ],
   "note": "Incomplete historical registry. 'observed' includes exact externally verified GitHub archive SHAs and separately labeled QA-only report fingerprints; observed != released/installed. Never infer production from this ledger. Do not reuse an observed version identity for different bytes. R262/R263 QA fingerprints are observed/rejected only; release_authorized remains false. NEVER use R262 incomplete Clean or treat Local CI for_install/production_pass flags as operator approval. R265/35if and R266/35ig exact external producer fingerprints are OBSERVED QA-only, not unified-factory or host acceptance; never reuse short_code for different bytes.",

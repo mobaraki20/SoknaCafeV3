@@ -284,6 +284,22 @@
           "migration_count": 98
         }
       }
+    },
+    "232a-c72-cumulative-source-20261218": {
+      "status": "SOURCE_ONLY_NOT_INSTALLABLE",
+      "authority": "C72 cumulative source composition run 50327936776 artifact 17240951406; prior accepted scope preserved; source composition only, no owner release approval, no active-source pointer change.",
+      "source_approved": false,
+      "owner_approval_for_release": false,
+      "sources": {
+        "local": {
+          "file": "LOCAL-C72-CUMULATIVE-SOURCE-QA-NOT-INSTALL.zip",
+          "zip_sha256": "84358f1c1741c666e1f38d8caaa76968f1691df659a46e3fb8ada83d8e0496ab",
+          "source_tree_sha256": "72aa6c710917c62d3b2141e5e630d2483ae2df29d971a87b913e9382ee5ac02d",
+          "file_count": 639,
+          "original_version": "3.0.0-g6.2-workspace.231hn5-bound-recovery-20261218",
+          "migration_count": 99
+        }
+      }
     }
   }
 }

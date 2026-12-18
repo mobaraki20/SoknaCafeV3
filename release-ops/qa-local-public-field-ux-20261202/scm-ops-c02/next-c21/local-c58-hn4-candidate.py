@@ -9,6 +9,68 @@ import build_public_qa_pair as b
 from audit import audit
 from source_gate import inspect
 H,J,T=b.H,b.J,b.TREE
+
+event=json.loads(P(os.environ['GITHUB_EVENT_PATH']).read_text())
+if '[c72-local-232a-candidate]' in (event.get('head_commit') or {}).get('message',''):
+    source=r/'c72-source/LOCAL-C72-CUMULATIVE-SOURCE-QA-NOT-INSTALL.zip'
+    checkpoint='232a-c72-cumulative-source-20261218'
+    raw=source.read_bytes()
+    assert H(raw)=='84358f1c1741c666e1f38d8caaa76968f1691df659a46e3fb8ada83d8e0496ab'
+    p=inspect(source,checkpoint,'local',P('release-ops/source-register.json'))
+    assert p['source_integrity']=='PASS' and not p['errors'] and not p['inventory_missing'] and not p['inventory_extras'],p
+    sr=json.loads((r/'c72-source/source-receipt.json').read_text())
+    assert sr['status']=='PASS_EXACT_C72_CUMULATIVE_SOURCE_COMPOSITION' and sr['source_zip_sha256']==H(raw)
+    oldraw=(r/'hn5/LOCAL-231HN5-CUMULATIVE-QA-NOT-INSTALL.zip').read_bytes()
+    assert H(oldraw)=='d5a940641f9ecd1b665fea6c7f67142ababc02da0629591e6154666c0b0a6631'
+    outer=b.readzip(oldraw);m=json.loads(outer['release-set.json']);oldweb=outer['artifacts/local/web.zip']
+    assert H(oldweb)=='612c8de0a9f928b1e759019035090773bf33fa21c6c1668086889e32db644475'
+    old=b.readzip(oldweb);d=b.readzip(raw);assert len(old)==638 and len(d)==639 and set(old)<=set(d)
+    changes=sr['source_product_changes']
+    assert len(changes)==19 and (set(d)-set(old))|{n for n in old if d[n]!=old[n]}==set(changes)
+    assert all(H(d[n])==v['after'] and (H(old[n]) if n in old else None)==v['before'] for n,v in changes.items())
+    sql=lambda d:{P(n).stem:H(v) for n,v in d.items() if n.startswith('database/migrations/') and n.endswith('.sql')}
+    before,after=sql(old),sql(d);migration='0099_staff_daily_benefit_rules'
+    assert len(before)==98 and len(after)==99 and all(after[n]==v for n,v in before.items()) and set(after)-set(before)=={migration}
+    assert after[migration]=='078f1342c037070e5fb373b14fb59dbf3730bcb125ea463bdc03309fc7ccd936'
+    origin=copy.deepcopy(m['targets']['local']);assert origin['managed_tree_sha256']==T(old)
+    version='3.0.0-g6.2-workspace.232a';rid='sokna-local-232a-c72'
+    registry=json.loads(P('release-ops/version-registry.json').read_text())
+    assert not any(x.get('component')=='local' and x.get('short_code','').lower()=='232a' for k in ('observed','released','rejected') for x in registry.get(k,[]))
+    source_files=d.copy();d['VERSION.txt']=(version+'\n').encode()
+    shared=json.loads(d['resources/SHARED_STAFF_UI_MANIFEST.json']);shared['local_version']=version;d['resources/SHARED_STAFF_UI_MANIFEST.json']=J(shared)
+    inv=json.loads(d['resources/local-managed-files-v1.json']);assert inv['files']==sorted(d)
+    i=json.loads(d['resources/release-identity-v1.json']);v=json.loads(d['resources/build-provenance.json']);ex=set(i['source']['digest_excludes'])
+    assert ex=={'resources/release-identity-v1.json','resources/build-provenance.json'}
+    m['supported_baselines'].append({'local':origin})
+    i.update(version=version,release_set_id=rid)
+    i['baseline']['source_versions']=[x['local']['version'] for x in m['supported_baselines']]
+    i['source'].update(canonical_tree_sha256=b.CANON(d,ex),canonical_file_count=len(d)-len(ex),managed_file_count=len(d),source_ref='Exact cumulative QA source SHA256:'+H(raw))
+    d['resources/release-identity-v1.json']=J(i)
+    v.update(version=version,release_set_id=rid,consolidated_source_sha256=H(raw),identity_contract_sha256=H(d['resources/release-identity-v1.json']),classification='QUARANTINED_EXACT_CANDIDATE',scope='C72 cumulative exact QA source; native and field qualification pending',operator_warning='NOT INSTALL; no field authorization',production_authorized=False,production_host_install_verified=False,target_host_install_verified=False,installed_host_accepted=False,full_business_acceptance=False)
+    d['resources/build-provenance.json']=J(v)
+    meta={'VERSION.txt','resources/SHARED_STAFF_UI_MANIFEST.json','resources/release-identity-v1.json','resources/build-provenance.json'}
+    assert {n for n in d if d[n]!=source_files[n]}==meta and sql(d)==after
+    fp='migration-ledger-sha256-v1:'+H(''.join(n+'\0'+v+'\n' for n,v in sorted(after.items())).encode())
+    target=origin.copy();target.update(release_id=rid,version=version,managed_tree_sha256=T(d),managed_files=len(d),schema_fingerprint=fp,migration_head=migration)
+    m.update(release_set_id=rid,sequence=m['sequence']+1,status='QA_ONLY_NOT_INSTALL',for_install=False,production_pass=False,signature=None,created_at='2026-12-18T00:00:00Z')
+    m['targets']['local']=target
+    m['database']['local']['migration_dag'].append(dict(id=migration,depends_on=[origin['migration_head']],sha256=after[migration]))
+    m['qualification']={k:(False if isinstance(v,bool) else 0 if isinstance(v,int) else 'C72_NATIVE_NOT_RUN') for k,v in m['qualification'].items()}
+    m['qa_notes']={'scope':'C72 exact cumulative candidate; native qualification pending','operator_install_allowed':False,'distribution_authorized':False,'production_deployment_authorized':False,'field_install_verified':False}
+    stamp=(2026,12,18,0,0,0);web=b.pack(d,stamp);m['artifacts']['local-web'].update(sha256=H(web),size_bytes=len(web))
+    release=b.pack({'release-set.json':J(m),'artifacts/local/web.zip':web},stamp)
+    out=r/'232a-candidate';out.mkdir()
+    un='LOCAL-232A-CUMULATIVE-QA-NOT-INSTALL.zip';cn='LOCAL-232A-CLEAN-WEB-QA-NOT-INSTALL.zip'
+    (out/un).write_bytes(release);(out/cn).write_bytes(web)
+    for name,kind,rr in [(un,'local-update',release),(cn,'local-clean',web)]:
+        q=audit(out/name,expected_kind=kind,expected_sha=H(rr));assert q['static']=='PASS' and q['release_authorized'] is False,q
+    assert b.readzip(release)['artifacts/local/web.zip']==web
+    rec=dict(status='C72_EXACT_232A_PACKAGES_PENDING_NATIVE',source_commit=os.environ['GITHUB_SHA'],checkpoint=checkpoint,source_sha256=H(raw),source_gate=p,source_run=50327936776,source_artifact=17240951406,origins=m['supported_baselines'],target=target,all_98_historical_migrations_unchanged=True,source_product_changes=changes,update_sha256=H(release),clean_web_sha256=H(web),native_acceptance='NOT_RUN',production_authorized=False,delivery_authorized=False)
+    (out/'source-receipt.json').write_bytes(J(rec))
+    contract=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='SCM-OPS-C72-232A-EXACT-CANDIDATE'),component='local',source_authority=dict(approved_checkpoint=checkpoint,source_sha256=H(raw)),packages=[dict(file=un,sha256=H(release),kind='local-update',component='local',version=version),dict(file=cn,sha256=H(web),kind='local-clean',component='local',version=version)],supporting_files=[dict(file='source-receipt.json',sha256=H((out/'source-receipt.json').read_bytes()))],production_authorized=False)
+    (out/'candidate-contract.json').write_bytes(J(contract))
+    print('PASS_C72_EXACT_232A_CLEAN_UPDATE_STATIC',H(release),H(web))
+    sys.exit(0)
 source=r/'c57-source/c57-disaster-web.zip';raw=source.read_bytes()
 assert H(raw)=='8a0d673a233090ff5d900f7820683d1430a9d941447e0467c533aef4350a0da5'
 checkpoint='231hn4-c57-disaster-source-20261217'
