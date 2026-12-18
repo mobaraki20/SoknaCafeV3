@@ -2,7 +2,7 @@
 Only loopback disposable MariaDB/HTTP. No native Windows or installer invocation.
 No release candidate mutation, no physical device/Push.
 """
-import os,pathlib,hashlib,io,zipfile,json,subprocess,time,urllib.request,urllib.error,urllib.parse,datetime,uuid,http.cookiejar
+import os,signal,pathlib,hashlib,io,zipfile,json,subprocess,time,urllib.request,urllib.error,urllib.parse,datetime,uuid,http.cookiejar
 P=pathlib.Path;H=lambda b:hashlib.sha256(b).hexdigest()
 assert os.getenv('GITHUB_ACTIONS')=='true' and os.getenv('RUNNER_ENVIRONMENT')=='github-hosted' and os.getenv('SOKNA_QA_DISPOSABLE')=='YES'
 assert os.getenv('QA_DB_PASSWORD')=='synthetic-cp116-ci-only'
@@ -77,15 +77,9 @@ try:
   u=exact('exact-public',rec['target_file'],('6fe8d723c1cdc52567b5baa70c306b8bc384ec168f2bd4b0dfa4ea7b3d15f56f' if product=='36B' else '8118b1a0686bc5f83ee332bfecfedd4667a4aac7f96628d4de1d90eee7bd8ec6' if product=='36A' else '7509c2a75a669d8aab59ae718aaf238cb2fe399b7a2531da26e8027e7fed1cc1'))
  public=readzip(k)
  lroot=r/'next-c21/HK';proot=r/'empty-public';storage=r/'private-public';storage.mkdir();write(local,lroot);write(public,proot)
- delta=json.loads((here/'public-c71-delta.json').read_text());ck(H(k)==delta['base_sha256'],'exact_overlay_base')
- for name,pins in delta['files'].items():ck(H((proot/name).read_bytes())==pins['before'],'before_'+name)
- subprocess.run(['git','apply','--check','-'],cwd=proot,input=delta['patch'].encode(),check=True)
- subprocess.run(['git','apply','-'],cwd=proot,input=delta['patch'].encode(),check=True)
- for name,pins in delta['files'].items():ck(H((proot/name).read_bytes())==pins['after'],'after_'+name)
- ck(all((proot/n).read_bytes()==v for n,v in public.items() if n not in delta['files']),'unchanged_exact_source_bytes')
  q=php(here/'next-db-setup.php',lroot,lroot,out);ck(q.returncode==0 and b'PASS baseline actual setup' in q.stdout,'fresh_exact_HH_setup')
  router=r/'c48-router.php';router.write_text("<?php\n$p=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);if(in_array($p,['/emergency.php','/recovery.php','/setup/api.php','/setup/index.php'],true)||str_starts_with($p,'/assets/'))return false;require "+repr(str(proot/'index.php'))+";\n")
- with (r/'c48-public.log').open('wb') as f:proc=subprocess.Popen([public_php,'-S','127.0.0.1:18080','-t',str(proot),str(router)],stdout=f,stderr=f,cwd=proot,env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'})
+ with (r/'c48-public.log').open('wb') as f:proc=subprocess.Popen([public_php,'-S','127.0.0.1:18080','-t',str(proot),str(router)],stdout=f,stderr=f,cwd=proot,start_new_session=True,env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'})
  for _ in range(50):
   try:
    if request('/__sokna_route_probe__')[0]==204:break
@@ -107,6 +101,24 @@ try:
  ck(p.stdout.strip()==b'1','public_heartbeat_actually_stale')
  q=urllib.parse.urlencode({'from':day,'to':day})
  st,s=api('/staff/reports-adapter?'+q,cookie=cookie);ck(st==200 and int(s['report']['summary']['net_sales'])==net and s['staff_meta']['stale'] is True,'actual_public_offline_report_matches_local')
+ # Setup and signed pairing use the exact previously accepted bytes.
+ # This test is source-only: restart a disposable web process with the
+ # pinned overlay; never alter setup integrity verification or release IDs.
+ os.killpg(proc.pid,signal.SIGTERM);proc.wait(timeout=10);proc=None
+ delta=json.loads((here/'public-c71-delta.json').read_text());ck(H(k)==delta['base_sha256'],'exact_overlay_base')
+ for name,pins in delta['files'].items():ck(H((proot/name).read_bytes())==pins['before'],'before_'+name)
+ subprocess.run(['git','apply','--check','-'],cwd=proot,input=delta['patch'].encode(),check=True)
+ subprocess.run(['git','apply','-'],cwd=proot,input=delta['patch'].encode(),check=True)
+ for name,pins in delta['files'].items():ck(H((proot/name).read_bytes())==pins['after'],'after_'+name)
+ ck(all((proot/n).read_bytes()==v for n,v in public.items() if n not in delta['files']),'unchanged_exact_source_bytes')
+ with (r/'c71-public-overlay.log').open('wb') as log:
+  proc=subprocess.Popen([public_php,'-S','127.0.0.1:18080','-t',str(proot),str(router)],stdout=log,stderr=log,cwd=proot,start_new_session=True,env={**os.environ,'PHP_CLI_SERVER_WORKERS':'4'})
+ for _ in range(50):
+  try:
+   if request('/__sokna_route_probe__')[0]==204:break
+  except OSError:pass
+  time.sleep(.2)
+ else:raise RuntimeError('OVERLAY_HTTP_NOT_READY')
  from playwright.sync_api import sync_playwright
  from datetime import date,timedelta
  with sync_playwright() as pw:
@@ -166,6 +178,6 @@ try:
 finally:
  save()
  if proc:
-  proc.terminate()
+  os.killpg(proc.pid,signal.SIGTERM)
   try:proc.wait(timeout=5)
-  except subprocess.TimeoutExpired:proc.kill();proc.wait()
+  except subprocess.TimeoutExpired:os.killpg(proc.pid,signal.SIGKILL);proc.wait()
