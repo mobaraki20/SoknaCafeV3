@@ -361,35 +361,6 @@ $receipt=[ordered]@{
  production_authorized=$false
  operator_release_authorized=$false
 }|ConvertTo-Json -Depth 16
-$receipt=[ordered]@{
- format='scm-ops-c75-local-update-engine-preflight-v1'
- status='PASS_C75_UPDATE_ENGINE_0331_EXACT_BASELINE_PREFLIGHT_AND_QUARANTINE'
- source_commit=(git rev-parse HEAD).Trim()
- maintenance_source_commit=$maintenanceCommit
- maintenance_source_branch='sokna-maintenance-v0.3.31-r1'
- update_engine_version='0.3.31'
- supervisor_version='0.3.31'
- supervisor_file_version=$supervisorInfo.FileVersion
- update_engine_file_version=$engineInfo.FileVersion
- candidate_artifact_sha256=$candidateArtifactHash
- update_package_sha256=$packageHash
- release_set_id=$manifest.release_set_id
- target_version=$manifest.targets.local.version
- target_migration_head=$manifest.targets.local.migration_head
- maintenance_supervisor_min=$manifest.requirements.maintenance_supervisor_min
- update_engine_min=$manifest.requirements.update_engine_min
- exact_baseline_preflight=$baselineResults
- minimum_supervisor_030_rejected=$true
- minimum_update_engine_030_rejected=$true
- verify_stage_refused_not_installable=$true
- stage_root_created=$false
- sequence_state_created=$false
- actual_update_applied=$false
- database_mutation_performed=$false
- production_authorized=$false
- operator_release_authorized=$false
- owner_field_acceptance=$false
-}|ConvertTo-Json -Depth 12
 $receipt|Set-Content (Join-Path $proof 'receipt.json') -Encoding utf8NoBOM
 if(Test-Path $supervisorDataRoot){Remove-Item $supervisorDataRoot -Recurse -Force}
 Write-Output $receipt

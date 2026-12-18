@@ -5171,3 +5171,119 @@ jobs:
           path: ${{ runner.temp }}/c75-local-update-engine-proof/
           if-no-files-found: warn
           retention-days: 90
+  local-c75-232b-supervisor-receipt-reconcile:
+    name: C75 reconcile exact 232B Supervisor Preflight evidence without rerunning tests
+    if: github.ref == 'refs/heads/qa/scm-ops-c02-20261212' && contains(github.event.head_commit.message, '[c75-supervisor-receipt-reconcile]')
+    runs-on: windows-2022
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50382485606
+          name: SCM-OPS-C75-LOCAL-232B-UPDATE-ENGINE-PREFLIGHT-RECEIPT-ONLY
+          github-token: ${{ github.token }}
+          path: evidence
+      - name: Validate Supervisor receipts and produce corrected top-level receipt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          function Need($ok,$code){if(!$ok){throw $code}}
+          function HashFile($p){(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()}
+          $root=(Resolve-Path evidence).Path
+          $srPath=Join-Path $root 'supervisor-receipt.json'
+          $prPath=Join-Path $root 'supervisor-preflight-response.json'
+          $oldPath=Join-Path $root 'receipt.json'
+          Need (Test-Path $srPath) 'SUPERVISOR_RECEIPT_MISSING'
+          Need (Test-Path $prPath) 'SUPERVISOR_PREFLIGHT_RESPONSE_MISSING'
+          Need (Test-Path $oldPath) 'ORIGINAL_TOP_LEVEL_RECEIPT_MISSING'
+          $sr=Get-Content $srPath -Raw|ConvertFrom-Json
+          $pr=Get-Content $prPath -Raw|ConvertFrom-Json
+          $old=Get-Content $oldPath -Raw|ConvertFrom-Json
+          Need ($sr.supervisor_version-eq'0.3.31' -and $sr.update_engine_version-eq'0.3.31' -and $sr.supervisor_file_version-eq'0.3.31.0' -and $sr.update_engine_file_version-eq'0.3.31.0') 'SUPERVISOR_VERSION_IDENTITY_INVALID'
+          Need ($sr.web_adapter_acl_state-eq'ready' -and $sr.apache_service_name-eq'SoknaApache' -and $sr.apache_service_account-in @('LocalSystem','NT AUTHORITY\SYSTEM','SYSTEM')) 'SUPERVISOR_ACL_EVIDENCE_INVALID'
+          Need ($sr.update_package_sha256-eq'73cf2f8189662b243d3ca33457e28e67c8368d62cd5dbc82306c8a177670c20b' -and $sr.supervisor_inbox_content_sha256-eq$sr.update_package_sha256) 'SUPERVISOR_INBOX_HASH_INVALID'
+          Need ($sr.supervisor_inbox_package_ref-eq($sr.update_package_sha256+'.zip')) 'SUPERVISOR_INBOX_REF_INVALID'
+          Need ($sr.release_set_id-eq'sokna-local-232b-c75-consumed-correction-20261218' -and $sr.target_version-eq'3.0.0-g6.2-workspace.232b') 'CANDIDATE_IDENTITY_INVALID'
+          Need ($sr.supervisor_preflight.http_status-eq422 -and $sr.supervisor_preflight.code-eq'PACKAGE_PREFLIGHT_REJECTED' -and $sr.supervisor_preflight.operation_state-eq'rejected_pre_mutation') 'SUPERVISOR_PREFLIGHT_REJECTION_INVALID'
+          $expectedMessage='Apache DocumentRoot is not the expected Local public directory.'
+          Need ($sr.supervisor_preflight.operation_result_message-eq$expectedMessage) 'SUPERVISOR_PREFLIGHT_REASON_INVALID'
+          Need ($pr.ok-eq$false -and $pr.code-eq'PACKAGE_PREFLIGHT_REJECTED' -and $pr.operation_id-eq$sr.supervisor_preflight.operation_id) 'SUPERVISOR_PREFLIGHT_RESPONSE_BINDING_INVALID'
+          Need ($pr.data.operation.operation_type-eq'update.local-package-preflight' -and $pr.data.operation.state-eq'rejected_pre_mutation' -and $pr.data.operation.result_message-eq$expectedMessage) 'SUPERVISOR_OPERATION_READBACK_INVALID'
+          Need ($pr.data.operation.attempt_count-eq0 -and $null-eq$pr.data.operation.stage_receipt_path -and !$pr.data.operation.activation_performed -and !$pr.data.operation.database_mutation_performed) 'SUPERVISOR_OPERATION_MUTATION_FLAGS_INVALID'
+          Need (!$pr.data.activation_enabled -and !$pr.data.panel_update_ready -and !$pr.data.stage_performed -and !$pr.data.database_mutation_performed) 'SUPERVISOR_PREFLIGHT_NO_MUTATION_FLAGS_INVALID'
+          Need ($sr.supervisor_stage-eq'NOT_ATTEMPTED_SUPERVISOR_PREFLIGHT_REJECTED' -and !$sr.stage_attempted) 'STAGE_WAS_NOT_SKIPPED_AFTER_PREFLIGHT_REJECTION'
+          Need (!$sr.stage_root_created -and !$sr.release_sequence_created -and !$sr.stage_operation_created -and !$sr.engine_delegation_issued) 'UNEXPECTED_STAGE_OR_DELEGATION_ARTIFACT'
+          Need (!$sr.activation_performed -and !$sr.database_mutation_performed -and !$sr.public_mutation_performed) 'UNEXPECTED_MUTATION_RECORDED'
+          Need (!$sr.production_authorized -and !$sr.operator_release_authorized) 'UNEXPECTED_RELEASE_AUTHORIZATION'
+          $prior=$sr.prior_verify_only_and_minimum_version_evidence
+          Need (@($prior.PSObject.Properties).Count-eq6) 'PRIOR_EVIDENCE_SET_INCOMPLETE'
+          foreach($property in $prior.PSObject.Properties){
+            Need ($property.Value.reused-eq$true -and $property.Value.run_id-eq50376672322) ('PRIOR_EVIDENCE_NOT_REUSED_'+$property.Name)
+          }
+          Need ($old.status-eq'PASS_C75_UPDATE_ENGINE_0331_EXACT_BASELINE_PREFLIGHT_AND_QUARANTINE' -and $old.verify_stage_refused_not_installable-eq$true -and $null-eq$old.exact_baseline_preflight) 'ORIGINAL_STALE_RECEIPT_NOT_IDENTIFIED'
+          $out=Join-Path $env:RUNNER_TEMP 'c75-supervisor-reconciled'
+          New-Item $out -ItemType Directory -Force|Out-Null
+          Copy-Item $srPath (Join-Path $out 'supervisor-receipt.json')
+          Copy-Item $prPath (Join-Path $out 'supervisor-preflight-response.json')
+          Copy-Item $oldPath (Join-Path $out 'superseded-top-level-receipt.json')
+          $receipt=[ordered]@{
+            format='scm-ops-c75-local-232b-supervisor-reconciled-v1'
+            status='PASS_C75_SUPERVISOR_PREFLIGHT_REJECTED_BEFORE_STAGE'
+            source_run_id=50382485606
+            source_artifact_id=17263029593
+            source_artifact_sha256='f1ab59855b1d98ceea73de5261e6823242fe8bb02fb811b79793b2c8cef95425'
+            source_commit=$sr.source_commit
+            maintenance_source_commit=$sr.maintenance_source_commit
+            maintenance_source_branch=$sr.maintenance_source_branch
+            supervisor_version=$sr.supervisor_version
+            update_engine_version=$sr.update_engine_version
+            supervisor_file_version=$sr.supervisor_file_version
+            update_engine_file_version=$sr.update_engine_file_version
+            release_set_id=$sr.release_set_id
+            target_version=$sr.target_version
+            target_migration_head='0100_staff_consumption_corrections'
+            update_package_sha256=$sr.update_package_sha256
+            clean_package_sha256=$sr.clean_package_sha256
+            exact_232a_baseline=$sr.exact_232a_baseline
+            supervisor_inbox_package_ref=$sr.supervisor_inbox_package_ref
+            supervisor_inbox_content_sha256=$sr.supervisor_inbox_content_sha256
+            web_adapter_acl_state=$sr.web_adapter_acl_state
+            apache_service_name=$sr.apache_service_name
+            apache_service_account=$sr.apache_service_account
+            supervisor_preflight=$sr.supervisor_preflight
+            preflight_rejection_message=$expectedMessage
+            preflight_rejected_before_stage=$true
+            stage_attempted=$false
+            stage_not_attempted_due_preflight_rejection=$true
+            stage_root_created=$false
+            release_sequence_created=$false
+            stage_operation_created=$false
+            engine_delegation_issued=$false
+            engine_cli_invoked=$false
+            engine_delegation_note=$sr.engine_delegation_note
+            activation_performed=$false
+            database_mutation_performed=$false
+            public_mutation_performed=$false
+            actual_update_applied=$false
+            production_authorized=$false
+            operator_release_authorized=$false
+            owner_field_acceptance=$false
+            prior_verify_only_and_minimum_version_evidence=$prior
+            superseded_top_level_receipt_sha256=(HashFile $oldPath)
+            supervisor_receipt_sha256=(HashFile $srPath)
+            supervisor_preflight_response_sha256=(HashFile $prPath)
+            original_receipt_superseded=$true
+            note='The real Supervisor 0.3.31 rejected Preflight because the disposable host Apache DocumentRoot was not the actual Local public directory. Per C75 direction, Stage was not attempted and no host identity/DocumentRoot was fabricated.'
+          }
+          $receipt|ConvertTo-Json -Depth 20|Set-Content (Join-Path $out 'receipt.json') -Encoding utf8NoBOM
+          $receipt|ConvertTo-Json -Depth 20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C75-LOCAL-232B-SUPERVISOR-RECONCILED-RECEIPT-ONLY
+          path: ${{ runner.temp }}/c75-supervisor-reconciled/
+          if-no-files-found: warn
+          retention-days: 90
