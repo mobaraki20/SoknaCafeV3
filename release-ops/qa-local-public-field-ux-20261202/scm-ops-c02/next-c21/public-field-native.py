@@ -29,6 +29,21 @@ if os.environ.get('QA_PUBLIC_SERVER')=='ols':
     once("    if proc is not None and proc.poll() is None:proc.terminate();proc.wait(timeout=10)","    import runpy\n    runpy.run_path("+repr(helper)+")['stop'](proc)")
     once("    for _ in range(60):\n        try:\n            code,_=req('/__sokna_route_probe__')","    probe_status=[]\n    for _ in range(60):\n        try:\n            code,_=req('/__sokna_route_probe__')\n            probe_status.append(code)")
     once("    raise RuntimeError('FIXTURE_HTTP_START_FAILED')","    if not (root/'install.lock').exists():\n        log.flush()\n        d=transport['diagnostics'](proc,probe_status)\n        d['fixture_initial_start_log']=(r/'transition-private.log').read_text(errors='replace')[-6000:]\n        (r/'c66-ols-startup-diagnosis.json').write_text(json.dumps(d,indent=2))\n    raise RuntimeError('FIXTURE_HTTP_START_FAILED')")
+    # The route and real setup status passed in C67. If the clean origin
+    # installation fails, retain exact public error codes and preflight checks
+    # (never the CSRF, config, body, passwords, SQL or pairing code).
+    anchor="    code,installed=api('install',body);assert code==200 and installed['success'] and installed['installed'] and installed['owner_initialized'] and not installed['paired']"
+    witness="""    code,installed=api('install',body)
+    if not (code==200 and installed.get('success') and installed.get('installed') and installed.get('owner_initialized') and not installed.get('paired')):
+        from urllib.parse import quote
+        _,pre=api('preflight',{'csrf':s['csrf'],'storage_dir':str(storage)})
+        checks=[{'key':str(x.get('key',x.get('id',x.get('name','')))),'ok':bool(x.get('ok'))} for x in pre.get('preflight',{}).get('checks',[])]
+        err={'fixture_only':True,'phase':'origin_setup','http_status':code,'error_code':str(installed.get('code','')),'preflight_ok':pre.get('preflight',{}).get('ok'),'checks':checks,'config_exists':(root/'config.php').exists(),'install_lock_exists':(root/'install.lock').exists()}
+        err['startup']=__import__('runpy').run_path(os.path.join(os.getcwd(),'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-field-ols-transport.py'))['diagnostics'](proc,[204])
+        (r/'c66-ols-startup-diagnosis.json').write_text(json.dumps(err,indent=2))
+        raise RuntimeError('OLS_ORIGIN_SETUP_FAILED_'+str(installed.get('code','UNKNOWN')))
+"""
+    once(anchor,witness)
     # Before any stage/upload, an independent SQL dump is actually restored.
     # Retain the distinct guarded automatic backup test and its original meaning.
     once("    if not guarded:\n        dump=r/'pretransition-fixture.sql'","    if not guarded or os.environ.get('QA_PUBLIC_SERVER')=='ols':\n        dump=r/'pretransition-fixture.sql'")
