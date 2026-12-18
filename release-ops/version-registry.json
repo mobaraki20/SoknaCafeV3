@@ -197,6 +197,24 @@
       "sha256": "e4bf2734d2f7f6fd4910aae670753e42ce5a749d26fa8d4f8f48f3fa0bf1e2df",
       "status": "EXACT_QA_ONLY_NOT_INSTALL",
       "evidence": "C72 run 50326333842; clean browser incomplete run 50326881715"
+    },
+    {
+      "component": "local",
+      "kind": "local-update",
+      "short_code": "232a",
+      "version": "3.0.0-g6.2-workspace.232a",
+      "sha256": "dafc7425b3f4d8652876591b72793d83c69829cd86d8ed75108c7c83587ad6bd",
+      "status": "EXACT_QA_FACTORY_NATIVE_COMPONENT_ROLLBACK_PASS_NOT_INSTALL",
+      "evidence": "C72 cumulative source run 50327936776; factory run 50328927014; native component bridge normal/rollback run 50329686863; ordinary admission correctly refused; no operator or production authorization"
+    },
+    {
+      "component": "local",
+      "kind": "local-clean",
+      "short_code": "232a",
+      "version": "3.0.0-g6.2-workspace.232a",
+      "sha256": "7e4e71e9a76c5253b91d06c9ed4ad0e5581cf1e5b33f5f09233ada2b528178fe",
+      "status": "EXACT_QA_FACTORY_NOT_INSTALL",
+      "evidence": "C72 cumulative source run 50327936776; factory run 50328927014; native component bridge normal/rollback run 50329686863; ordinary admission correctly refused; no operator or production authorization"
     }
   ],
   "note": "Incomplete historical registry. 'observed' includes exact externally verified GitHub archive SHAs and separately labeled QA-only report fingerprints; observed != released/installed. Never infer production from this ledger. Do not reuse an observed version identity for different bytes. R262/R263 QA fingerprints are observed/rejected only; release_authorized remains false. NEVER use R262 incomplete Clean or treat Local CI for_install/production_pass flags as operator approval. R265/35if and R266/35ig exact external producer fingerprints are OBSERVED QA-only, not unified-factory or host acceptance; never reuse short_code for different bytes.",
