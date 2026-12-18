@@ -65,7 +65,7 @@ try:
   h=exact('local','LOCAL-231HH-N08-CONTROLLED-UNIVERSAL-INSTALLABLE.zip','c82eb662b05ec096b6151fdc4e116927aa20eb7a417df514ea57b080acd18e4b');ledger=94
  else:
   h=exact('local','LOCAL-231HN3-DIRECT-HH-N08-QA-NOT-INSTALL.zip','a5dfd76a0f6e48a6caa5e04e4201b13cb8b26b8e182d7a539e29b578ea8fcaca');ledger=97
- product=os.environ['QA_PUBLIC_FIELD_VERSION'];assert product in ('JX','KF','36A')
+ product=os.environ['QA_PUBLIC_FIELD_VERSION'];assert product in ('JX','KF','36A','36B')
  outer=readzip(h);m=json.loads(outer['release-set.json']);web=outer['artifacts/local/web.zip'];local=readzip(web)
  ck(H(web)==m['artifacts']['local-web']['sha256'] and m['targets']['local']['managed_tree_sha256']=='538140946bf88eef3cca9450941866890550013b05b18858545c77d98edc9af6','local_exact_web_identity')
  if product=='JX':
@@ -73,8 +73,8 @@ try:
  else:
   rec=json.loads((r/'exact-public/source-receipt.json').read_bytes());gate=json.loads((r/'gate/release-decision.json').read_bytes())
   assert gate['factory_validated_same_zip'] and not gate['production_authorized'] and set(gate['candidate_zip_sha256'])=={rec['target_sha256'],rec['clean_sha256']}
-  k=exact('exact-public',rec['clean_file'],('05f65315f9fbb23ac57930dc6861d7afcb50d9eea7245b65b4999fcb6d11f063' if product=='36A' else 'e867414c079ae3c4a59785d19295f9addb2d54a8a3f126e6fa78a99e40030e8c'))
-  u=exact('exact-public',rec['target_file'],('8118b1a0686bc5f83ee332bfecfedd4667a4aac7f96628d4de1d90eee7bd8ec6' if product=='36A' else '7509c2a75a669d8aab59ae718aaf238cb2fe399b7a2531da26e8027e7fed1cc1'))
+  k=exact('exact-public',rec['clean_file'],('67f3ae388b2a1ce1a950d04b9388af198ce8490869fc70e4394074645a69873c' if product=='36B' else '05f65315f9fbb23ac57930dc6861d7afcb50d9eea7245b65b4999fcb6d11f063' if product=='36A' else 'e867414c079ae3c4a59785d19295f9addb2d54a8a3f126e6fa78a99e40030e8c'))
+  u=exact('exact-public',rec['target_file'],('6fe8d723c1cdc52567b5baa70c306b8bc384ec168f2bd4b0dfa4ea7b3d15f56f' if product=='36B' else '8118b1a0686bc5f83ee332bfecfedd4667a4aac7f96628d4de1d90eee7bd8ec6' if product=='36A' else '7509c2a75a669d8aab59ae718aaf238cb2fe399b7a2531da26e8027e7fed1cc1'))
  public=readzip(k)
  lroot=r/'next-c21/HK';proot=r/'empty-public';storage=r/'private-public';storage.mkdir();write(local,lroot);write(public,proot)
  q=php(here/'next-db-setup.php',lroot,lroot,out);ck(q.returncode==0 and b'PASS baseline actual setup' in q.stdout,'fresh_exact_HH_setup')
@@ -134,7 +134,7 @@ try:
     dest=out/(mode+'-offline.xlsx');ev.value.save_as(str(dest));book=load_workbook(dest,data_only=False)
     overview={row[0]:row[1] for row in list(book['Overview'].values)[1:]}
     ck(overview['net_sales']==net and sum(row[2] for row in list(book['Daily'].values)[1:])==net and sum(row[2] for row in list(book['Destinations'].values)[1:])==net,mode+'_real_browser_download_values')
-    if product=='36A':ck(overview['invoice_count']==0 and overview['avg_ticket'] is None and overview['completed_settlements']==1,mode+'_partial_settlement_undefined_average')
+    if product in ('36A','36B'):ck(overview['invoice_count']==0 and overview['avg_ticket'] is None and overview['completed_settlements']==1,mode+'_partial_settlement_undefined_average')
     receipt.setdefault('downloads',{})[mode]={'sha256':H(dest.read_bytes()),'size':dest.stat().st_size,'sheets':book.sheetnames,'net':net}
    pin=s['projected_export_snapshot']
    exp='/staff/reports-adapter?'+urllib.parse.urlencode({'action':'export_current','from':day,'to':day,'snapshot':'0'*64})
@@ -154,15 +154,30 @@ try:
    select_day('to',day);page.locator('[data-report-form] button[type=submit]').click();page.wait_for_function('()=>!document.querySelector("[data-reports]").hasAttribute("aria-busy")')
   page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(out/(product+'-reports-mobile.png')),full_page=True)
   page.set_viewport_size({'width':1366,'height':920});page.goto('http://127.0.0.1:18080/staff/health/');page.wait_for_selector('[data-public-health]')
-  if product=='36A':
+  if product in ('36A','36B'):
    page.wait_for_selector('.sc-public-health__operator-status.is-offline',timeout=20000)
    box=page.locator('.sc-public-health__operator-status')
    ck('قطع' in box.inner_text(),'actual_offline_operator_status_text')
    ck(box.evaluate("(e)=>getComputedStyle(e).borderInlineStartColor===getComputedStyle(e).getPropertyValue('--sc-danger').trim()") or box.evaluate("(e)=>{let p=document.createElement('span');p.style.color='var(--sc-danger)';e.append(p);let c=getComputedStyle(p).color;p.remove();return getComputedStyle(e).borderInlineStartColor===c}"),'actual_offline_operator_status_color')
+  if product=='36B':
+   page.wait_for_selector('.sc-public-connectivity-trigger[data-state="error"]',timeout=20000)
+   ck(page.locator('[data-shell-version]').inner_text().strip()=='36B','short_sidebar_version')
+   ck(page.locator('.sc-connectivity-dot').evaluate("(e)=>{let p=document.createElement('span');p.style.color='var(--sc-danger)';e.append(p);let c=getComputedStyle(p).color;p.remove();return getComputedStyle(e).backgroundColor===c}"),'header_offline_red')
+   def tabstate(tab):
+    ck(page.locator('[data-health-tab][aria-selected="true"]').count()==1 and page.locator('[data-health-tab].is-active').count()==1 and page.locator('[data-health-tab="'+tab+'"]').get_attribute('aria-selected')=='true' and page.locator('[data-health-tab="'+tab+'"]').get_attribute('tabindex')=='0','tab_selected_'+tab)
+    ck(page.locator('[data-health-panel="'+tab+'"]').is_visible() and page.locator('[data-health-panel]:visible').count()==1,'tab_panel_'+tab)
+   tabstate('health')
+   page.locator('[data-health-tab="health"]').focus();page.keyboard.press('End');tabstate('technical')
+   page.wait_for_function('()=>document.querySelector("[data-system-metric=version]")?.textContent==="36B"')
+   ck(page.locator('[data-system-metric=version]').get_attribute('title')=='3.0.0-g3.6-workspace.36b','technical_canonical_version_preserved')
+   page.keyboard.press('Home');tabstate('health')
   for tab in ['relay','technical']:
    page.locator('[data-health-tab="'+tab+'"]').click();page.screenshot(path=str(out/(product+'-support-'+tab+'-desktop.png')),full_page=True)
-   if product in ('KF','36A') and tab=='technical':ck(page.locator('.sc-public-health-nav [data-health-download]').is_visible() and page.locator('.sc-public-health-nav [data-health-probe-button]').is_visible(),'technical_actions_in_toolbar')
+   if product=='36B':tabstate(tab)
+   if product in ('KF','36A','36B') and tab=='technical':ck(page.locator('.sc-public-health-nav [data-health-download]').is_visible() and page.locator('.sc-public-health-nav [data-health-probe-button]').is_visible(),'technical_actions_in_toolbar')
   page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(out/(product+'-support-technical-mobile.png')),full_page=True)
+  if product=='36B':
+   tabstate('technical');ck(page.locator('.sc-public-connectivity-trigger').get_attribute('data-state')=='error','offline_header_survives_panel_refresh')
   receipt['browser_page_errors']=errors;ck(not errors,'no_browser_page_error');browser.close()
  ck(all((proot/n).read_bytes()==v for n,v in public.items()),'all_exact_public_files_preserved')
  receipt.update(status='PASS_FIELD_'+product+'_BROWSER_DB',public_clean_sha256=H(k),actual_signed_projection=True,local_web_process=False,field_installation=False,production_authorized=False)
