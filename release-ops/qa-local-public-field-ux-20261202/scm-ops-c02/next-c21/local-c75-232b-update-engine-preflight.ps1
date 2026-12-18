@@ -164,7 +164,7 @@ try{
   $timestamp=[DateTimeOffset]::UtcNow.ToString('O',[Globalization.CultureInfo]::InvariantCulture)
   $nonce=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(16)).ToLowerInvariant()
   $bodyHash=[Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData($bodyBytes)).ToLowerInvariant()
-  $canonical=@('POST',$Path,'1.0',$timestamp,$nonce,$bodyHash)-join [Environment]::NewLine
+  $canonical=@('POST',$Path,'1.0',$timestamp,$nonce,$bodyHash)-join [char]10
   $hmac=[System.Security.Cryptography.HMACSHA256]::new($Key)
   try{$signature=[Convert]::ToHexString($hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($canonical))).ToLowerInvariant()}finally{$hmac.Dispose()}
   $request=[System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post,"http://127.0.0.1:$Port$Path")
