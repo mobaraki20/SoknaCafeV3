@@ -80,10 +80,21 @@ if '[c65-hn5-package]' in (event.get('head_commit') or {}).get('message',''):
     d['resources/release-identity-v1.json']=J(i)
     v.update(version=version,release_set_id=rid,consolidated_source_sha256=source_digest,identity_contract_sha256=H(d['resources/release-identity-v1.json']),classification='QUARANTINED_EXACT_CANDIDATE',scope='C64 exact HN4 plus two-file bound commit source; QA source only; Native and factory qualification pending',operator_warning='NOT INSTALL; no field authorization',production_authorized=False,production_host_install_verified=False,target_host_install_verified=False,installed_host_accepted=False,full_business_acceptance=False)
     d['resources/build-provenance.json']=J(v)
-    # Pin every output byte to the already delivered C64 source; do not make a new source identity.
-    assert T(d)=='a7be200e1d4c31ab683294b45a1540c8995b3c20ffe84dadf2e02c1ceac9635c' and sql(d)==after
-    stamp=(2026,12,18,0,0,0);web=b.pack(d,stamp);assert H(web)=='037319e96d435d1d6f4e7fd041bd8f0a8ca9f715d8faeed29b219b652d180ef7'
-    checkpoint='231hn5-c64-bound-recovery-source-20261218'
+    # First prove the exact reviewed C64 source. The factory then requires a
+    # canonical provenance reference to the actual accepted C64 source ZIP.
+    # This is metadata-only repair; no gate or source behavior is altered.
+    assert T(d)=='a7be200e1d4c31ab683294b45a1540c8995b3c20ffe84dadf2e02c1ceac9635c' and H(b.pack(d,(2026,12,18,0,0,0)))=='037319e96d435d1d6f4e7fd041bd8f0a8ca9f715d8faeed29b219b652d180ef7'
+    reviewed=d.copy();c64_archive_pin='20f3bcf02cd6bf25455b92b564d1a489a5bb6f407d3dd2e8fd0b6fbee0ff7d4f'
+    i['source']['source_ref']='Exact cumulative QA source SHA256:'+c64_archive_pin
+    d['resources/release-identity-v1.json']=J(i)
+    v['consolidated_source_sha256']=c64_archive_pin
+    v['identity_contract_sha256']=H(d['resources/release-identity-v1.json'])
+    d['resources/build-provenance.json']=J(v)
+    assert {n for n in d if d[n]!=reviewed[n]}=={'resources/release-identity-v1.json','resources/build-provenance.json'}
+    print('PASS_C65_REVIEWED_HN5_BEHAVIOR_PRESERVED_PROVENANCE_REPAIRED')
+    assert T(d)=='c7fcbac5fe0172330ae1025328d99336e65b155014c302f9a550727f01165638' and sql(d)==after
+    stamp=(2026,12,18,0,0,0);web=b.pack(d,stamp);assert H(web)=='612c8de0a9f928b1e759019035090773bf33fa21c6c1668086889e32db644475'
+    checkpoint='231hn5-c64-bound-recovery-source-20261218-factory-provenance'
     out=r/'hn4-candidate';out.mkdir()
     cn='LOCAL-231HN5-CLEAN-WEB-QA-NOT-INSTALL.zip';un='LOCAL-231HN5-CUMULATIVE-QA-NOT-INSTALL.zip'
     (out/cn).write_bytes(web)
@@ -99,7 +110,7 @@ if '[c65-hn5-package]' in (event.get('head_commit') or {}).get('message',''):
     for name,kind,rr in [(un,'local-update',release),(cn,'local-clean',web)]:
         a=audit(out/name,expected_kind=kind,expected_sha=H(rr));assert a['static']=='PASS' and a['release_authorized'] is False,a
     assert b.readzip(release)['artifacts/local/web.zip']==web
-    rec=dict(status='C65_EXACT_HN5_PACKAGES_PENDING_NATIVE',source_commit=os.environ['GITHUB_SHA'],checkpoint=checkpoint,source_sha256=H(web),source_gate=sourceproof,accepted_c64_run=50177575035,accepted_c64_artifact=17173036595,origins=[hh,origin,hn4],target=target,all_98_historical_migrations_unchanged=True,source_product_changes=behavior,update_sha256=H(release),clean_web_sha256=H(web),native_acceptance='NOT_RUN',production_authorized=False,delivery_authorized=False)
+    rec=dict(status='C65_EXACT_HN5_PACKAGES_PENDING_NATIVE',source_commit=os.environ['GITHUB_SHA'],checkpoint=checkpoint,source_sha256=H(web),source_gate=sourceproof,accepted_c64_run=50177575035,accepted_c64_artifact=17173036595,reviewed_c64_web_sha256='037319e96d435d1d6f4e7fd041bd8f0a8ca9f715d8faeed29b219b652d180ef7',provenance_repair_only=['resources/release-identity-v1.json','resources/build-provenance.json'],origins=[hh,origin,hn4],target=target,all_98_historical_migrations_unchanged=True,source_product_changes=behavior,update_sha256=H(release),clean_web_sha256=H(web),native_acceptance='NOT_RUN',production_authorized=False,delivery_authorized=False)
     (out/'source-receipt.json').write_bytes(J(rec))
     contract=dict(schema='sokna-candidate-contract-v1',producer=dict(run_id='same_run',artifact='SCM-OPS-C58-HN4-EXACT-CANDIDATE'),component='local',source_authority=dict(approved_checkpoint=checkpoint,source_sha256=H(web)),packages=[dict(file=un,sha256=H(release),kind='local-update',component='local',version=version),dict(file=cn,sha256=H(web),kind='local-clean',component='local',version=version)],supporting_files=[dict(file='source-receipt.json',sha256=H((out/'source-receipt.json').read_bytes()))],production_authorized=False)
     (out/'candidate-contract.json').write_bytes(J(contract))
