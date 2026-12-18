@@ -76,10 +76,13 @@ $priorEvidence.direct_engine_without_supervisor=[ordered]@{code=$oldDirectStage.
 
 # Confirm the exact 0.3.31 Supervisor architecture before using its canonical API.
 $stageCoordinatorPath=Join-Path $maintenanceRoot 'windows/maintenance/src/Sokna.Maintenance.Core/SupervisorLocalReleaseStageCoordinator.cs'
+$candidateGuardPath=Join-Path $maintenanceRoot 'windows/maintenance/src/Sokna.Maintenance.Core/SupervisorInactiveLocalCandidateCoordinator.cs'
 $supervisorProgramPath=Join-Path $maintenanceRoot 'windows/maintenance/src/Sokna.Maintenance.Supervisor/Program.cs'
 $stageCoordinatorSource=Get-Content $stageCoordinatorPath -Raw
+$candidateGuardSource=Get-Content $candidateGuardPath -Raw
 $supervisorProgramSource=Get-Content $supervisorProgramPath -Raw
-Need ($stageCoordinatorSource.Contains('RequireInstallableLegacyRelease(manifest, verified.OperatorAuthorized);')) 'SUPERVISOR_STAGE_QUALIFICATION_GUARD_MISSING'
+Need ($stageCoordinatorSource.Contains('SupervisorInactiveLocalCandidateCoordinator.RequireInstallableLegacyRelease(') -and $stageCoordinatorSource.Contains('verified.OperatorAuthorized')) 'SUPERVISOR_STAGE_QUALIFICATION_GUARD_MISSING'
+Need ($candidateGuardSource.Contains('LEGACY_RELEASE_NOT_QUALIFIED_FOR_INSTALL') -and $candidateGuardSource.Contains('!manifest.ForInstall') -and $candidateGuardSource.Contains('!manifest.ProductionPass')) 'SUPERVISOR_NON_INSTALLABLE_GUARD_BODY_MISSING'
 Need ($stageCoordinatorSource.Contains('new ReleaseSetVerifierStager(_paths).VerifyAndStage(packagePath, installed)')) 'SUPERVISOR_STAGE_CORE_PATH_MISSING'
 Need (!$stageCoordinatorSource.Contains('EngineDelegationPermit.Issue') -and !$stageCoordinatorSource.Contains('Process.Start(')) 'SUPERVISOR_STAGE_DELEGATION_ARCHITECTURE_DRIFT'
 Need ($supervisorProgramSource.Contains('app.MapPost("/v1/local-updates/preflight"') -and $supervisorProgramSource.Contains('app.MapPost("/v1/local-updates/stage"')) 'SUPERVISOR_CANONICAL_ENDPOINTS_MISSING'
@@ -218,10 +221,12 @@ try{
  Need (Test-Path $inboxPackage) 'SUPERVISOR_CONTENT_ADDRESSED_INBOX_PACKAGE_MISSING'
  Need ((HashFile $inboxPackage)-ceq$packageHash) 'SUPERVISOR_INBOX_PACKAGE_HASH_MISMATCH'
  Need ($lastUpload.Body.data.complete-eq$true -and $lastUpload.Body.data.content_sha256_verified-eq$true -and $lastUpload.Body.data.package_ref-eq($packageHash+'.zip')) 'SUPERVISOR_INBOX_COMPLETION_RECEIPT_INVALID'
+ Need ($lastUpload.Body.data.release_signature_verified-eq$false -and $lastUpload.Body.data.panel_update_ready-eq$false) 'SUPERVISOR_QA_UPLOAD_FLAGS_INVALID'
 
  # Canonical signed Supervisor Preflight; never invoke Engine CLI directly.
  $preflight=Invoke-SupervisorSignedJson '/v1/local-updates/preflight' ([ordered]@{package_ref=($packageHash+'.zip');operator_id=$operatorId}) ([guid]::NewGuid().ToString('N')) $webKey $httpClient $supervisorPort
  $preflight.Raw|Set-Content (Join-Path $proof 'supervisor-preflight-response.json') -Encoding utf8NoBOM
+ Need ($preflight.Body.data.stage_performed-eq$false -and $preflight.Body.data.activation_enabled-eq$false -and $preflight.Body.data.database_mutation_performed-eq$false -and $preflight.Body.data.public_mutation_performed-eq$false) 'SUPERVISOR_PREFLIGHT_MUTATION_FLAGS_INVALID'
  $preflightCode=[string]$preflight.Body.code
  $preflightOperationId=[string]$preflight.Body.operation_id
  $preflightOperation=$preflight.Body.data.operation
