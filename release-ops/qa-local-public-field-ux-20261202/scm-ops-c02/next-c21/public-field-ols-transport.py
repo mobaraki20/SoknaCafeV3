@@ -15,6 +15,9 @@ def start(root,storage,log):
     assert root==r/'transition-web' and storage==r/'transition-private'
     session=r/'c66-ols-sessions';session.mkdir(mode=0o700,exist_ok=True)
     envdir=r/'c66-ols-conf';envdir.mkdir(mode=0o700,exist_ok=True)
+    # Model the hosting account's writable private home, outside docroot.
+    # Persist across daemon/container restarts, without mounting the runner home.
+    ownerhome=r/'c67-ols-owner-home';ownerhome.mkdir(mode=0o700,exist_ok=True)
     assert os.getuid()>0
     conf=f"""serverName sokna-disposable
 user QAUSER
@@ -73,6 +76,7 @@ extProcessor lsphp {{
   type lsapi
   address uds://tmp/lshttpd/sokna-c66-lsphp.sock
   maxConns 8
+  env HOME={ownerhome}
   env PHP_LSAPI_CHILDREN=8
   env LSAPI_AVOID_FORK=200M
   initTimeout 60
@@ -178,7 +182,7 @@ while :; do sleep 1; done
         assert '1.8.4' in version and php.startswith('8.3.')
         meta.write_text(json.dumps({'server':'OpenLiteSpeed','server_version':version,'php':php,'image_id':iid,'repo_digests':inspect.get('RepoDigests',[]),'enterprise_cpanel':False,'fixture_only':True,'listener':'127.0.0.1:18080'},indent=2))
     iid=json.loads(meta.read_text())['image_id']
-    return subprocess.Popen(['docker','run','--name',name,'--network','host','--entrypoint','/bin/bash','-v',f'{root}:{root}:rw','-v',f'{storage}:{storage}:rw','-v',f'{session}:{session}:rw','-v',f'{envdir}:/qa-conf:ro',iid,'-c',boot,'--',str(os.getuid()),str(os.getgid())],stdout=log,stderr=log)
+    return subprocess.Popen(['docker','run','--name',name,'--network','host','--entrypoint','/bin/bash','-v',f'{root}:{root}:rw','-v',f'{storage}:{storage}:rw','-v',f'{session}:{session}:rw','-v',f'{ownerhome}:{ownerhome}:rw','-v',f'{envdir}:/qa-conf:ro',iid,'-c',boot,'--',str(os.getuid()),str(os.getgid())],stdout=log,stderr=log)
 def diagnostics(proc,probe_status):
     # Before setup only. Collect the precise failure boundary rather than
     # conflating route readiness, LSAPI, config and daemon startup.
