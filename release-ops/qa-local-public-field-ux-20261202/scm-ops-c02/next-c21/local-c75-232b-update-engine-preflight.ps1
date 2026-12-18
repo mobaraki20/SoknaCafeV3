@@ -226,18 +226,18 @@ try{
  # Canonical signed Supervisor Preflight; never invoke Engine CLI directly.
  $preflight=Invoke-SupervisorSignedJson '/v1/local-updates/preflight' ([ordered]@{package_ref=($packageHash+'.zip');operator_id=$operatorId}) ([guid]::NewGuid().ToString('N')) $webKey $httpClient $supervisorPort
  $preflight.Raw|Set-Content (Join-Path $proof 'supervisor-preflight-response.json') -Encoding utf8NoBOM
- Need ($preflight.Body.data.stage_performed-eq$false -and $preflight.Body.data.activation_enabled-eq$false -and $preflight.Body.data.database_mutation_performed-eq$false -and $preflight.Body.data.public_mutation_performed-eq$false) 'SUPERVISOR_PREFLIGHT_MUTATION_FLAGS_INVALID'
+ Need ($preflight.Body.data.stage_performed-eq$false -and $preflight.Body.data.activation_enabled-eq$false -and $preflight.Body.data.database_mutation_performed-eq$false -and $preflight.Body.data.panel_update_ready-eq$false) 'SUPERVISOR_PREFLIGHT_MUTATION_FLAGS_INVALID'
  $preflightCode=[string]$preflight.Body.code
  $preflightOperationId=[string]$preflight.Body.operation_id
  $preflightOperation=$preflight.Body.data.operation
- $preflightDetail=[string]$preflightOperation.result_detail
+ $preflightDetail=[string]$preflightOperation.result_message
  $preflightOutcome=[ordered]@{
   http_status=$preflight.StatusCode
   code=$preflightCode
   operation_id=$preflightOperationId
   operation_state=$preflightOperation.state
   operation_result_code=$preflightOperation.result_code
-  operation_result_detail=$preflightDetail
+  operation_result_message=$preflightDetail
   stage_performed=$false
   activation_performed=$false
   database_mutation_performed=$false
