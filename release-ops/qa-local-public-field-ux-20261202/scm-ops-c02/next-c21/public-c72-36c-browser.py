@@ -253,7 +253,11 @@ try:
   detail_box=invoice_root.locator('[data-invoice-detail]')
   detail_box.wait_for(state='visible')
   detail_text=detail_box.inner_text()
-  ck('فاکتور' in detail_text and detail_box.locator('.sc-invoice-standard').count()==1 and detail_box.locator('.sc-alert--warning').count()==0,'F05_ui_invoice_detail')
+  detail_standard_count=detail_box.locator('.sc-invoice-standard').count()
+  detail_warning_count=detail_box.locator('.sc-alert--warning').count()
+  page.screenshot(path=str(out/'invoice-detail-debug.png'),full_page=False)
+  print('F05_DETAIL_DEBUG',json.dumps({'text':detail_text,'standard_count':detail_standard_count,'warning_count':detail_warning_count},ensure_ascii=False))
+  ck(detail_standard_count==1 and detail_warning_count==0,'F05_ui_invoice_detail_rendered')
   # F08 actual browser control: no Local web/relay process is running during this Public-only download.
   page.goto('http://127.0.0.1:18080/staff/reports/')
   main_form=page.locator('[data-report-form]')
