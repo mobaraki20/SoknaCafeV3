@@ -5086,3 +5086,42 @@ jobs:
           path: ${{ runner.temp }}/c75-migration-receipts/
           if-no-files-found: warn
           retention-days: 90
+
+  local-c75-232b-update-engine:
+    name: C75 exact 232B Update Engine 0.3.31 baseline preflight and quarantine refusal
+    if: github.ref == 'refs/heads/qa/scm-ops-c02-20261212' && contains(github.event.head_commit.message, '[c75-local-update-engine]')
+    runs-on: windows-2022
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: mobaraki20/SoknaHouseV3.1
+          ref: sokna-maintenance-v0.3.31-r1
+          path: maintenance-source
+          token: ${{ github.token }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50368518302
+          name: SCM-OPS-C75-LOCAL-232B-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: candidate
+      - name: Run exact Update Engine 0.3.31 against HH, HN5 and 232A identities
+        shell: pwsh
+        run: ./release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c75-232b-update-engine-preflight.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C75-LOCAL-232B-UPDATE-ENGINE-PREFLIGHT-RECEIPT-ONLY
+          path: ${{ runner.temp }}/c75-local-update-engine-proof/
+          if-no-files-found: warn
+          retention-days: 90
