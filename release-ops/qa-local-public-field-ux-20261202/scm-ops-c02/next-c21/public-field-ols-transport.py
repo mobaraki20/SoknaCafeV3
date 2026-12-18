@@ -47,6 +47,28 @@ tuning {{
   maxReqBodySize 24M
   maxDynRespSize 24M
 }}
+# OLS 1.8.4 configSecurity registers EA_CGID only when a security node
+# exists. The exact startup log proved cgidSuEXEC failure; initialize the
+# normal vendor CGI resource limits, not a bypass of suEXEC.
+accessDenyDir {{
+  dir /
+  dir /etc/*
+  dir /dev/*
+  dir conf/*
+  dir admin/conf/*
+}}
+CGIRLimit {{
+  maxCGIInstances 20
+  minUID 11
+  minGID 10
+  priority 0
+  CPUSoftLimit 10
+  CPUHardLimit 50
+  memSoftLimit 2047M
+  memHardLimit 2047M
+  procSoftLimit 400
+  procHardLimit 450
+}}
 extProcessor lsphp {{
   type lsapi
   address uds://tmp/lshttpd/sokna-c66-lsphp.sock
