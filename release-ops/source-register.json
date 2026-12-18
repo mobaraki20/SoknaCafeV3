@@ -300,6 +300,22 @@
           "migration_count": 99
         }
       }
+    },
+    "232b-c75-consumed-correction-source-20261218": {
+      "status": "SOURCE_ONLY_NOT_INSTALLABLE",
+      "authority": "C75 cumulative Local source composed from the exact accepted 232A candidate and the reviewed C74 consumed-correction delta; generated source archive and hashes are pinned by the C75 producer receipt. Source-only record; no owner release approval, no active-source pointer change.",
+      "source_approved": false,
+      "owner_approval_for_release": false,
+      "sources": {
+        "local": {
+          "file": "LOCAL-C75-CUMULATIVE-SOURCE-QA-NOT-INSTALL.zip",
+          "zip_sha256": "0d34e8994f43c1de5ffccadffc1c618223af2269516917a0fa7f33e2eac0cf28",
+          "source_tree_sha256": "0e411016c109b119114adde2fd2e0d9a3656435681280eeb33518c34a2beda1b",
+          "file_count": 640,
+          "original_version": "3.0.0-g6.2-workspace.232a",
+          "migration_count": 100
+        }
+      }
     }
   }
 }

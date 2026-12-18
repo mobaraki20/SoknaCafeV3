@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[field-kf-candidate]'') && !contains(github.event.head_commit.message, ''[field-kf-native]'') && !contains(github.event.head_commit.message, ''[field-kf-browser]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'') && !contains(github.event.head_commit.message, ''[c57-disaster-source]'') && !contains(github.event.head_commit.message, ''[c58-hn4-candidate]'') && !contains(github.event.head_commit.message, ''[c58-hn4-native]'') && !contains(github.event.head_commit.message, ''[field-kf-ols]'') && !contains(github.event.head_commit.message, ''[field-36a-candidate]'') && !contains(github.event.head_commit.message, ''[field-36a-native]'') && !contains(github.event.head_commit.message, ''[c69-local-f07-proof]'') && !contains(github.event.head_commit.message, ''[field-36a-ols]'') && !contains(github.event.head_commit.message, ''[field-36b-candidate]'') && !contains(github.event.head_commit.message, ''[field-36b-native]'') && !contains(github.event.head_commit.message, ''[c70-local-f06-db]'') && !contains(github.event.head_commit.message, ''[c71-local-staff]'') && !contains(github.event.head_commit.message, ''[c71-public-source]'') && !contains(github.event.head_commit.message, ''[c72-f04-source]'') && !contains(github.event.head_commit.message, ''[c72-local-void]'') && !contains(github.event.head_commit.message, ''[c71-local-migration]'') && !contains(github.event.head_commit.message, ''[field-36c-candidate]'') && !contains(github.event.head_commit.message, ''[field-36c-native]'') && !contains(github.event.head_commit.message, ''[c72-local-source]'') && !contains(github.event.head_commit.message, ''[c72-local-232a-candidate]'') && !contains(github.event.head_commit.message, ''[c72-local-232a-native-bridge]'') && !contains(github.event.head_commit.message, ''[c73-local-finance]'') && !contains(github.event.head_commit.message, ''[c74-local-correction]'') && !contains(github.event.head_commit.message, ''[c74-local-correction-ui]'') && !contains(github.event.head_commit.message, ''[field-36c-browser]'') && !contains(github.event.head_commit.message, ''[field-36c-ols]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[field-kf-candidate]'') && !contains(github.event.head_commit.message, ''[field-kf-native]'') && !contains(github.event.head_commit.message, ''[field-kf-browser]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'') && !contains(github.event.head_commit.message, ''[c57-disaster-source]'') && !contains(github.event.head_commit.message, ''[c58-hn4-candidate]'') && !contains(github.event.head_commit.message, ''[c58-hn4-native]'') && !contains(github.event.head_commit.message, ''[field-kf-ols]'') && !contains(github.event.head_commit.message, ''[field-36a-candidate]'') && !contains(github.event.head_commit.message, ''[field-36a-native]'') && !contains(github.event.head_commit.message, ''[c69-local-f07-proof]'') && !contains(github.event.head_commit.message, ''[field-36a-ols]'') && !contains(github.event.head_commit.message, ''[field-36b-candidate]'') && !contains(github.event.head_commit.message, ''[field-36b-native]'') && !contains(github.event.head_commit.message, ''[c70-local-f06-db]'') && !contains(github.event.head_commit.message, ''[c71-local-staff]'') && !contains(github.event.head_commit.message, ''[c71-public-source]'') && !contains(github.event.head_commit.message, ''[c72-f04-source]'') && !contains(github.event.head_commit.message, ''[c72-local-void]'') && !contains(github.event.head_commit.message, ''[c71-local-migration]'') && !contains(github.event.head_commit.message, ''[field-36c-candidate]'') && !contains(github.event.head_commit.message, ''[field-36c-native]'') && !contains(github.event.head_commit.message, ''[c72-local-source]'') && !contains(github.event.head_commit.message, ''[c72-local-232a-candidate]'') && !contains(github.event.head_commit.message, ''[c72-local-232a-native-bridge]'') && !contains(github.event.head_commit.message, ''[c73-local-finance]'') && !contains(github.event.head_commit.message, ''[c74-local-correction]'') && !contains(github.event.head_commit.message, ''[c74-local-correction-ui]'') && !contains(github.event.head_commit.message, ''[field-36c-browser]'') && !contains(github.event.head_commit.message, ''[field-36c-ols]'') && !contains(github.event.head_commit.message, ''[c75-local-source]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -4932,3 +4932,157 @@ jobs:
           name: SCM-OPS-C74-LOCAL-CORRECTION-UI-RECEIPT-ONLY
           path: ${{ runner.temp }}/c74-correction-ui-receipts/
           if-no-files-found: warn
+
+
+  local-c75-232b-candidate:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[c75-local-source]')
+    name: C75 exact Local 232B source composition and cumulative package candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50328927014
+          name: SCM-OPS-C72-232A-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/exact-232a
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - name: Compose exact 232B from reviewed 232A plus C74 source delta
+        run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c75-232b-candidate.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C75-LOCAL-232B-EXACT-CANDIDATE
+          path: ${{ runner.temp }}/c75-candidate/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SCM-OPS-C75-LOCAL-SOURCE-ONLY
+          path: ${{ runner.temp }}/c75-source/
+          if-no-files-found: error
+          retention-days: 90
+
+  local-c75-232b-factory:
+    needs: local-c75-232b-candidate
+    uses: ./.github/workflows/sokna-release-factory.yml
+    with:
+      track: registered-candidate
+      candidate_contract_path: artifact:candidate-contract.json
+      candidate_run_id: ${{ github.run_id }}
+      candidate_artifact: SCM-OPS-C75-LOCAL-232B-EXACT-CANDIDATE
+
+  local-c75-232b-clean:
+    needs: local-c75-232b-candidate
+    name: C75 exact 232B clean package install through BrowserSetupService and correction workflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval:10s --health-timeout:5s --health-retries:10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.run_id }}
+          name: SCM-OPS-C75-LOCAL-232B-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Create disposable database
+        run: php -r '$p=new PDO("mysql:host=127.0.0.1","root","fixture-db-only");$p->exec("CREATE DATABASE c69_staff");'
+      - run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c75-232b-clean.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C75-LOCAL-232B-CLEAN-INSTALL-RECEIPT-ONLY
+          path: ${{ runner.temp }}/c75-clean-receipts/
+          if-no-files-found: warn
+          retention-days: 90
+
+  local-c75-232b-migration:
+    needs: local-c75-232b-candidate
+    name: C75 migration 0100 from exact historical origin ${{ matrix.origin }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        origin: ['HH','HN5','232A']
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+      QA_C75_ORIGIN: ${{ matrix.origin }}
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval:10s --health-timeout:5s --health-retries:10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ github.run_id }}
+          name: SCM-OPS-C75-LOCAL-232B-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/candidate
+      - uses: actions/download-artifact@v4
+        if: matrix.origin == 'HH'
+        with:
+          run-id: 48775145977
+          name: HH-N08-CONTROLLED-OWNER-INSTALLABLE-NOT-CAFE-PRODUCTION
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hh
+      - uses: actions/download-artifact@v4
+        if: matrix.origin == 'HN5'
+        with:
+          run-id: 50233892935
+          name: SCM-OPS-C58-HN4-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/hn5
+      - uses: actions/download-artifact@v4
+        if: matrix.origin == '232A'
+        with:
+          run-id: 50328927014
+          name: SCM-OPS-C72-232A-EXACT-CANDIDATE
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/232a
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, mbstring, gd, curl, zip
+          coverage: none
+      - name: Create disposable database
+        run: php -r '$p=new PDO("mysql:host=127.0.0.1","root","fixture-db-only");$p->exec("CREATE DATABASE c69_staff");'
+      - run: python release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c75-migration.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C75-LOCAL-232B-MIGRATION-${{ matrix.origin }}-RECEIPT-ONLY
+          path: ${{ runner.temp }}/c75-migration-receipts/
+          if-no-files-found: warn
+          retention-days: 90
