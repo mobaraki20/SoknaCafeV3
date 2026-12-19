@@ -1,0 +1,29 @@
+{
+  "status": "PASS_WORKSPACE_SOURCE_BINDING",
+  "public": {
+    "source_commit": "4103282a087afdf0813d253fc5c4f87de3ed3579",
+    "source_delta_blob": "77dccc874aa090d5f7e12664bbf2979d794ef376",
+    "canonical_tree": "a5d79255fde920652a2f898d20790807f675dbd4ba064f2a516e291e3de05e50",
+    "managed_tree": "8d23e3cf73ce533b66b48f56158a3f3d44b18a4dde64c0f396b62f0bcd296ead",
+    "files": 266,
+    "changed_product_files": 12,
+    "migration_count": 13,
+    "protected_files": 6,
+    "exact_jx_baseline": true,
+    "exact_36b_base": true,
+    "native_acceptance_reused_not_rerun": true,
+    "production_authorized": false
+  },
+  "local": {
+    "source_commit": "271970c0eed423b3e2651ee2aaf763de612e0f20",
+    "source_archive_sha256": "0d34e8994f43c1de5ffccadffc1c618223af2269516917a0fa7f33e2eac0cf28",
+    "source_files": 640,
+    "payload_files": 640,
+    "managed_tree": "e8898b985645a66f470c9432614bd6c428cde9ce1b2bbba4dc650b84ae5629eb",
+    "preserved_migrations": 99,
+    "target_migrations": 100,
+    "metadata_only_difference": true,
+    "production_authorized": false
+  },
+  "qualification_scope": "Source and package byte correspondence only; no install, production, or field acceptance."
+}
