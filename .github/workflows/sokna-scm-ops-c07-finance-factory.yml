@@ -5636,7 +5636,7 @@ jobs:
           path: source-intake
       - uses: actions/download-artifact@v4
         with:
-          name: SCM-OPS-C77-232B-POSITIVE-HH-none-RECEIPT-ONLY
+          name: SCM-OPS-C76-232B-SUPERVISOR-HH-none-RECEIPT-ONLY
           run-id: 50436874404
           github-token: ${{ github.token }}
           path: c76-proof
@@ -5681,7 +5681,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SCM-OPS-C76-232B-SUPERVISOR-${{ matrix.origin }}-${{ matrix.fault }}-RECEIPT-ONLY
+          name: SCM-OPS-C77-232B-POSITIVE-${{ matrix.origin }}-${{ matrix.fault }}-RECEIPT-ONLY
           path: |
             ${{ runner.temp }}/matrix-receipt.json
             ${{ runner.temp }}/controlled-envelope-receipt.json
