@@ -5921,7 +5921,7 @@ jobs:
           with zipfile.ZipFile(inputs[0]) as z:
               z.extractall(root)
           raw=base64.b64decode(''.join(P('release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c79-namespace-native-input.b64').read_text().split()),validate=True)
-          assert H(raw)=='c8b066c093f3ac42be641a02b5c4e5de12b0daecc54d643a8a5a634d3b62d6a6','WORKSPACE_DELTA_PIN'
+          assert H(raw)=='490e2a06f83968084d1df71ea36799b05857ce2b88dd3541c1ec2020ad3df64d','WORKSPACE_DELTA_PIN'
           with zipfile.ZipFile(io.BytesIO(raw)) as z:
               m=json.loads(z.read('manifest.json'))
               assert m['base_clean_sha256']==H(inputs[0].read_bytes()) and len(m['files'])==8
