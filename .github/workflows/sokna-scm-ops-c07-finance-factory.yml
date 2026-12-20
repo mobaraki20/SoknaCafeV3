@@ -6001,7 +6001,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        route: [routine, emergency]
+        route: ${{ fromJSON(contains(github.event.head_commit.message, '[stable-owner-only]') && '["emergency"]' || '["routine","emergency"]') }}
     env:
       QA_ROUTE: ${{ matrix.route }}
       SOKNA_QA_DISPOSABLE: 'YES'
@@ -6049,11 +6049,27 @@ jobs:
           assert not f['production_authorized']
           PY
       - name: Real TLS Stage Drain Verified Restore Activation Rollback Commit and Forward Recovery
+        if: ${{ !contains(github.event.head_commit.message, '[stable-owner-only]') }}
         run: python "$RUNNER_TEMP/r3-integrated-input/native.py" "$RUNNER_TEMP/fixture"
+      - name: Targeted R5 stable owner self-interruption after real verified restore
+        if: ${{ contains(github.event.head_commit.message, '[stable-owner-only]') }}
+        run: |
+          set -euo pipefail
+          P=release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21
+          base64 -d "$P/public-c79-stable-owner-r5-qa.b64" > "$RUNNER_TEMP/stable-delta.zip"
+          echo "ac07e208f95f269be757ae7b112cc6de6c6053abc39463870181285abb81a00d  $RUNNER_TEMP/stable-delta.zip" | sha256sum -c -
+          base64 -d "$P/public-c79-stable-owner-r5-native.b64" > "$RUNNER_TEMP/stable-native.zip"
+          echo "7c1723a394bbb4c77b52338c899b966542d7b80f88894a2fbc6e04ef27ed265f  $RUNNER_TEMP/stable-native.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/stable-native" "$RUNNER_TEMP/stable-fixture"
+          unzip -q "$RUNNER_TEMP/stable-native.zip" -d "$RUNNER_TEMP/stable-native"
+          python "$RUNNER_TEMP/stable-native/prepare.py" "$RUNNER_TEMP/fixture" "$RUNNER_TEMP/stable-delta.zip" "$RUNNER_TEMP/stable-fixture"
+          echo "2f2b3af525b9504399a39f82a2d04326eea4662a3127203fd8ffbc580e085c5a  $RUNNER_TEMP/stable-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip" | sha256sum -c -
+          echo "7ba784c000fc2972576a2a66a0dc46e0dc7d9c6df49c09385c3b6a9bc1737b91  $RUNNER_TEMP/stable-fixture/R3-ENGINE-UPDATE-QA-NOT-INSTALL.zip" | sha256sum -c -
+          python "$RUNNER_TEMP/stable-native/native-stable.py" "$RUNNER_TEMP/stable-fixture"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: SCM-OPS-C79-PUBLIC-R3-INTEGRATED-${{ matrix.route }}-RECEIPT-ONLY
+          name: ${{ contains(github.event.head_commit.message, '[stable-owner-only]') && 'SCM-OPS-C79-PUBLIC-R5-STABLE-OWNER-RECEIPT-ONLY' || format('SCM-OPS-C79-PUBLIC-R3-INTEGRATED-{0}-RECEIPT-ONLY', matrix.route) }}
           path: ${{ runner.temp }}/c79-integrated-receipt.json
           if-no-files-found: warn
           retention-days: 90
