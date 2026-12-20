@@ -6018,7 +6018,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@v4
-        if: ${{ !contains(github.event.head_commit.message, '[simplicity-only]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[simplicity-only]') && !contains(github.event.head_commit.message, '[repair-only]') }}
         with:
           run-id: 50448174024
           name: SCM-OPS-C77-PUBLIC-36C-CONTROLLED-OWNER-DELIVERY
@@ -6029,7 +6029,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y apache2 libapache2-mod-php8.3 php8.3-cli php8.3-mysql php8.3-zip php8.3-mbstring php8.3-curl php8.3-xml mariadb-client
       - name: Admit exact R3 and locally prepared integration harness; no JX or release claim
-        if: ${{ !contains(github.event.head_commit.message, '[simplicity-only]') }}
+        if: ${{ !contains(github.event.head_commit.message, '[simplicity-only]') && !contains(github.event.head_commit.message, '[repair-only]') }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/r3-integrated-input" "$RUNNER_TEMP/fixture"
@@ -6054,7 +6054,7 @@ jobs:
         if: ${{ !contains(github.event.head_commit.message, '[stable-owner-only]') }}
         run: python "$RUNNER_TEMP/r3-integrated-input/native.py" "$RUNNER_TEMP/fixture"
       - name: Targeted R5 stable owner self-interruption after real verified restore
-        if: ${{ contains(github.event.head_commit.message, '[stable-owner-only]') && !contains(github.event.head_commit.message, '[simplicity-only]') }}
+        if: ${{ contains(github.event.head_commit.message, '[stable-owner-only]') && !contains(github.event.head_commit.message, '[simplicity-only]') && !contains(github.event.head_commit.message, '[repair-only]') }}
         run: |
           set -euo pipefail
           P=release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21
@@ -6140,16 +6140,44 @@ jobs:
           path: ${{ runner.temp }}/simple-fixture/factory-prequalification/
           if-no-files-found: error
           retention-days: 90
+      - uses: actions/download-artifact@v4
+        if: ${{ contains(github.event.head_commit.message, '[repair-only]') }}
+        with:
+          run-id: 50626409719
+          name: SCM-OPS-C79-PUBLIC-SIMPLICITY-PREQUALIFICATION-QA
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c79-r7-canonical
+      - name: Actual committed Recovery repair and atomic interruption without database or Ledger mutation
+        if: ${{ contains(github.event.head_commit.message, '[repair-only]') }}
+        run: |
+          set -euo pipefail
+          P=release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21
+          base64 -d "$P/public-c79-r8-repair-qa.b64" > "$RUNNER_TEMP/repair.zip"
+          echo "ac51a203818ae8f34fe1ad5680d6bb28de3d23217b9523aa85cd24e71500b777  $RUNNER_TEMP/repair.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/repair-input" "$RUNNER_TEMP/repair-fixture"
+          unzip -q "$RUNNER_TEMP/repair.zip" -d "$RUNNER_TEMP/repair-input"
+          BASE="$(find "$RUNNER_TEMP/c79-r7-canonical" -name R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip -type f -print -quit)"
+          python "$RUNNER_TEMP/repair-input/prepare.py" "$BASE" "$RUNNER_TEMP/repair-fixture" "$RUNNER_TEMP/repair-input/source"
+          echo "970af6cb5b67481d9b02cf0d954278a9f27fac407485c0bb7bc5bea9a58ff276  $RUNNER_TEMP/repair-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip" | sha256sum -c -
+          echo "d02d108e195eccf52178e1dcd974366dff1767c4d2d7c8a2a2f7ad12b36d4773  $RUNNER_TEMP/repair-fixture/R3-ENGINE-UPDATE-QA-NOT-INSTALL.zip" | sha256sum -c -
+          python "$RUNNER_TEMP/repair-input/native.py" "$RUNNER_TEMP/repair-fixture"
+      - uses: actions/upload-artifact@v4
+        if: ${{ contains(github.event.head_commit.message, '[repair-only]') }}
+        with:
+          name: SCM-OPS-C79-PUBLIC-R8-REPAIR-PREQUALIFICATION-QA
+          path: ${{ runner.temp }}/repair-fixture/factory-prequalification/
+          if-no-files-found: error
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ contains(github.event.head_commit.message, '[simplicity-only]') && 'SCM-OPS-C79-PUBLIC-SIMPLICITY-R7-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[host-aware-only]') && 'SCM-OPS-C79-PUBLIC-HOSTAWARE-R6-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[first-hop-only]') && 'SCM-OPS-C79-PUBLIC-FIRST-HOP-EXTERNAL-LAB-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[stable-owner-only]') && 'SCM-OPS-C79-PUBLIC-R5-STABLE-OWNER-RECEIPT-ONLY' || format('SCM-OPS-C79-PUBLIC-R3-INTEGRATED-{0}-RECEIPT-ONLY', matrix.route) }}
+          name: ${{ contains(github.event.head_commit.message, '[repair-only]') && 'SCM-OPS-C79-PUBLIC-R8-REPAIR-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[simplicity-only]') && 'SCM-OPS-C79-PUBLIC-SIMPLICITY-R7-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[host-aware-only]') && 'SCM-OPS-C79-PUBLIC-HOSTAWARE-R6-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[first-hop-only]') && 'SCM-OPS-C79-PUBLIC-FIRST-HOP-EXTERNAL-LAB-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[stable-owner-only]') && 'SCM-OPS-C79-PUBLIC-R5-STABLE-OWNER-RECEIPT-ONLY' || format('SCM-OPS-C79-PUBLIC-R3-INTEGRATED-{0}-RECEIPT-ONLY', matrix.route) }}
           path: ${{ runner.temp }}/c79-integrated-receipt.json
           if-no-files-found: warn
           retention-days: 90
 
   public-c79-hostaware-factory-intake:
-    if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[host-aware-only]') || contains(github.event.head_commit.message, '[simplicity-only]'))
+    if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[host-aware-only]') || contains(github.event.head_commit.message, '[simplicity-only]') || contains(github.event.head_commit.message, '[repair-only]'))
     needs: [public-c79-r3-integrated]
     uses: ./.github/workflows/sokna-release-candidate-gate.yml
     permissions:
@@ -6158,4 +6186,4 @@ jobs:
     with:
       contract_path: artifact:candidate-contract.json
       producer_run_id: ${{ github.run_id }}
-      producer_artifact: ${{ contains(github.event.head_commit.message, '[simplicity-only]') && 'SCM-OPS-C79-PUBLIC-SIMPLICITY-PREQUALIFICATION-QA' || 'SCM-OPS-C79-PUBLIC-HOSTAWARE-PREQUALIFICATION-QA' }}
+      producer_artifact: ${{ contains(github.event.head_commit.message, '[repair-only]') && 'SCM-OPS-C79-PUBLIC-R8-REPAIR-PREQUALIFICATION-QA' || contains(github.event.head_commit.message, '[simplicity-only]') && 'SCM-OPS-C79-PUBLIC-SIMPLICITY-PREQUALIFICATION-QA' || 'SCM-OPS-C79-PUBLIC-HOSTAWARE-PREQUALIFICATION-QA' }}
