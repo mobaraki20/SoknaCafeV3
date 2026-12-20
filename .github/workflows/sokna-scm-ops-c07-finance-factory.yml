@@ -5909,7 +5909,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/c79-local-input"
           base64 -d 'release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/local-c79-native-input.b64' > "$RUNNER_TEMP/c79-local-input.zip"
-          echo "29b48da8b6f955983fd08d629d619b56cbe7bdb5a17aa7ca4d5977bb0650e0d6  $RUNNER_TEMP/c79-local-input.zip" | sha256sum -c -
+          echo "f8674097301d620188fcc987cde51d4661ce4ca0d9bf383b8e243322596297ec  $RUNNER_TEMP/c79-local-input.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/c79-local-input.zip" -d "$RUNNER_TEMP/c79-local-input"
           python -m pip install playwright
           python "$RUNNER_TEMP/c79-local-input/local-native.py"
