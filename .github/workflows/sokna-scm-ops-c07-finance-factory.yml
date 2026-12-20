@@ -6065,7 +6065,7 @@ jobs:
           python "$RUNNER_TEMP/stable-native/prepare.py" "$RUNNER_TEMP/fixture" "$RUNNER_TEMP/stable-delta.zip" "$RUNNER_TEMP/stable-fixture"
           echo "2f2b3af525b9504399a39f82a2d04326eea4662a3127203fd8ffbc580e085c5a  $RUNNER_TEMP/stable-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip" | sha256sum -c -
           echo "7ba784c000fc2972576a2a66a0dc46e0dc7d9c6df49c09385c3b6a9bc1737b91  $RUNNER_TEMP/stable-fixture/R3-ENGINE-UPDATE-QA-NOT-INSTALL.zip" | sha256sum -c -
-          if [ "${{ contains(github.event.head_commit.message, '[first-hop-only]') }}" != "true" ]; then
+          if [ "${{ contains(github.event.head_commit.message, '[first-hop-only]') }}" != "true" ] && [ "${{ contains(github.event.head_commit.message, '[host-aware-only]') }}" != "true" ]; then
             python "$RUNNER_TEMP/stable-native/native-stable.py" "$RUNNER_TEMP/stable-fixture"
           fi
       - uses: actions/download-artifact@v4
@@ -6087,10 +6087,44 @@ jobs:
           JX="$(find "$RUNNER_TEMP/c79-jx-original" -name PUBLIC-35JX-CLEAN-QA-NOT-INSTALL.zip -type f -print -quit)"
           echo "080d62d0288afa345754bd891a0f356b437bf8839bd1c1949a2b7cebc5756cae  $JX" | sha256sum -c -
           python "$RUNNER_TEMP/first-hop-input/native.py" "$JX" "$RUNNER_TEMP/stable-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip"
+      - name: Targeted ordinary host-aware successor QA (no First-hop or historical test rerun)
+        if: ${{ contains(github.event.head_commit.message, '[host-aware-only]') }}
+        run: |
+          set -euo pipefail
+          P=release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21
+          base64 -d "$P/public-c79-host-aware-r6-qa.b64" > "$RUNNER_TEMP/hostaware.zip"
+          echo "4bee29a312fe949d5bb1e8cfc79de1b08cdfc2eb3352e0b375ca033d7901b464  $RUNNER_TEMP/hostaware.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/hostaware-input" "$RUNNER_TEMP/hostaware-fixture"
+          unzip -q "$RUNNER_TEMP/hostaware.zip" -d "$RUNNER_TEMP/hostaware-input"
+          python "$RUNNER_TEMP/hostaware-input/prepare.py" "$RUNNER_TEMP/stable-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip" "$RUNNER_TEMP/hostaware-fixture" "$RUNNER_TEMP/hostaware-input/RoutinePublicUpdateService.php"
+          echo "c48e6e08bbb4b6775699b1ad31194fd31ce8c79f7e335867ed426b66071f69cf  $RUNNER_TEMP/hostaware-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip" | sha256sum -c -
+          echo "9aa191ed6407200203f87028a46d0e8251d2d703a0ce7a97daeef2c501f77892  $RUNNER_TEMP/hostaware-fixture/R3-ENGINE-UPDATE-QA-NOT-INSTALL.zip" | sha256sum -c -
+          echo "619fc35491f2d94974a14454824a0b67fcbc708026cd4131f65b9273349a5bd9  $RUNNER_TEMP/hostaware-fixture/PUBLIC-HOSTAWARE-FIRST-HOP-CLEAN-QA-NOT-INSTALL.zip" | sha256sum -c -
+          echo "0a6b0846e3cbb2814aac9b09315cf43c2411b4a7de64fb99b697ad2670817f15  $RUNNER_TEMP/hostaware-fixture/PUBLIC-HOSTAWARE-SUCCESSOR-CLEAN-QA-NOT-INSTALL.zip" | sha256sum -c -
+          python "$RUNNER_TEMP/hostaware-input/native.py" "$RUNNER_TEMP/hostaware-fixture"
+      - uses: actions/upload-artifact@v4
+        if: ${{ contains(github.event.head_commit.message, '[host-aware-only]') }}
+        with:
+          name: SCM-OPS-C79-PUBLIC-HOSTAWARE-PREQUALIFICATION-QA
+          path: ${{ runner.temp }}/hostaware-fixture/factory-prequalification/
+          if-no-files-found: error
+          retention-days: 90
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ contains(github.event.head_commit.message, '[first-hop-only]') && 'SCM-OPS-C79-PUBLIC-FIRST-HOP-EXTERNAL-LAB-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[stable-owner-only]') && 'SCM-OPS-C79-PUBLIC-R5-STABLE-OWNER-RECEIPT-ONLY' || format('SCM-OPS-C79-PUBLIC-R3-INTEGRATED-{0}-RECEIPT-ONLY', matrix.route) }}
+          name: ${{ contains(github.event.head_commit.message, '[host-aware-only]') && 'SCM-OPS-C79-PUBLIC-HOSTAWARE-R6-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[first-hop-only]') && 'SCM-OPS-C79-PUBLIC-FIRST-HOP-EXTERNAL-LAB-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[stable-owner-only]') && 'SCM-OPS-C79-PUBLIC-R5-STABLE-OWNER-RECEIPT-ONLY' || format('SCM-OPS-C79-PUBLIC-R3-INTEGRATED-{0}-RECEIPT-ONLY', matrix.route) }}
           path: ${{ runner.temp }}/c79-integrated-receipt.json
           if-no-files-found: warn
           retention-days: 90
+
+  public-c79-hostaware-factory-intake:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[host-aware-only]')
+    needs: [public-c79-r3-integrated]
+    uses: ./.github/workflows/sokna-release-candidate-gate.yml
+    permissions:
+      contents: read
+      actions: read
+    with:
+      contract_path: artifact:candidate-contract.json
+      producer_run_id: ${{ github.run_id }}
+      producer_artifact: SCM-OPS-C79-PUBLIC-HOSTAWARE-PREQUALIFICATION-QA
