@@ -5997,7 +5997,7 @@ jobs:
     if: github.event_name == 'push' && contains(github.event.head_commit.message, '[c79-public-integrated-proof]')
     name: C79 R3 integrated HTTPS restricted DB (${{ matrix.route }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 12
     strategy:
       fail-fast: false
       matrix:
@@ -6034,7 +6034,7 @@ jobs:
           base64 -d release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c79-namespace-native-input.b64 > "$RUNNER_TEMP/r3.zip"
           echo "aaadf10b4fa07e8edd500e647073f1f335491380d87909860df32c88d1c7d9ca  $RUNNER_TEMP/r3.zip" | sha256sum -c -
           base64 -d release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c79-r3-integrated-input.b64 > "$RUNNER_TEMP/r3-integrated-input.zip"
-          echo "2f20d4a4c507e30cca45eb8e39bf9320b7ae9453f221ea18a89289d94c877ec0  $RUNNER_TEMP/r3-integrated-input.zip" | sha256sum -c -
+          echo "938f668993d4c53c6aad728bd61356eb575367d2c298b9ef7d1cdd20b7cbbe98  $RUNNER_TEMP/r3-integrated-input.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/r3-integrated-input.zip" -d "$RUNNER_TEMP/r3-integrated-input"
           BASE="$(dirname "$(find "$RUNNER_TEMP/c79-immutable-public" -name PUBLIC-36C-CONTROLLED-CLEAN.zip -type f -print -quit)")"
           test -f "$BASE/PUBLIC-36C-CONTROLLED-JX-UPDATE.zip"
@@ -6043,9 +6043,9 @@ jobs:
           import json,os,pathlib
           r=pathlib.Path(os.environ['RUNNER_TEMP'])
           f=json.loads((r/'fixture/fixture.json').read_text())
-          assert f['origin_sha256']=='36a4ddded29c81cbdf13de32aa7c3d13992d266f6f8df7bde9b2936df2d400a2'
-          assert f['update_sha256']=='ad65b69af8a5228cc06a58782226233a37c918170df40fc7693312b507856310'
-          assert f['forward_sha256']=='6de53ba14b089f2a32e221f26d470ff7f5b90d95eb4b62adbbd5a07a1153b3a7'
+          assert f['origin_sha256']=='02f01fe68f11c24b4a4cbefbe73c4ba4a2e821dd4cc0fc0db1f2adb0842fa2ef'
+          assert f['update_sha256']=='77214b476021314f6cb4fa80eb8cc525118cc243768492ba9c487c592369e66a'
+          assert f['forward_sha256']=='66147a206b8ecdb4caee380e16630f61fc61ed6885eea5496b13b4498ee76df8'
           assert not f['production_authorized']
           PY
       - name: Real TLS Stage Drain Verified Restore Activation Rollback Commit and Forward Recovery
