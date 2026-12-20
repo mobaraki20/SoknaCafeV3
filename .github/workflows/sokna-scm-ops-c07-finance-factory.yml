@@ -6065,11 +6065,32 @@ jobs:
           python "$RUNNER_TEMP/stable-native/prepare.py" "$RUNNER_TEMP/fixture" "$RUNNER_TEMP/stable-delta.zip" "$RUNNER_TEMP/stable-fixture"
           echo "2f2b3af525b9504399a39f82a2d04326eea4662a3127203fd8ffbc580e085c5a  $RUNNER_TEMP/stable-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip" | sha256sum -c -
           echo "7ba784c000fc2972576a2a66a0dc46e0dc7d9c6df49c09385c3b6a9bc1737b91  $RUNNER_TEMP/stable-fixture/R3-ENGINE-UPDATE-QA-NOT-INSTALL.zip" | sha256sum -c -
-          python "$RUNNER_TEMP/stable-native/native-stable.py" "$RUNNER_TEMP/stable-fixture"
+          if [ "${{ contains(github.event.head_commit.message, '[first-hop-only]') }}" != "true" ]; then
+            python "$RUNNER_TEMP/stable-native/native-stable.py" "$RUNNER_TEMP/stable-fixture"
+          fi
+      - uses: actions/download-artifact@v4
+        if: ${{ contains(github.event.head_commit.message, '[first-hop-only]') }}
+        with:
+          run-id: 47892289451
+          name: SOKNA-REGISTERED-SOURCE-PUBLIC-QA-NOT-INSTALL
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c79-jx-original
+      - name: One-shot independent JX external authority lab transition
+        if: ${{ contains(github.event.head_commit.message, '[first-hop-only]') }}
+        run: |
+          set -euo pipefail
+          P=release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21
+          base64 -d "$P/public-c79-first-hop-external-qa.b64" > "$RUNNER_TEMP/first-hop.zip"
+          echo "0852b345760ae2aec3067906ffaf298af2fc335d0ae68f57380aa447460d45c3  $RUNNER_TEMP/first-hop.zip" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/first-hop-input"
+          unzip -q "$RUNNER_TEMP/first-hop.zip" -d "$RUNNER_TEMP/first-hop-input"
+          JX="$(find "$RUNNER_TEMP/c79-jx-original" -name PUBLIC-35JX-CLEAN-QA-NOT-INSTALL.zip -type f -print -quit)"
+          echo "080d62d0288afa345754bd891a0f356b437bf8839bd1c1949a2b7cebc5756cae  $JX" | sha256sum -c -
+          python "$RUNNER_TEMP/first-hop-input/native.py" "$JX" "$RUNNER_TEMP/stable-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ contains(github.event.head_commit.message, '[stable-owner-only]') && 'SCM-OPS-C79-PUBLIC-R5-STABLE-OWNER-RECEIPT-ONLY' || format('SCM-OPS-C79-PUBLIC-R3-INTEGRATED-{0}-RECEIPT-ONLY', matrix.route) }}
+          name: ${{ contains(github.event.head_commit.message, '[first-hop-only]') && 'SCM-OPS-C79-PUBLIC-FIRST-HOP-EXTERNAL-LAB-RECEIPT-ONLY' || contains(github.event.head_commit.message, '[stable-owner-only]') && 'SCM-OPS-C79-PUBLIC-R5-STABLE-OWNER-RECEIPT-ONLY' || format('SCM-OPS-C79-PUBLIC-R3-INTEGRATED-{0}-RECEIPT-ONLY', matrix.route) }}
           path: ${{ runner.temp }}/c79-integrated-receipt.json
           if-no-files-found: warn
           retention-days: 90
