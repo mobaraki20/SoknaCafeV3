@@ -6152,14 +6152,14 @@ jobs:
         run: |
           set -euo pipefail
           P=release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21
-          base64 -d "$P/public-c79-r8-compact-qa.b64" > "$RUNNER_TEMP/repair.zip"
-          echo "1bb1e711556d55916b4b5fe6be43f6b9dc652a4e79439758761cef5778f78b89  $RUNNER_TEMP/repair.zip" | sha256sum -c -
+          base64 -d "$P/public-c79-r8-compact-fix-qa.b64" > "$RUNNER_TEMP/repair.zip"
+          echo "4fded59ea553f5bfdef6892f919a8e8048c1f8dd834706a2db576d2002de8295  $RUNNER_TEMP/repair.zip" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/repair-input" "$RUNNER_TEMP/repair-fixture"
           unzip -q "$RUNNER_TEMP/repair.zip" -d "$RUNNER_TEMP/repair-input"
           BASE="$(find "$RUNNER_TEMP/c79-r7-canonical" -name R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip -type f -print -quit)"
           python "$RUNNER_TEMP/repair-input/prepare.py" "$BASE" "$RUNNER_TEMP/repair-fixture" "$RUNNER_TEMP/repair-input/source"
-          echo "afdba2343cbcc2cc98e5f365232aba6ccccbe1a1657f2c21108e8cb42952c179  $RUNNER_TEMP/repair-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip" | sha256sum -c -
-          echo "8f05d3037da5a520efe3da791c21ff40efcefe1c9f0cf6cadd513c37c9c0a4c7  $RUNNER_TEMP/repair-fixture/R3-ENGINE-UPDATE-QA-NOT-INSTALL.zip" | sha256sum -c -
+          echo "57d05786d7dca9cd2340acec144622daefebe109274fb6cde27b244ae2d18af4  $RUNNER_TEMP/repair-fixture/R3-ENGINE-ORIGIN-QA-NOT-INSTALL.zip" | sha256sum -c -
+          echo "e01c7490644fedfa9bbe68135f86dfcedf04da76f5a21c04efb1fd01a8b85a0f  $RUNNER_TEMP/repair-fixture/R3-ENGINE-UPDATE-QA-NOT-INSTALL.zip" | sha256sum -c -
           python "$RUNNER_TEMP/repair-input/native.py" "$RUNNER_TEMP/repair-fixture"
       - uses: actions/upload-artifact@v4
         if: ${{ contains(github.event.head_commit.message, '[repair-only]') }}
