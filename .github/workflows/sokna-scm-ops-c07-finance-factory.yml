@@ -8,7 +8,7 @@ permissions:
   actions: read
 jobs:
   prepare:
-    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[field-kf-candidate]'') && !contains(github.event.head_commit.message, ''[field-kf-native]'') && !contains(github.event.head_commit.message, ''[field-kf-browser]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'') && !contains(github.event.head_commit.message, ''[c57-disaster-source]'') && !contains(github.event.head_commit.message, ''[c58-hn4-candidate]'') && !contains(github.event.head_commit.message, ''[c58-hn4-native]'') && !contains(github.event.head_commit.message, ''[field-kf-ols]'') && !contains(github.event.head_commit.message, ''[field-36a-candidate]'') && !contains(github.event.head_commit.message, ''[field-36a-native]'') && !contains(github.event.head_commit.message, ''[c69-local-f07-proof]'') && !contains(github.event.head_commit.message, ''[field-36a-ols]'') && !contains(github.event.head_commit.message, ''[field-36b-candidate]'') && !contains(github.event.head_commit.message, ''[field-36b-native]'') && !contains(github.event.head_commit.message, ''[c70-local-f06-db]'') && !contains(github.event.head_commit.message, ''[c71-local-staff]'') && !contains(github.event.head_commit.message, ''[c71-public-source]'') && !contains(github.event.head_commit.message, ''[c72-f04-source]'') && !contains(github.event.head_commit.message, ''[c72-local-void]'') && !contains(github.event.head_commit.message, ''[c71-local-migration]'') && !contains(github.event.head_commit.message, ''[field-36c-candidate]'') && !contains(github.event.head_commit.message, ''[field-36c-native]'') && !contains(github.event.head_commit.message, ''[c72-local-source]'') && !contains(github.event.head_commit.message, ''[c72-local-232a-candidate]'') && !contains(github.event.head_commit.message, ''[c72-local-232a-native-bridge]'') && !contains(github.event.head_commit.message, ''[c73-local-finance]'') && !contains(github.event.head_commit.message, ''[c74-local-correction]'') && !contains(github.event.head_commit.message, ''[c74-local-correction-ui]'') && !contains(github.event.head_commit.message, ''[field-36c-browser]'') && !contains(github.event.head_commit.message, ''[field-36c-ols]'') && !contains(github.event.head_commit.message, ''[c75-local-source]'') && !contains(github.event.head_commit.message, ''[c75-local-native]'') && !contains(github.event.head_commit.message, ''[c76-local-supervisor-native]'') && !contains(github.event.head_commit.message, ''[c77-local-positive-native]'') && !contains(github.event.head_commit.message, ''[c77-public-clean]'') && !contains(github.event.head_commit.message, ''[c77-public-delivery]'')'
+    if: '!contains(github.event.head_commit.message, ''[c07-controlled-delivery]'') && !contains(github.event.head_commit.message, ''[c21-next-qa]'') && !contains(github.event.head_commit.message, ''[c24-purchase-native]'') && !contains(github.event.head_commit.message, ''[c24-local-native]'') && !contains(github.event.head_commit.message, ''[c24-purchase-package-ui]'') && !contains(github.event.head_commit.message, ''[c24-local-panel]'') && !contains(github.event.head_commit.message, ''[c24-kb-hk-ui]'') && !contains(github.event.head_commit.message, ''[c27-notification-candidate]'') && !contains(github.event.head_commit.message, ''[c31-hm-worker]'') && !contains(github.event.head_commit.message, ''[c32-hm-fence]'') && !contains(github.event.head_commit.message, ''[c33-hn2-cumulative]'') && !contains(github.event.head_commit.message, ''[c35-hn2-native]'') && !contains(github.event.head_commit.message, ''[c39-pdo-contract]'') && !contains(github.event.head_commit.message, ''[c39-hn3-candidate]'') && !contains(github.event.head_commit.message, ''[c40-hn3-backup]'') && !contains(github.event.head_commit.message, ''[c43-device-reconciliation]'') && !contains(github.event.head_commit.message, ''[c44-pair-integration]'') && !contains(github.event.head_commit.message, ''[c44-pair-projection]'') && !contains(github.event.head_commit.message, ''[c45-direct-origin-db]'') && !contains(github.event.head_commit.message, ''[c46-jx-kc-direct]'') && !contains(github.event.head_commit.message, ''[c46-version-negative]'') && !contains(github.event.head_commit.message, ''[c46-hh-hn3-static]'') && !contains(github.event.head_commit.message, ''[c48-hh-kc-compat]'') && !contains(github.event.head_commit.message, ''[c49-hn3-native]'') && !contains(github.event.head_commit.message, ''[c49-hn3-panel]'') && !contains(github.event.head_commit.message, ''[c49-hn3-scheduler]'') && !contains(github.event.head_commit.message, ''[c50-prep-reprint]'') && !contains(github.event.head_commit.message, ''[c50-browser-only]'') && !contains(github.event.head_commit.message, ''[c50-mixed-php]'') && !contains(github.event.head_commit.message, ''[c56-php-transition]'') && !contains(github.event.head_commit.message, ''[c57-emergency-status]'') && !contains(github.event.head_commit.message, ''[field-kf-candidate]'') && !contains(github.event.head_commit.message, ''[field-kf-native]'') && !contains(github.event.head_commit.message, ''[field-kf-browser]'') && !contains(github.event.head_commit.message, ''[c57-emergency-native]'') && !contains(github.event.head_commit.message, ''[c57-disaster-source]'') && !contains(github.event.head_commit.message, ''[c58-hn4-candidate]'') && !contains(github.event.head_commit.message, ''[c58-hn4-native]'') && !contains(github.event.head_commit.message, ''[field-kf-ols]'') && !contains(github.event.head_commit.message, ''[field-36a-candidate]'') && !contains(github.event.head_commit.message, ''[field-36a-native]'') && !contains(github.event.head_commit.message, ''[c69-local-f07-proof]'') && !contains(github.event.head_commit.message, ''[field-36a-ols]'') && !contains(github.event.head_commit.message, ''[field-36b-candidate]'') && !contains(github.event.head_commit.message, ''[field-36b-native]'') && !contains(github.event.head_commit.message, ''[c70-local-f06-db]'') && !contains(github.event.head_commit.message, ''[c71-local-staff]'') && !contains(github.event.head_commit.message, ''[c71-public-source]'') && !contains(github.event.head_commit.message, ''[c72-f04-source]'') && !contains(github.event.head_commit.message, ''[c72-local-void]'') && !contains(github.event.head_commit.message, ''[c71-local-migration]'') && !contains(github.event.head_commit.message, ''[field-36c-candidate]'') && !contains(github.event.head_commit.message, ''[field-36c-native]'') && !contains(github.event.head_commit.message, ''[c72-local-source]'') && !contains(github.event.head_commit.message, ''[c72-local-232a-candidate]'') && !contains(github.event.head_commit.message, ''[c72-local-232a-native-bridge]'') && !contains(github.event.head_commit.message, ''[c73-local-finance]'') && !contains(github.event.head_commit.message, ''[c74-local-correction]'') && !contains(github.event.head_commit.message, ''[c74-local-correction-ui]'') && !contains(github.event.head_commit.message, ''[field-36c-browser]'') && !contains(github.event.head_commit.message, ''[field-36c-ols]'') && !contains(github.event.head_commit.message, ''[c75-local-source]'') && !contains(github.event.head_commit.message, ''[c75-local-native]'') && !contains(github.event.head_commit.message, ''[c76-local-supervisor-native]'') && !contains(github.event.head_commit.message, ''[c77-local-positive-native]'') && !contains(github.event.head_commit.message, ''[c77-public-clean]'') && !contains(github.event.head_commit.message, ''[c77-public-delivery]'') && !contains(github.event.head_commit.message, ''[c79-public-db-proof]'')'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
@@ -5801,4 +5801,78 @@ jobs:
           name: SCM-OPS-C77-PUBLIC-36C-CONTROLLED-OWNER-DELIVERY
           path: ${{ runner.temp }}/c77-public-delivery/
           if-no-files-found: error
+          retention-days: 90
+
+  public-c79-db-restore-native:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[c79-public-db-proof]')
+    name: C79 cumulative exact Public source real MariaDB restore and receipt (QA only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SOKNA_QA_DISPOSABLE: 'YES'
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture-db-only
+          MARIADB_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          run-id: 50448174024
+          name: SCM-OPS-C77-PUBLIC-36C-CONTROLLED-OWNER-DELIVERY
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/c79-immutable-public
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, sodium, zip, mbstring
+          coverage: none
+      - name: Admit exact immutable clean archive and Workspace delta, no release
+        run: |
+          python - <<'PY'
+          import base64, hashlib, json, os, pathlib, zipfile, io
+          P=pathlib.Path
+          tmp=P(os.environ['RUNNER_TEMP'])
+          root=tmp/'c79-public-source'
+          root.mkdir()
+          inputs=list((tmp/'c79-immutable-public').rglob('PUBLIC-36C-CONTROLLED-CLEAN.zip'))
+          H=lambda b:hashlib.sha256(b).hexdigest()
+          assert len(inputs)==1 and H(inputs[0].read_bytes())=='e4bf2734d2f7f6fd4910aae670753e42ce5a749d26fa8d4f8f48f3fa0bf1e2df','BASE_CLEAN_PIN'
+          with zipfile.ZipFile(inputs[0]) as z:
+              z.extractall(root)
+          raw=base64.b64decode(''.join(P('release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c79-db-native-input.b64').read_text().split()),validate=True)
+          assert H(raw)=='73d7be842cb9db2317d107dbe430c177c8c1add396f32d298028db22ca9446b0','WORKSPACE_DELTA_PIN'
+          with zipfile.ZipFile(io.BytesIO(raw)) as z:
+              m=json.loads(z.read('manifest.json'))
+              assert m['base_clean_sha256']==H(inputs[0].read_bytes()) and len(m['files'])==7
+              for path,entry in m['files'].items():
+                  dst=root/path
+                  assert (H(dst.read_bytes()) if dst.is_file() else None)==entry['base_sha256'],path
+                  data=z.read('source/'+path)
+                  assert H(data)==entry['after_sha256'],path
+                  dst.parent.mkdir(parents=True,exist_ok=True)
+                  dst.write_bytes(data)
+              test=z.read('public-c79-db-native.php')
+              assert H(test)==m['test_sha256']
+              (tmp/'public-c79-db-native.php').write_bytes(test)
+          print('PASS exact source transport; production_authorized=false')
+          PY
+      - name: Real isolated DB grants, drained backup, restore, readback and receipt verification
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c79-db-private" "$RUNNER_TEMP/c79-db-receipt"
+          php "$RUNNER_TEMP/public-c79-db-native.php" "$RUNNER_TEMP/c79-public-source" "$RUNNER_TEMP/c79-db-private"
+          cp "$RUNNER_TEMP/c79-db-private/receipt.json" "$RUNNER_TEMP/c79-db-receipt/"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SCM-OPS-C79-PUBLIC-NATIVE-DB-RESTORE-RECEIPT-ONLY
+          path: ${{ runner.temp }}/c79-db-receipt/
+          if-no-files-found: warn
           retention-days: 90
