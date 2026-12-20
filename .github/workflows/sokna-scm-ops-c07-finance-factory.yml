@@ -6034,7 +6034,7 @@ jobs:
           base64 -d release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c79-namespace-native-input.b64 > "$RUNNER_TEMP/r3.zip"
           echo "aaadf10b4fa07e8edd500e647073f1f335491380d87909860df32c88d1c7d9ca  $RUNNER_TEMP/r3.zip" | sha256sum -c -
           base64 -d release-ops/qa-local-public-field-ux-20261202/scm-ops-c02/next-c21/public-c79-r3-integrated-input.b64 > "$RUNNER_TEMP/r3-integrated-input.zip"
-          echo "63e604a834ad7460b243c9368b1d3266b491ce77550bf04fe652d40238b555de  $RUNNER_TEMP/r3-integrated-input.zip" | sha256sum -c -
+          echo "2f20d4a4c507e30cca45eb8e39bf9320b7ae9453f221ea18a89289d94c877ec0  $RUNNER_TEMP/r3-integrated-input.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/r3-integrated-input.zip" -d "$RUNNER_TEMP/r3-integrated-input"
           BASE="$(dirname "$(find "$RUNNER_TEMP/c79-immutable-public" -name PUBLIC-36C-CONTROLLED-CLEAN.zip -type f -print -quit)")"
           test -f "$BASE/PUBLIC-36C-CONTROLLED-JX-UPDATE.zip"
